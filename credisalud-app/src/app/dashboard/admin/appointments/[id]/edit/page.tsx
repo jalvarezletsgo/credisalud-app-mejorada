@@ -1,3 +1,5 @@
-// ESTE ARCHIVO ESTÁ OBSOLETO Y HA SIDO REEMPLAZADO.
-// La versión correcta se encuentra en /app/credisalud-app/src/app/dashboard/admin/appointments/[id]/edit/page.tsx
-// Se deja en blanco para prevenir conflictos.
+
+// Archivo obsoleto. El contenido correcto se encuentra en app/credisalud-app/src/app/dashboard/admin/appointments/[id]/edit/page.tsx
+// Este archivo se deja con este comentario para evitar conflictos de duplicidad.
+
+    
