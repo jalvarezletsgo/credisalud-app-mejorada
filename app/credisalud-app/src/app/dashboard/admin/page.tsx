@@ -1,8 +1,5 @@
-
 'use client'
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/app/providers';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,38 +8,21 @@ import { Users, Calendar, FileCheck } from 'lucide-react';
 
 
 export default function AdminDashboardPage() {
-  const { user, loading, signOut } = useFirebase();
-  const router = useRouter();
+  const { user, signOut } = useFirebase();
 
-  useEffect(() => {
-    if (!loading) {
-      if (!user || user.role !== 'admin') {
-        router.replace('/login');
-      }
-    }
-  }, [user, loading, router]);
-
-  if (loading || !user || user.role !== 'admin') {
-    return (
-      <div className="flex items-center justify-center h-screen bg-gray-100">
-        <div className="text-center">
-          <p className="text-lg font-semibold">CrediSalud</p>
-          <p className="text-gray-500">Verificando credenciales de administrador...</p>
-        </div>
-      </div>
-    );
-  }
-
+  // La seguridad ya está manejada por el layout, aquí solo mostramos el contenido.
+  
   return (
     <div className="space-y-8">
-      <header className="flex justify-between items-center">
+      <header className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
             <h1 className="text-3xl font-bold text-gray-800">Panel de Administrador</h1>
-            <p className="text-muted-foreground">Bienvenido de nuevo, {user.displayName || user.email}!</p>
+            <p className="text-muted-foreground">Bienvenido de nuevo, {user?.displayName || user?.email}!</p>
         </div>
         <Button 
           onClick={signOut} 
           variant="outline"
+          className="w-full sm:w-auto"
         >
           Cerrar Sesión
         </Button>
@@ -75,7 +55,7 @@ export default function AdminDashboardPage() {
               Administra los roles y datos de los usuarios.
             </p>
              <Button asChild className="mt-4 w-full">
-                <Link href="/admin/users">Gestionar Usuarios</Link>
+                <Link href="/dashboard/admin/users">Gestionar Usuarios</Link>
             </Button>
           </CardContent>
         </Card>
@@ -104,6 +84,9 @@ export default function AdminDashboardPage() {
                 usuarios, servicios y ver reportes detallados del ecosistema.
             </CardDescription>
           </CardHeader>
+          <CardContent className="pt-0">
+             <p className="text-sm text-muted-foreground">Usa los enlaces de arriba para navegar a las diferentes secciones.</p>
+          </CardContent>
         </Card>
 
     </div>
