@@ -136,7 +136,7 @@ export default function EditAppointmentPage() {
       try {
         // 1. Cargar todas las especialidades disponibles
         const specialtiesSnap = await getDocs(collection(firestore, 'specialties'));
-        const specialtiesList = specialtiesSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Specialty));
+        const specialtiesList = specialtiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Specialty));
         setSpecialties(specialtiesList);
 
         // 2. Cargar la cita específica
@@ -152,7 +152,7 @@ export default function EditAppointmentPage() {
         const appData = appointmentSnap.data() as Appointment;
         setAppointment(appData);
 
-        // 3. Cargar perfil del paciente si existe (usando el UID de la cita)
+        // 3. Cargar perfil del paciente si existe
         if (appData.patientUid) {
             const profileRef = doc(firestore, 'profiles', appData.patientUid);
             const profileSnap = await getDoc(profileRef);
@@ -343,3 +343,5 @@ export default function EditAppointmentPage() {
     </div>
   );
 }
+
+    
