@@ -110,3 +110,4 @@
                                                                                                                 *   **Google Genkit:** Orquestador principal para todos los flujos de IA (verificación de perfiles, notificaciones, procesado de documentos).
                                                                                                                     *   **Google Vertex AI / APIs de Terceros:** Para los modelos de IA Médica y generación de imágenes (Nano Banana).
                                                                                                                     
+

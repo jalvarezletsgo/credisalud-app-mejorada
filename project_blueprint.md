@@ -35,3 +35,4 @@ Este documento describe la estructura, componentes y plan de desarrollo para la 
 - **Colección `specialties`**: Almacena las especialidades médicas.
 - **Colección `doctors`**: Almacena el perfil de los doctores y su especialidad.
 - **Colección `appointments`**: Almacena los detalles de cada cita.
+
