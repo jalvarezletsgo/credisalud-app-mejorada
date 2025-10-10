@@ -18,7 +18,6 @@ import { Toaster, toast } from "sonner";
 
 // --- Tipos ---
 interface Appointment {
-  id?: string; // id es opcional aqui porque viene de firestore
   patientUid: string;
   patientEmail: string;
   patientName: string;
@@ -60,15 +59,15 @@ const CrediPulseInfoCard = ({ profile }: { profile: PatientProfile | null }) => 
         <CardContent className="space-y-4">
             <div className="flex items-center justify-center space-x-4 p-4 rounded-lg bg-white">
                 <div className="text-center">
-                    <p className="text-3xl font-bold text-blue-600">{profile?.crediPulse ?? 'N/A'}</p>
+                    <p className="text-3xl font-bold text-blue-600">{profile?.crediPulse ?? 0}</p>
                     <p className="text-xs text-muted-foreground">Puntos</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-3xl font-bold text-green-600">{profile?.appointmentsAttended ?? 'N/A'}</p>
+                    <p className="text-3xl font-bold text-green-600">{profile?.appointmentsAttended ?? 0}</p>
                     <p className="text-xs text-muted-foreground">Asistidas</p>
                 </div>
                 <div className="text-center">
-                    <p className="text-3xl font-bold text-red-600">{profile?.appointmentsMissed ?? 'N/A'}</p>
+                    <p className="text-3xl font-bold text-red-600">{profile?.appointmentsMissed ?? 0}</p>
                     <p className="text-xs text-muted-foreground">Perdidas</p>
                 </div>
             </div>
@@ -100,32 +99,34 @@ export default function EditAppointmentPage() {
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  // --- LÓGICA DE CARGA DE DATOS ---
-
   const fetchDoctorsForSpecialty = useCallback(async (specialtyId: string) => {
     if (!firestore || !specialtyId) {
       setDoctors([]);
       return;
     }
-    const specialtyDoc = await getDoc(doc(firestore, 'specialties', specialtyId));
-    if (!specialtyDoc.exists()) {
+    try {
+      const specialtyDoc = await getDoc(doc(firestore, 'specialties', specialtyId));
+      if (!specialtyDoc.exists()) {
         toast.error("La especialidad seleccionada ya no existe.");
         setDoctors([]);
         return;
-    }
-    const specialtyName = specialtyDoc.data().name;
+      }
+      const specialtyName = specialtyDoc.data().name;
 
-    const q = query(
+      const q = query(
         collection(firestore, 'profiles'),
         where('role', '==', 'Doctor'),
         where('specialty', '==', specialtyName)
-    );
-    const doctorsSnap = await getDocs(q);
-    const doctorsList = doctorsSnap.docs.map(docSnap => ({ uid: docSnap.id, ...docSnap.data() } as Doctor));
-    setDoctors(doctorsList);
-    return doctorsList; // Retorna la lista para uso inmediato
+      );
+      const doctorsSnap = await getDocs(q);
+      const doctorsList = doctorsSnap.docs.map(docSnap => ({ uid: docSnap.id, ...docSnap.data() } as Doctor));
+      setDoctors(doctorsList);
+    } catch (error) {
+      console.error("Error fetching doctors:", error);
+      toast.error("Error al cargar los doctores para la especialidad seleccionada.");
+      setDoctors([]);
+    }
   }, [firestore]);
-
 
   useEffect(() => {
     if (!firestore || !appointmentId) return;
@@ -133,7 +134,12 @@ export default function EditAppointmentPage() {
     const fetchInitialData = async () => {
       setLoading(true);
       try {
-        // 1. Cargar la cita específica
+        // 1. Cargar todas las especialidades disponibles
+        const specialtiesSnap = await getDocs(collection(firestore, 'specialties'));
+        const specialtiesList = specialtiesSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Specialty));
+        setSpecialties(specialtiesList);
+
+        // 2. Cargar la cita específica
         const appointmentRef = doc(firestore, 'appointments', appointmentId);
         const appointmentSnap = await getDoc(appointmentRef);
 
@@ -146,42 +152,37 @@ export default function EditAppointmentPage() {
         const appData = appointmentSnap.data() as Appointment;
         setAppointment(appData);
 
-        // 2. Cargar todas las especialidades
-        const specialtiesSnap = await getDocs(collection(firestore, 'specialties'));
-        const specialtiesList = specialtiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Specialty));
-        setSpecialties(specialtiesList);
-
-        // 3. Cargar perfil del paciente (si existe)
+        // 3. Cargar perfil del paciente si existe (usando el UID de la cita)
         if (appData.patientUid) {
             const profileRef = doc(firestore, 'profiles', appData.patientUid);
             const profileSnap = await getDoc(profileRef);
             if (profileSnap.exists()) {
                 const data = profileSnap.data();
                 setPatientProfile({
-                    crediPulse: data.crediPulse,
-                    appointmentsAttended: data.appointmentsAttended,
-                    appointmentsMissed: data.appointmentsMissed,
+                    crediPulse: data.crediPulse || 0,
+                    appointmentsAttended: data.appointmentsAttended || 0,
+                    appointmentsMissed: data.appointmentsMissed || 0,
                 });
-            } else {
-                 setPatientProfile(null); // No se encontró perfil
             }
         }
         
-        // 4. Cargar doctores para la especialidad de la cita y LUEGO poblar el formulario
-        if (appData.selectedSpecialtyId) {
-            await fetchDoctorsForSpecialty(appData.selectedSpecialtyId);
-            setSelectedSpecialtyId(appData.selectedSpecialtyId);
-            setSelectedDoctorId(appData.selectedDoctorId);
-        }
-
+        // 4. Poblar el estado del formulario con los datos de la cita
+        setSelectedSpecialtyId(appData.selectedSpecialtyId);
         const appDate = appData.appointmentDate.toDate();
         setSelectedDate(appDate);
         setSelectedTime(appDate.toTimeString().substring(0, 5));
         setSelectedPaymentMethod(appData.paymentMethod || 'clinic_payment');
+        
+        // 5. Cargar los doctores para la especialidad de la cita
+        if (appData.selectedSpecialtyId) {
+            await fetchDoctorsForSpecialty(appData.selectedSpecialtyId);
+            // Establecer el doctor seleccionado después de que la lista de doctores se haya cargado
+            setSelectedDoctorId(appData.selectedDoctorId);
+        }
 
       } catch (error) {
-        console.error("Error al cargar datos de la cita:", error);
-        toast.error("Error grave al cargar los datos de la cita. Vuelva a intentarlo.");
+        console.error("Error grave al cargar datos de la cita:", error);
+        toast.error("Error al cargar los datos de la cita.");
         router.push('/dashboard/admin/appointments');
       } finally {
         setLoading(false);
@@ -192,14 +193,13 @@ export default function EditAppointmentPage() {
   }, [firestore, appointmentId, router, fetchDoctorsForSpecialty]);
 
 
-  // --- MANEJADORES DE EVENTOS ---
-  
   const handleSpecialtyChange = (newSpecialtyId: string) => {
     setSelectedSpecialtyId(newSpecialtyId);
-    setSelectedDoctorId(''); // Resetear el doctor
-    setDoctors([]); // Limpiar la lista actual
-    fetchDoctorsForSpecialty(newSpecialtyId); // Cargar nuevos doctores
+    setSelectedDoctorId(''); 
+    setDoctors([]); 
+    fetchDoctorsForSpecialty(newSpecialtyId);
   };
+
 
   const handleSaveChanges = async () => {
     if (!firestore || !appointment || !selectedDate || !selectedTime || !selectedDoctorId || !selectedSpecialtyId) {
@@ -234,19 +234,17 @@ export default function EditAppointmentPage() {
         });
 
         toast.success("¡Cita actualizada!", {
-          description: "El paciente será notificado para confirmar los cambios.",
+          description: "El paciente recibirá una notificación para confirmar los cambios.",
         });
         router.push('/dashboard/admin/appointments');
 
     } catch (error) {
-        console.error("Error al guardar los cambios:", error);
+        console.error("Error saving changes:", error);
         toast.error("No se pudieron guardar los cambios. Inténtalo de nuevo.");
     } finally {
         setIsSaving(false);
     }
   };
-
-  // --- RENDERIZADO ---
 
   if (loading) {
     return (
@@ -258,7 +256,7 @@ export default function EditAppointmentPage() {
   }
   
   if (!appointment) {
-     return <div className="flex items-center justify-center h-screen">No se pudo cargar la cita. Por favor, vuelve a la página anterior.</div>;
+     return <div className="flex items-center justify-center h-screen">No se pudo cargar la cita. Por favor, vuelve a intentarlo.</div>;
   }
 
   return (
@@ -276,7 +274,7 @@ export default function EditAppointmentPage() {
           <CardTitle>Editando Cita de {appointment.patientName} {appointment.patientLastName}</CardTitle>
           <CardDescription>Modifica los detalles de la cita y guarda los cambios. El paciente será notificado para que confirme su asistencia.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-6">
                 <div className="space-y-2">
@@ -345,5 +343,3 @@ export default function EditAppointmentPage() {
     </div>
   );
 }
-
-    
