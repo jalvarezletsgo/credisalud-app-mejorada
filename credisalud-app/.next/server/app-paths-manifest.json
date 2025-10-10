@@ -1,5 +1,4 @@
 {
   "/dashboard/admin/appointments/page": "app/dashboard/admin/appointments/page.js",
-  "/dashboard/admin/appointments/[id]/edit/page": "app/dashboard/admin/appointments/[id]/edit/page.js",
   "/admin/page": "app/admin/page.js"
 }
