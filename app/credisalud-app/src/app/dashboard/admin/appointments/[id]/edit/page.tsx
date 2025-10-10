@@ -343,5 +343,3 @@ export default function EditAppointmentPage() {
     </div>
   );
 }
-
-    
