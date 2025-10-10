@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState, useEffect, useCallback } from 'react';
@@ -50,19 +51,19 @@ interface Appointment {
 }
 
 const statusOptions: { [key: string]: string } = {
-    clinic_payment_pending: 'Pago en Clínica Pendiente',
-    pending: 'Pendiente',
+    agendada: 'Agendada',
     confirmed: 'Confirmada',
-    cancelled: 'Cancelada',
     atendida: 'Atendida',
+    cancelled: 'Cancelada',
+    clinic_payment_pending: 'Pago Pendiente',
 };
 
 const statusStyles: { [key: string]: string } = {
-  pending: 'bg-yellow-100 text-yellow-800',
+  agendada: 'bg-blue-100 text-blue-800',
   confirmed: 'bg-green-100 text-green-800',
+  atendida: 'bg-indigo-100 text-indigo-800',
   cancelled: 'bg-red-100 text-red-800',
-  atendida: 'bg-gray-100 text-gray-800',
-  clinic_payment_pending: 'bg-blue-100 text-blue-800',
+  clinic_payment_pending: 'bg-yellow-100 text-yellow-800',
   default: 'bg-gray-100 text-gray-800'
 };
 
@@ -98,7 +99,7 @@ export default function AdminAppointmentsPage() {
         const startDate = app.appointmentDate.toDate();
         const endDate = moment(startDate).add(1, 'hour').toDate();
         return {
-          title: `${app.patientName} ${app.patientLastName} - ${app.selectedSpecialty}`,
+          title: `${app.patientName} ${app.patientLastName || ''}`.trim(),
           start: startDate,
           end: endDate,
           resource: app,
@@ -144,7 +145,6 @@ export default function AdminAppointmentsPage() {
             status: newStatus
         });
         
-        // Actualizar la UI inmediatamente
         const updatedAppointments = appointments.map(app => 
             app.id === selectedAppointment.id ? { ...app, status: newStatus } : app
         );
@@ -227,16 +227,16 @@ export default function AdminAppointmentsPage() {
                 <TableRow><TableCell colSpan={5} className="text-center h-24 text-red-500">{error}</TableCell></TableRow>
               ) : appointments.length > 0 ? (
                 appointments.map(apt => {
-                  const statusInfo = statusStyles[apt.status] || statusStyles.default;
+                  const statusClass = statusStyles[apt.status] || statusStyles.default;
                   const statusText = statusOptions[apt.status] || apt.status;
                   return (
                     <TableRow key={apt.id} onClick={() => handleSelectAppointment(apt)} className="cursor-pointer hover:bg-gray-50">
                       <TableCell>{moment(apt.appointmentDate.toDate()).format('DD/MM/YYYY, h:mm a')}</TableCell>
-                      <TableCell>{`${apt.patientName} ${apt.patientLastName}`}</TableCell>
+                      <TableCell>{`${apt.patientName} ${apt.patientLastName || ''}`.trim()}</TableCell>
                       <TableCell>{apt.doctorName}</TableCell>
                       <TableCell>{apt.selectedSpecialty}</TableCell>
                       <TableCell>
-                        <span className={`font-medium px-2 py-1 text-xs rounded-full ${statusInfo}`}>{statusText}</span>
+                        <span className={`font-medium px-2 py-1 text-xs rounded-full ${statusClass}`}>{statusText}</span>
                       </TableCell>
                     </TableRow>
                   );
@@ -282,12 +282,12 @@ export default function AdminAppointmentsPage() {
                 <AlertDialogHeader>
                     <AlertDialogTitle>Gestionar Cita</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Gestiona el estado o edita los detalles de la cita para <span className="font-bold">{`${selectedAppointment.patientName} ${selectedAppointment.patientLastName}`}</span>.
+                      Gestiona el estado o edita los detalles de la cita para <span className="font-bold">{`${selectedAppointment.patientName} ${selectedAppointment.patientLastName || ''}`.trim()}</span>.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
 
                 <div className="space-y-3 py-4 text-sm border-t border-b">
-                    <div className="flex items-center"><User className="w-4 h-4 mr-2 text-gray-500" /> Paciente: <span className="font-semibold ml-1">{`${selectedAppointment.patientName} ${selectedAppointment.patientLastName}`}</span></div>
+                    <div className="flex items-center"><User className="w-4 h-4 mr-2 text-gray-500" /> Paciente: <span className="font-semibold ml-1">{`${selectedAppointment.patientName} ${selectedAppointment.patientLastName || ''}`.trim()}</span></div>
                     <div className="flex items-center"><Stethoscope className="w-4 h-4 mr-2 text-gray-500" /> Doctor: <span className="font-semibold ml-1">{selectedAppointment.doctorName}</span></div>
                     <div className="flex items-center"><CalendarIcon className="w-4 h-4 mr-2 text-gray-500" /> Fecha: <span className="font-semibold ml-1">{moment(selectedAppointment.appointmentDate.toDate()).format('dddd, DD [de] MMMM [de] YYYY')}</span></div>
                     <div className="flex items-center"><Clock className="w-4 h-4 mr-2 text-gray-500" /> Hora: <span className="font-semibold ml-1">{moment(selectedAppointment.appointmentDate.toDate()).format('h:mm a')}</span></div>
