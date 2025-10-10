@@ -40,7 +40,6 @@ export default function HomePage() {
     }
   }, [user, loading, router]);
 
-  // Si no hay usuario, se muestra la landing page pública.
    if (loading || user) {
     return (
         <div className="flex items-center justify-center h-screen bg-gray-100">
@@ -85,4 +84,3 @@ export default function HomePage() {
     </div>
   );
 }
-

@@ -5,25 +5,20 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirebase } from '@/app/providers';
 
-// La página de Login vuelve a ser responsable de redirigir al usuario DESPUÉS de un inicio de sesión exitoso.
-
 export default function LoginPage() {
   const { user, loading, signInWithGoogle, sendMagicLink } = useFirebase();
   const router = useRouter();
 
   useEffect(() => {
-    // Si la carga ha terminado y hay un usuario...
     if (!loading && user) {
-      // Redirigir basado en el rol.
       if (user.role === 'admin') {
-        router.replace('/dashboard/admin'); // CORREGIDO: Apuntar a la ruta correcta
+        router.replace('/dashboard/admin');
       } else {
-        router.replace('/dashboard/client'); // Redirigir al dashboard del cliente
+        router.replace('/dashboard/client');
       }
     }
   }, [user, loading, router]);
 
-  // Si el usuario ya está logueado y se está redirigiendo, muestra un loader.
   if (loading || user) {
     return (
       <div className="flex items-center justify-center h-screen bg-gray-100">
@@ -35,13 +30,11 @@ export default function LoginPage() {
     );
   }
 
-  // Si no hay usuario, se muestra el formulario de login.
   const handleMagicLinkSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const email = event.currentTarget.email.value;
     try {
       await sendMagicLink(email);
-      // Guardar el email para el próximo paso
       window.localStorage.setItem('emailForSignIn', email);
       alert(`Se ha enviado un enlace de inicio de sesión a ${email}`);
     } catch (error) {

@@ -1,4 +1,13 @@
-# Proyecto CrediSalud - Blueprint
+#strador (En Progreso)
+- **3.1. Crear la Página de Gestión de Citas (Completo)**
+    - [x] Crear una nueva ruta y página en `/dashboard/admin/appointments`.
+- **3.2. Visualizar Todas las Citas (Completo)**
+    - [x] Crear un componente de tabla de datos (`DataTable`) para mostrar las citas.
+    - [x] Cargar los datos desde Firestore (citas, perfiles, especialidades).
+- **3.3. Gestionar Citas Individuales (En Progreso)**
+    - [ ] **Acción: Cancelar Cita**
+        - [ ] Añadir menú de acciones a la tabla.
+        - [ ] Implementar Proyecto CrediSalud - Blueprint
 
 Este documento describe la estructura, componentes y plan de desarrollo para la aplicación CrediSalud.
 
@@ -13,16 +22,7 @@ Este documento describe la estructura, componentes y plan de desarrollo para la 
 - [x] **Agendar Cita:** Un flujo de varios pasos para que el paciente pueda reservar una cita.
 - [x] **Ver Citas Próximas:** Un componente que muestra al usuario sus citas pendientes.
 
-## 3. Dashboard de Administrador (En Progreso)
-- **3.1. Crear la Página de Gestión de Citas (Completo)**
-    - [x] Crear una nueva ruta y página en `/dashboard/admin/appointments`.
-- **3.2. Visualizar Todas las Citas (Completo)**
-    - [x] Crear un componente de tabla de datos (`DataTable`) para mostrar las citas.
-    - [x] Cargar los datos desde Firestore (citas, perfiles, especialidades).
-- **3.3. Gestionar Citas Individuales (En Progreso)**
-    - [ ] **Acción: Cancelar Cita**
-        - [ ] Añadir menú de acciones a la tabla.
-        - [ ] Implementar diálogo de confirmación.
+## 3. Dashboard de Admini diálogo de confirmación.
         - [ ] Actualizar estado de la cita en Firestore.
         - [ ] Refrescar UI.
     - [ ] **Acción: Confirmar Cita**
