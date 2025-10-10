@@ -16,9 +16,9 @@ export default function LoginPage() {
     if (!loading && user) {
       // Redirigir basado en el rol.
       if (user.role === 'admin') {
-        router.replace('/admin');
+        router.replace('/dashboard/admin'); // CORREGIDO: Apuntar a la ruta correcta
       } else {
-        router.replace('/'); // Redirigir a la página principal para clientes
+        router.replace('/dashboard/client'); // Redirigir al dashboard del cliente
       }
     }
   }, [user, loading, router]);

@@ -15,31 +15,28 @@ import {
     ShieldCheckIcon,
     HandshakeIcon,
     HeartPulseIcon,
-    CalendarIcon // Mantengo el icono de calendario que es más intuitivo
+    CalendarIcon
 } from './SidebarIcons';
 
-// Estructura de navegación principal reorganizada y renombrada
+// Estructura de navegación principal corregida para apuntar a /dashboard/admin
 const mainNavLinks = [
-  // El Dashboard es para métricas futuras
-  { href: '/admin', label: 'Dashboard (Próximamente)', icon: LayoutDashboardIcon, disabled: true },
-  // "Gestión de Citas" se renombra a "Calendario Global" y se vuelve el punto central
+  { href: '/dashboard/admin', label: 'Dashboard', icon: LayoutDashboardIcon },
   { href: '/dashboard/admin/appointments', label: 'Calendario Global', icon: CalendarIcon },
-  { href: '/admin/users', label: 'Gestión de Usuarios', icon: UsersIcon },
-  { href: '/admin/formalization', label: 'Revisión de Formalización', icon: FileCheckIcon },
-  { href: '/admin/profile', label: 'Mi Perfil de Admin', icon: UserCogIcon },
+  { href: '/dashboard/admin/users', label: 'Gestión de Usuarios', icon: UsersIcon },
+  { href: '/dashboard/admin/formalization', label: 'Revisión de Formalización', icon: FileCheckIcon, disabled: true },
+  { href: '/dashboard/admin/profile', label: 'Mi Perfil de Admin', icon: UserCogIcon, disabled: true },
 ];
 
-// Las vistas de rol se mantienen igual
+// Vistas de rol corregidas
 const roleViewLinks = [
-    { href: '/admin', label: 'Panel de Admin', icon: ShieldCheckIcon },
+    { href: '/dashboard/admin', label: 'Panel de Admin', icon: ShieldCheckIcon },
     { href: '/dashboard/client', label: 'Panel de Cliente', icon: HeartPulseIcon },
     { href: '/dashboard/seller', label: 'Panel de Vendedor', icon: HandshakeIcon, disabled: true }, 
     { href: '/dashboard/doctor', label: 'Panel de Doctor', icon: ClipboardListIcon, disabled: true }, 
 ];
 
-// El componente NavLink no necesita cambios
 const NavLink = ({ href, label, icon: Icon, currentPath, disabled }: any) => {
-    const isActive = !disabled && currentPath === href;
+    const isActive = !disabled && currentPath.startsWith(href) && (href !== '/dashboard/admin' || currentPath === href);
     
     const linkContent = (
         <a className={cn(
@@ -76,10 +73,10 @@ export const AdminSidebar = ({ signOut }: { signOut?: () => void }) => {
     };
 
     return (
-        <aside className="w-64 flex flex-col h-screen bg-white border-r overflow-y-auto sticky top-0">
+        <aside className="w-64 flex-col h-screen bg-white border-r overflow-y-auto sticky top-0 hidden lg:flex">
             <div className="p-4 border-b">
-                <h2 className="text-lg font-semibold">Juan Alvarez</h2>
-                <p className="text-sm text-gray-500">Admin</p>
+                <h2 className="text-lg font-semibold">Admin</h2>
+                <p className="text-sm text-gray-500">CrediSalud</p>
             </div>
 
             <nav className="flex-grow p-4 space-y-4">
