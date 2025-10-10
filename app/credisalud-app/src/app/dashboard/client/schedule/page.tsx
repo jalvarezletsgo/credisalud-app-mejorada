@@ -1,20 +1,20 @@
 
 'use client'
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useFirebase } from '@/app/providers';
 import { collection, doc, getDoc, getDocs, query, where, addDoc, Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
-import { Loader2 } from 'lucide-react';
-import { toast, Toaster } from 'sonner';
+import { Loader2 } from '@/components/icons';
+import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 
 // --- Tipos y Helpers ---
 interface Specialty { id: string; name: string; }
-interface Doctor { uid: string; nombre: string; apellido?: string; specialty?: string; availability?: Availability; }
+interface Doctor { uid: string; nombre: string; apellido?: string; specialty: string; availability?: Availability; }
 type Availability = { [key: string]: { start: string; end: string } };
 
 const DAY_MAP = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
@@ -71,13 +71,8 @@ export default function ScheduleAppointmentPage() {
     }
     const fetchDoctors = async () => {
       setLoadingDoctors(true);
-      const specialtyDoc = await getDoc(doc(firestore, "specialties", selectedSpecialty));
-      if (!specialtyDoc.exists()) {
-        setLoadingDoctors(false);
-        setDoctors([]);
-        return;
-      }
-      const specialtyName = specialtyDoc.data().name;
+      const specialtyName = specialties.find(s => s.id === selectedSpecialty)?.name;
+      if (!specialtyName) { setLoadingDoctors(false); return; }
 
       const q = query(collection(firestore, 'profiles'), where('role', '==', 'Doctor'), where('specialty', '==', specialtyName));
       const querySnapshot = await getDocs(q);
@@ -85,7 +80,7 @@ export default function ScheduleAppointmentPage() {
       setLoadingDoctors(false);
     };
     fetchDoctors();
-  }, [firestore, selectedSpecialty]);
+  }, [firestore, selectedSpecialty, specialties]);
 
   useEffect(() => {
     const fetchAvailability = async () => {
@@ -99,11 +94,8 @@ export default function ScheduleAppointmentPage() {
         setSelectedTime(null);
 
         try {
-            const doctorProfileRef = doc(firestore, 'profiles', selectedDoctorId);
-            const doctorSnap = await getDoc(doctorProfileRef);
-            const doctorData = doctorSnap.exists() ? doctorSnap.data() : null;
-
-            if (!doctorData?.availability) {
+            const doctor = doctors.find(d => d.uid === selectedDoctorId);
+            if (!doctor?.availability) {
                 setAvailableTimes([]);
                 toast.error("La disponibilidad del doctor no está configurada.");
                 setLoadingTimes(false);
@@ -111,7 +103,7 @@ export default function ScheduleAppointmentPage() {
             }
 
             const dayOfWeek = DAY_MAP[selectedDate.getDay()];
-            const daySchedule = doctorData.availability[dayOfWeek];
+            const daySchedule = doctor.availability[dayOfWeek];
 
             if (!daySchedule) {
                 setAvailableTimes([]);
@@ -154,7 +146,7 @@ export default function ScheduleAppointmentPage() {
     };
 
     fetchAvailability();
-  }, [selectedDoctorId, selectedDate, firestore]);
+  }, [selectedDoctorId, selectedDate, doctors, firestore]);
 
 
   const handleConfirmAppointment = async () => {
@@ -177,15 +169,11 @@ export default function ScheduleAppointmentPage() {
         const [hours, minutes] = selectedTime.split(':').map(Number);
         const appointmentDateTime = new Date(selectedDate);
         appointmentDateTime.setHours(hours, minutes, 0, 0);
-        
-        // CORRECCIÓN: Usar datos del perfil del usuario logueado
-        const patientProfileRef = doc(firestore, 'profiles', user.uid);
-        const patientProfileSnap = await getDoc(patientProfileRef);
-        const patientProfile = patientProfileSnap.exists() ? patientProfileSnap.data() : {};
-        
-        const patientName = patientProfile.nombre || user.displayName?.split(' ')[0] || user.email;
-        const patientLastName = patientProfile.apellido || user.displayName?.split(' ').slice(1).join(' ') || '';
 
+        const patientFullName = user.displayName || '';
+        const nameParts = patientFullName.split(' ');
+        const patientName = nameParts[0] || user.email;
+        const patientLastName = nameParts.slice(1).join(' ') || '';
 
         await addDoc(collection(firestore, "appointments"), {
             // IDs para referencias
@@ -240,7 +228,6 @@ export default function ScheduleAppointmentPage() {
 
   return (
     <div className="container mx-auto py-8">
-      <Toaster richColors />
       <Card className="max-w-4xl mx-auto"> 
         <CardHeader>
             <CardTitle>Agendar Nueva Cita</CardTitle>
@@ -264,7 +251,7 @@ export default function ScheduleAppointmentPage() {
            <div className={`space-y-4 ${!selectedDoctorId ? 'opacity-50 cursor-not-allowed' : ''}`}>
              <h3 className="text-lg font-semibold flex items-center"><span className={`flex h-8 w-8 items-center justify-center rounded-full mr-3 ${selectedDoctorId ? 'bg-blue-600 text-white' : 'bg-gray-300'}`}>3</span>Elige la Fecha y Hora</h3>
              <div className="pl-11">
-                {!selectedDoctor.id ? <p className="text-sm text-muted-foreground">Completa los pasos anteriores.</p> : 
+                {!selectedDoctorId ? <p className="text-sm text-muted-foreground">Completa los pasos anteriores.</p> : 
                 <div className="grid md:grid-cols-2 gap-8 items-start">
                     <Calendar mode="single" selected={selectedDate} onSelect={date => { setSelectedDate(date); }} className="rounded-md border justify-center" disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}/>
                     {selectedDate && <div className="flex flex-col space-y-2"> <h4 className="font-semibold">Horarios disponibles para {selectedDate.toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric' })}</h4> {loadingTimes ? <div className="flex items-center space-x-2 pt-4"><Loader2 className="h-5 w-5 animate-spin" /><span>Buscando...</span></div> : availableTimes.length > 0 ? <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-2">{availableTimes.map(time => <Button key={time} variant={selectedTime === time ? 'default' : 'outline'} onClick={() => setSelectedTime(time)}>{time}</Button>)}</div> : <p className="text-sm text-muted-foreground pt-4">No hay horarios disponibles para este día. El doctor podría no trabajar o ya está completamente reservado.</p>} </div>}
@@ -276,7 +263,7 @@ export default function ScheduleAppointmentPage() {
              <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-white mr-3">4</span>Confirma tu Cita</h3>
                 <div className="pl-11 p-4 border rounded-lg bg-gray-50 space-y-2 text-sm">
-                    <p><strong>Paciente:</strong> {user?.displayName || user?.email}</p>
+                    <p><strong>Paciente:</strong> {user?.displayName?.split(' ')[0] || user?.email}</p>
                     <p><strong>Especialidad:</strong> {summaryData.specialty}</p>
                     <p><strong>Doctor:</strong> {`${summaryData.doctor?.nombre} ${summaryData.doctor?.apellido || ''}`.trim()}</p>
                     <p><strong>Fecha y Hora:</strong> <span className="font-bold">{summaryData.date} a las {summaryData.time}</span></p>

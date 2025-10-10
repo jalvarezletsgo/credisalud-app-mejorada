@@ -1,5 +1,0 @@
-// This file is intentionally left empty to neutralize a conflicting route.
-// The correct functionality resides in /app/credisalud-app/src/app/dashboard/admin/layout.tsx
-export default function ObsoleteLayout() {
-    return null;
-}

@@ -1,3 +1,4 @@
+
 'use client'
 
 import Link from 'next/link';
@@ -14,29 +15,31 @@ import {
     ShieldCheckIcon,
     HandshakeIcon,
     HeartPulseIcon,
-    CalendarIcon 
+    CalendarIcon // Mantengo el icono de calendario que es más intuitivo
 } from './SidebarIcons';
 
-// Estructura de navegación unificada bajo /dashboard/admin
+// Estructura de navegación principal reorganizada y renombrada
 const mainNavLinks = [
-  { href: '/dashboard/admin', label: 'Panel Principal', icon: LayoutDashboardIcon },
+  // El Dashboard es para métricas futuras
+  { href: '/admin', label: 'Dashboard (Próximamente)', icon: LayoutDashboardIcon, disabled: true },
+  // "Gestión de Citas" se renombra a "Calendario Global" y se vuelve el punto central
   { href: '/dashboard/admin/appointments', label: 'Calendario Global', icon: CalendarIcon },
-  { href: '/dashboard/admin/users', label: 'Gestión de Usuarios', icon: UsersIcon },
-  { href: '/dashboard/admin/formalization', label: 'Formalización', icon: FileCheckIcon, disabled: true },
-  { href: '/dashboard/admin/profile', label: 'Mi Perfil', icon: UserCogIcon, disabled: true },
+  { href: '/admin/users', label: 'Gestión de Usuarios', icon: UsersIcon },
+  { href: '/admin/formalization', label: 'Revisión de Formalización', icon: FileCheckIcon },
+  { href: '/admin/profile', label: 'Mi Perfil de Admin', icon: UserCogIcon },
 ];
 
-// Vistas para simular otros roles
+// Las vistas de rol se mantienen igual
 const roleViewLinks = [
-    { href: '/dashboard/client', label: 'Vista de Cliente', icon: HeartPulseIcon },
-    { href: '/dashboard/seller', label: 'Vista de Vendedor', icon: HandshakeIcon, disabled: true }, 
-    { href: '/dashboard/doctor', label: 'Vista de Doctor', icon: ClipboardListIcon, disabled: true }, 
+    { href: '/admin', label: 'Panel de Admin', icon: ShieldCheckIcon },
+    { href: '/dashboard/client', label: 'Panel de Cliente', icon: HeartPulseIcon },
+    { href: '/dashboard/seller', label: 'Panel de Vendedor', icon: HandshakeIcon, disabled: true }, 
+    { href: '/dashboard/doctor', label: 'Panel de Doctor', icon: ClipboardListIcon, disabled: true }, 
 ];
 
+// El componente NavLink no necesita cambios
 const NavLink = ({ href, label, icon: Icon, currentPath, disabled }: any) => {
-    // La ruta está activa si el path actual comienza con el href del link.
-    // Para el dashboard principal, se requiere una coincidencia exacta.
-    const isActive = !disabled && (href === '/dashboard/admin' ? currentPath === href : currentPath.startsWith(href));
+    const isActive = !disabled && currentPath === href;
     
     const linkContent = (
         <a className={cn(
@@ -73,23 +76,22 @@ export const AdminSidebar = ({ signOut }: { signOut?: () => void }) => {
     };
 
     return (
-        <aside className="w-64 flex-shrink-0 flex-col h-screen bg-white border-r overflow-y-auto sticky top-0 hidden md:flex">
+        <aside className="w-64 flex flex-col h-screen bg-white border-r overflow-y-auto sticky top-0">
             <div className="p-4 border-b">
-                <h2 className="text-lg font-semibold">Panel de Control</h2>
-                <p className="text-sm text-gray-500">Administrador</p>
+                <h2 className="text-lg font-semibold">Juan Alvarez</h2>
+                <p className="text-sm text-gray-500">Admin</p>
             </div>
 
-            <nav className="flex-grow p-4 space-y-6">
+            <nav className="flex-grow p-4 space-y-4">
                 <div>
-                    <h3 className="px-4 mb-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Principal</h3>
                     {mainNavLinks.map(link => 
                         <NavLink key={link.href} {...link} currentPath={pathname} />
                     )}
                 </div>
 
                 <div>
-                    <h3 className="px-4 mb-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">Simular Vistas de Rol</h3>
-                    <div className="space-y-1">
+                    <h3 className="px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Vistas de Rol</h3>
+                    <div className="mt-2 space-y-1">
                         {roleViewLinks.map(link => 
                             <NavLink key={link.href} {...link} currentPath={pathname} />
                         )}
@@ -100,7 +102,7 @@ export const AdminSidebar = ({ signOut }: { signOut?: () => void }) => {
             <div className="p-4 border-t">
                  <a href="#" onClick={handleSignOut} className={cn(
                     'flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors',
-                    'text-gray-600 hover:bg-red-100 hover:text-red-700'
+                    'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                  )}>
                     <LogOutIcon className="mr-3 h-5 w-5" />
                     Cerrar Sesión
