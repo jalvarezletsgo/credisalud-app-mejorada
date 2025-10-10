@@ -18,6 +18,7 @@ const CALENDAR_ID = "credisaludve@gmail.com";
 
 // --- Constantes de Gamificación ---
 const PUNTOS_POR_CREAR_CITA = 10;
+const PUNTOS_POR_CONFIRMAR_ASISTENCIA = 15;
 const PUNTOS_ASISTENCIA_PUNTUAL = 30;
 const PUNTOS_VALORACION_POST_CONSULTA = 20;
 
@@ -118,6 +119,7 @@ export const onAppointmentUpdate = functions
         const newData = change.after.data();
         const oldData = change.before.data();
         const { appointmentId } = context.params;
+        const patientUid = newData.patientUid;
 
         // --- Lógica de Creación de Propuesta ---
         const newBudget = newData.budgetAmount;
@@ -146,10 +148,33 @@ export const onAppointmentUpdate = functions
             }
         }
 
-        // --- Lógica de Encuesta de Satisfacción y Gamificación por Asistencia ---
         const newStatus = newData.status;
         const oldStatus = oldData.status;
 
+        // --- Lógica de Gamificación por CONFIRMACIÓN de Asistencia ---
+        if (newStatus === 'confirmed' && newStatus !== oldStatus) {
+            functions.logger.info(`Cita [${appointmentId}] marcada como "confirmada". Otorgando puntos.`);
+             if(patientUid) {
+                try {
+                    const profileRef = db.collection('profiles').doc(patientUid);
+                    await profileRef.update({ 
+                        crediPulse: admin.firestore.FieldValue.increment(PUNTOS_POR_CONFIRMAR_ASISTENCIA) 
+                    });
+                     await profileRef.collection('crediPulseHistory').add({
+                        points: PUNTOS_POR_CONFIRMAR_ASISTENCIA,
+                        action: 'asistencia_confirmada',
+                        description: `Gana ${PUNTOS_POR_CONFIRMAR_ASISTENCIA} puntos por confirmar tu asistencia.`,
+                        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+                        relatedAppointmentId: appointmentId,
+                    });
+                    functions.logger.info(`+${PUNTOS_POR_CONFIRMAR_ASISTENCIA} Credi-Pulso a [${patientUid}] por confirmar cita [${appointmentId}]`);
+                } catch(error) {
+                     functions.logger.error(`Error al otorgar Credi-Pulso por confirmar asistencia a [${patientUid}]`, error);
+                }
+            }
+        }
+        
+        // --- Lógica de Encuesta de Satisfacción y Gamificación por Asistencia EFECTIVA ---
         if (newStatus === 'atendida' && newStatus !== oldStatus) {
             functions.logger.info(`Cita [${appointmentId}] marcada como "atendida".`);
             
@@ -173,16 +198,16 @@ export const onAppointmentUpdate = functions
             }
 
             // Otorgar puntos por asistencia
-            const patientUid = newData.patientUid;
             if(patientUid) {
                 try {
                     const profileRef = db.collection('profiles').doc(patientUid);
                     await profileRef.update({ 
-                        crediPulse: admin.firestore.FieldValue.increment(PUNTOS_ASISTENCIA_PUNTUAL) 
+                        crediPulse: admin.firestore.FieldValue.increment(PUNTOS_ASISTENCIA_PUNTUAL),
+                        appointmentsAttended: admin.firestore.FieldValue.increment(1)
                     });
                      await profileRef.collection('crediPulseHistory').add({
                         points: PUNTOS_ASISTENCIA_PUNTUAL,
-                        action: 'asistencia_confirmada',
+                        action: 'asistencia_efectiva',
                         description: `Gana ${PUNTOS_ASISTENCIA_PUNTUAL} puntos por asistir a tu cita.`,
                         timestamp: admin.firestore.FieldValue.serverTimestamp(),
                         relatedAppointmentId: appointmentId,
@@ -212,7 +237,9 @@ export const onAppointmentUpdate = functions
                         doctorName: newData.doctorName,
                         date: new Date(newDate).toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' }),
                         time: new Date(newDate).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
-                        appointmentId: appointmentId, // La plantilla construirá la URL
+                        appointmentId: appointmentId,
+                        // **ACTUALIZACIÓN**: Apuntar a la nueva ruta no conflictiva
+                        confirmation_url: `https://credisalud-agenda.web.app/appointment/confirm/${appointmentId}`
                     },
                 },
             };
@@ -223,6 +250,31 @@ export const onAppointmentUpdate = functions
                 functions.logger.error(`Error al encolar correo de reprogramación para cita [${appointmentId}]:`, error);
             }
         }
+
+        // --- Lógica de Penalización por Inasistencia ---
+        if (newStatus === 'cancelled' && oldStatus !== 'cancelled' && newData.cancellationType === 'no_show') {
+            functions.logger.info(`Cita [${appointmentId}] marcada como "inasistencia". Penalizando Credi-Pulso.`);
+            if (patientUid) {
+                try {
+                    const profileRef = db.collection('profiles').doc(patientUid);
+                    await profileRef.update({ 
+                        crediPulse: admin.firestore.FieldValue.increment(-50), // Regla del manifiesto
+                        appointmentsMissed: admin.firestore.FieldValue.increment(1)
+                    });
+                    await profileRef.collection('crediPulseHistory').add({
+                        points: -50,
+                        action: 'inasistencia_cita',
+                        description: `Pierdes 50 puntos por no asistir a una cita confirmada.`,
+                        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+                        relatedAppointmentId: appointmentId,
+                    });
+                    functions.logger.info(`-50 Credi-Pulso a [${patientUid}] por inasistencia a cita [${appointmentId}]`);
+                } catch(error) {
+                    functions.logger.error(`Error al penalizar Credi-Pulso por inasistencia a [${patientUid}]`, error);
+                }
+            }
+        }
+
 
         return null;
     });
@@ -279,10 +331,10 @@ export const deleteUser = functions
     } catch (error: any) {
        functions.logger.error(`Error al eliminar al usuario ${targetUid}:`, error);
        if (error.code === 'auth/user-not-found') {
-            throw new functions.https.HttpsError(
-                "not-found",
-                "El usuario a eliminar no existe en Firebase Authentication."
-            );
+            // Si el usuario no existe en Auth, intentamos borrar solo el perfil de Firestore.
+            await db.collection("profiles").doc(targetUid).delete();
+            functions.logger.warn(`Usuario [${targetUid}] no encontrado en Auth, pero perfil de Firestore eliminado.`);
+            return { success: true, message: `Usuario ${targetUid} no encontrado en Auth, pero perfil de Firestore eliminado.` };
        }
        throw new functions.https.HttpsError(
         "internal",
