@@ -278,9 +278,9 @@ export default function EditAppointmentPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <Label>Especialidad</Label>
+                  <Label htmlFor="specialty">Especialidad</Label>
                   <Select value={selectedSpecialtyId} onValueChange={handleSpecialtyChange}>
-                    <SelectTrigger><SelectValue placeholder="Selecciona una especialidad..." /></SelectTrigger>
+                    <SelectTrigger id="specialty"><SelectValue placeholder="Selecciona una especialidad..." /></SelectTrigger>
                     <SelectContent>
                       {specialties.map(spec => (
                         <SelectItem key={spec.id} value={spec.id}>{spec.name}</SelectItem>
@@ -289,9 +289,9 @@ export default function EditAppointmentPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Doctor</Label>
+                  <Label htmlFor="doctor">Doctor</Label>
                   <Select value={selectedDoctorId} onValueChange={setSelectedDoctorId} disabled={!selectedSpecialtyId || doctors.length === 0}>
-                    <SelectTrigger><SelectValue placeholder={!selectedSpecialtyId ? "Selecciona una especialidad primero" : (doctors.length > 0 ? "Selecciona un doctor..." : "No hay doctores disponibles")} /></SelectTrigger>
+                    <SelectTrigger id="doctor"><SelectValue placeholder={!selectedSpecialtyId ? "Selecciona una especialidad primero" : (doctors.length > 0 ? "Selecciona un doctor..." : "No hay doctores disponibles")} /></SelectTrigger>
                     <SelectContent>
                       {doctors.map(doc => (
                         <SelectItem key={doc.uid} value={doc.uid}>{`${doc.nombre} ${doc.apellido || ''}`.trim()}</SelectItem>
@@ -300,13 +300,13 @@ export default function EditAppointmentPage() {
                   </Select>
                 </div>
                  <div className="space-y-2">
-                    <Label>Hora</Label>
-                    <Input type="time" value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} />
+                    <Label htmlFor="time">Hora</Label>
+                    <Input id="time" type="time" value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} />
                 </div>
                  <div className="space-y-2">
-                    <Label>Forma de Pago</Label>
+                    <Label htmlFor="payment">Forma de Pago</Label>
                      <Select value={selectedPaymentMethod} onValueChange={setSelectedPaymentMethod}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="payment"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {paymentMethods.map(method => (
                           <SelectItem key={method.id} value={method.id}>{method.name}</SelectItem>
@@ -343,3 +343,5 @@ export default function EditAppointmentPage() {
     </div>
   );
 }
+
+    
