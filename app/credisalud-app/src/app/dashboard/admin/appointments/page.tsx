@@ -14,9 +14,8 @@ import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeftIcon, Calendar as CalendarIcon, Clock, Stethoscope, User, PencilIcon } from 'lucide-react';
+import { ArrowLeftIcon, Calendar as CalendarIcon, Clock, Stethoscope, User, PencilIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Loader2 } from '@/components/icons';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -143,6 +142,7 @@ export default function AdminAppointmentsPage() {
             status: newStatus
         });
         
+        // Optimistic UI update
         const updatedAppointments = appointments.map(app => 
             app.id === selectedAppointment.id ? { ...app, status: newStatus } : app
         );
