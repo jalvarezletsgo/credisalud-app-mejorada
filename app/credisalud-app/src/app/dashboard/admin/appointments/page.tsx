@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState, useEffect, useCallback } from 'react';
@@ -253,7 +252,7 @@ export default function AdminAppointmentsPage() {
     <div className="container mx-auto py-8 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Calendario Global</h1>
-        <Link href="/admin">
+        <Link href="/dashboard/admin">
           <Button variant="outline">
             <ArrowLeftIcon className="mr-2 h-4 w-4" />
             Volver al Panel
