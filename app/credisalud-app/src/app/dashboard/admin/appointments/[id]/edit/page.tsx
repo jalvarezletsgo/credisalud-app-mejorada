@@ -79,7 +79,7 @@ const CrediPulseInfoCard = ({ profile }: { profile: PatientProfile | null }) => 
     </Card>
 );
 
-export default function EditAppointmentPage() {
+export default function Page() {
   const { firestore } = useFirebase();
   const params = useParams();
   const router = useRouter();
