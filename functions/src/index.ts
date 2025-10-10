@@ -71,6 +71,7 @@ export const onAppointmentCreate = functions
                     date: new Date(appointmentData.appointmentDate.seconds * 1000).toLocaleDateString('es-VE'),
                     time: new Date(appointmentData.appointmentDate.seconds * 1000).toLocaleTimeString('es-VE'),
                     appointmentId: appointmentId,
+                    confirmation_url: `https://credisalud-agenda.web.app/confirm-appointment/${appointmentId}`
                 },
             },
         };
@@ -239,7 +240,7 @@ export const onAppointmentUpdate = functions
                         time: new Date(newDate).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
                         appointmentId: appointmentId,
                         // **ACTUALIZACIÓN**: Apuntar a la nueva ruta no conflictiva
-                        confirmation_url: `https://credisalud-agenda.web.app/appointment/confirm/${appointmentId}`
+                        confirmation_url: `https://credisalud-agenda.web.app/confirm-appointment/${appointmentId}`
                     },
                 },
             };
