@@ -239,7 +239,6 @@ export const onAppointmentUpdate = functions
                         date: new Date(newDate).toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' }),
                         time: new Date(newDate).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
                         appointmentId: appointmentId,
-                        // **ACTUALIZACIÓN**: Apuntar a la nueva ruta no conflictiva
                         confirmation_url: `https://credisalud-agenda.web.app/confirm-appointment/${appointmentId}`
                     },
                 },

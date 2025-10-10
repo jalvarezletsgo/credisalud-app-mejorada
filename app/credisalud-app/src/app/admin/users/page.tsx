@@ -1,6 +1,4 @@
-
-// Esta ruta ha sido eliminada para unificar todo bajo /dashboard/admin/users.
-// Este archivo se deja vacío para remover la ruta del router de Next.js.
-export default function ObsoleteUsersPage() {
-  return null;
+// Esta ruta es obsoleta y conflictiva. Se deja vacía para neutralizarla.
+export default function ObsoletePage() {
+    return null;
 }
