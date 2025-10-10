@@ -264,7 +264,7 @@ export default function ScheduleAppointmentPage() {
            <div className={`space-y-4 ${!selectedDoctorId ? 'opacity-50 cursor-not-allowed' : ''}`}>
              <h3 className="text-lg font-semibold flex items-center"><span className={`flex h-8 w-8 items-center justify-center rounded-full mr-3 ${selectedDoctorId ? 'bg-blue-600 text-white' : 'bg-gray-300'}`}>3</span>Elige la Fecha y Hora</h3>
              <div className="pl-11">
-                {!selectedDoctorId ? <p className="text-sm text-muted-foreground">Completa los pasos anteriores.</p> : 
+                {!selectedDoctor.id ? <p className="text-sm text-muted-foreground">Completa los pasos anteriores.</p> : 
                 <div className="grid md:grid-cols-2 gap-8 items-start">
                     <Calendar mode="single" selected={selectedDate} onSelect={date => { setSelectedDate(date); }} className="rounded-md border justify-center" disabled={(date) => date < new Date(new Date().setHours(0,0,0,0))}/>
                     {selectedDate && <div className="flex flex-col space-y-2"> <h4 className="font-semibold">Horarios disponibles para {selectedDate.toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric' })}</h4> {loadingTimes ? <div className="flex items-center space-x-2 pt-4"><Loader2 className="h-5 w-5 animate-spin" /><span>Buscando...</span></div> : availableTimes.length > 0 ? <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-2">{availableTimes.map(time => <Button key={time} variant={selectedTime === time ? 'default' : 'outline'} onClick={() => setSelectedTime(time)}>{time}</Button>)}</div> : <p className="text-sm text-muted-foreground pt-4">No hay horarios disponibles para este día. El doctor podría no trabajar o ya está completamente reservado.</p>} </div>}
