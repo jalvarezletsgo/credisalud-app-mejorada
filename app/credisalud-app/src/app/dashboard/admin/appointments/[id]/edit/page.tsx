@@ -134,12 +134,10 @@ export default function EditAppointmentPage() {
     const fetchInitialData = async () => {
       setLoading(true);
       try {
-        // 1. Cargar todas las especialidades disponibles
         const specialtiesSnap = await getDocs(collection(firestore, 'specialties'));
         const specialtiesList = specialtiesSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Specialty));
         setSpecialties(specialtiesList);
 
-        // 2. Cargar la cita específica
         const appointmentRef = doc(firestore, 'appointments', appointmentId);
         const appointmentSnap = await getDoc(appointmentRef);
 
@@ -152,7 +150,6 @@ export default function EditAppointmentPage() {
         const appData = appointmentSnap.data() as Appointment;
         setAppointment(appData);
 
-        // 3. Cargar perfil del paciente si existe
         if (appData.patientUid) {
             const profileRef = doc(firestore, 'profiles', appData.patientUid);
             const profileSnap = await getDoc(profileRef);
@@ -166,17 +163,14 @@ export default function EditAppointmentPage() {
             }
         }
         
-        // 4. Poblar el estado del formulario con los datos de la cita
         setSelectedSpecialtyId(appData.selectedSpecialtyId);
         const appDate = appData.appointmentDate.toDate();
         setSelectedDate(appDate);
         setSelectedTime(appDate.toTimeString().substring(0, 5));
         setSelectedPaymentMethod(appData.paymentMethod || 'clinic_payment');
         
-        // 5. Cargar los doctores para la especialidad de la cita
         if (appData.selectedSpecialtyId) {
             await fetchDoctorsForSpecialty(appData.selectedSpecialtyId);
-            // Establecer el doctor seleccionado después de que la lista de doctores se haya cargado
             setSelectedDoctorId(appData.selectedDoctorId);
         }
 
