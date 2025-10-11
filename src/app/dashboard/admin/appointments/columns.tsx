@@ -1,8 +1,8 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import type { AppointmentWithPatient } from '@/types'
-import { Timestamp, doc, updateDoc } from 'firebase/firestore'
+import type { AppointmentWithPatient, UserProfile } from '@/types'
+import { Timestamp, doc, runTransaction } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -19,10 +19,30 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-const handleUpdateStatus = async (appointmentId: string, status: 'confirmada' | 'cancelada') => {
-  const appointmentRef = doc(db, 'appointments', appointmentId);
+const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada') => {
+  const appointmentRef = doc(db, 'appointments', appointment.id);
+  const profileRef = doc(db, 'profiles', appointment.patientId);
+
   try {
-    await updateDoc(appointmentRef, { status });
+    await runTransaction(db, async (transaction) => {
+      const profileDoc = await transaction.get(profileRef);
+      if (!profileDoc.exists()) {
+        throw "El perfil del paciente no fue encontrado.";
+      }
+
+      // Actualiza el estado de la cita
+      transaction.update(appointmentRef, { status });
+
+      // Si se cancela, se aplica penalización
+      if (status === 'cancelada' && appointment.status !== 'cancelada') {
+        const currentPulse = (profileDoc.data().crediPulse || 0) as number;
+        const newPulse = Math.max(0, currentPulse - 50); // Evita puntos negativos
+        transaction.update(profileRef, { crediPulse: newPulse });
+      }
+      
+      // Aquí se podrían añadir lógicas para otros cambios de estado, como puntos por asistencia confirmada.
+    });
+
     // El onSnapshot en la página se encargará de refrescar la UI
   } catch (error) {
     console.error("Error updating appointment status: ", error);
@@ -125,13 +145,13 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
             <DropdownMenuItem
-              onClick={() => handleUpdateStatus(appointment.id, 'confirmada')}
+              onClick={() => handleUpdateStatus(appointment, 'confirmada')}
               disabled={appointment.status === 'confirmada' || appointment.status === 'cancelada'}
             >
               Confirmar Cita
             </DropdownMenuItem>
              <DropdownMenuItem
-              onClick={() => handleUpdateStatus(appointment.id, 'cancelada')}
+              onClick={() => handleUpdateStatus(appointment, 'cancelada')}
               className="text-destructive"
               disabled={appointment.status === 'cancelada'}
             >

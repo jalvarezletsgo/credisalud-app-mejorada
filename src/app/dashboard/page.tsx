@@ -71,7 +71,16 @@ export default function DashboardPage() {
 
   const userName = userProfile.firstName || user.email?.split('@')[0] || 'Usuario';
   const crediPulse = userProfile.crediPulse ?? 0;
-  const crediPulseLevel = crediPulse < 200 ? 'Nuevo Amigo ⚪️' : 'Miembro Confiable 🟢';
+  
+  let crediPulseLevel = 'Nuevo Amigo ⚪️';
+  if (crediPulse >= 1000) {
+    crediPulseLevel = 'Socio VIP 🟣';
+  } else if (crediPulse >= 500) {
+    crediPulseLevel = 'Embajador Saludable 🔵';
+  } else if (crediPulse >= 200) {
+    crediPulseLevel = 'Miembro Confiable 🟢';
+  }
+
 
   return (
     <div className="space-y-8">
