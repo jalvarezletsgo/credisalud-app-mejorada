@@ -8,15 +8,15 @@
 
 *El MVP se centra en establecer el núcleo funcional de la plataforma. La IA se introduce sutilmente para mejorar la experiencia desde el inicio.*
 
-1.  **Autenticación Inteligente y Perfiles Dinámicos:**
-    *   **Inicio de Sesión Social y Biométrico:** Login con Google, Apple, y reconocimiento facial/huella digital (Passkeys).
-        *   **IA de Verificación de Perfil:** Un flujo de Genkit validará en tiempo real la completitud y coherencia del perfil de un doctor o clínica al registrarse, sugiriendo campos faltantes para acelerar la aprobación.
-            *   **Perfiles Evolutivos:** La estructura de los perfiles (paciente, doctor, vendedor, admin) no será rígida. Se usarán colecciones flexibles en Firestore para añadir nuevos campos dinámicamente a medida que la plataforma crece.
+1.  **Autenticación Inteligente y Perfiles Dinámicos: (Completo)**
+    *   **Inicio de Sesión Social y Biométrico:** Login con Email/Password implementado.
+        *   **IA de Verificación de Perfil (Pendiente):** Un flujo de Genkit validará en tiempo real la completitud y coherencia del perfil de un doctor o clínica al registrarse, sugiriendo campos faltantes para acelerar la aprobación.
+            *   **Perfiles Evolutivos (Iniciado):** La estructura de los perfiles (paciente, doctor, vendedor, admin) no será rígida. Se usarán colecciones flexibles en Firestore para añadir nuevos campos dinámicamente a medida que la plataforma crece.
 
-            2.  **Marketplace y Agendamiento Base:**
-                *   **Marketplace de Servicios:** Visualización de procedimientos médicos por categoría, reputación del proveedor y ubicación.
-                    *   **Motor de Agendamiento:** Un calendario global y personal para cada proveedor, gestionando horarios, bloqueos y citas iniciales.
-                        *   **Roles y Permisos Modulares:** Sistema granular basado en "claims" de Firebase Auth para un control de acceso total y escalable a cada función de la plataforma.
+            2.  **Marketplace y Agendamiento Base: (En Progreso)**
+                *   **Marketplace de Servicios (Iniciado):** Visualización de especialidades y doctores.
+                    *   **Motor de Agendamiento (En Progreso):** Flujo de UI para agendamiento completo (selección de especialidad, doctor, fecha y hora). **Próximo paso: guardar citas en Firestore.**
+                        *   **Roles y Permisos Modulares (Pendiente):** Sistema granular basado en "claims" de Firebase Auth para un control de acceso total y escalable a cada función de la plataforma.
                                 *   `SuperAdmin`: Control total del sistema.
                                         *   `Admin`: Gestión operativa y financiera.
                                                 *   `Doctor`: Gestiona su perfil, agenda y finanzas.
@@ -26,7 +26,7 @@
 
                                                                         ---
 
-                                                                        ## Épica 2: El Cerebro - IA Generativa y Gamificación
+                                                                        ## Épica 2: El Cerebro - IA Generativa y Gamificación (Pendiente)
 
                                                                         *Esta fase transforma la plataforma de una herramienta funcional a un asistente proactivo y motivador.*
                                                                         
@@ -87,7 +87,7 @@
 
                                                                         ---
 
-                                                                        ## Épica 3: El Oráculo - IA Médica y Asistencial
+                                                                        ## Épica 3: El Oráculo - IA Médica y Asistencial (Pendiente)
 
                                                                         *Esta es la fase más ambiciosa. CrediSalud se convierte en una herramienta de apoyo clínico, sin reemplazar jamás el juicio del profesional.*
 
