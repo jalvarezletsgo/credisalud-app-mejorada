@@ -5,18 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { HeartPulse, CalendarPlus, CalendarDays, LogOut, User as UserIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 import Link from 'next/link';
 
 export default function DashboardPage() {
-  const { user, loading, logOut } = useAuth();
+  const { user, logOut } = useAuth();
   const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/login');
-    }
-  }, [user, loading, router]);
 
   const handleLogout = async () => {
     try {
@@ -25,14 +18,8 @@ export default function DashboardPage() {
       console.error('Error al cerrar sesión:', error);
     }
   };
-
-  if (loading || !user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <HeartPulse className="h-16 w-16 animate-pulse text-primary" />
-      </div>
-    );
-  }
+  
+  if (!user) return null;
 
   const userName = user.email ? user.email.split('@')[0] : 'Usuario';
 
@@ -46,10 +33,10 @@ export default function DashboardPage() {
           </Link>
           <div className="flex items-center gap-4">
             <Link href="/dashboard/profile">
-              <Button variant="ghost" size="icon">
-                <UserIcon className="h-5 w-5" />
-                <span className="sr-only">Perfil</span>
-              </Button>
+                <Button variant="ghost" size="icon">
+                    <UserIcon className="h-5 w-5" />
+                    <span className="sr-only">Perfil</span>
+                </Button>
             </Link>
             <Button onClick={handleLogout} variant="ghost" size="icon">
               <LogOut className="h-5 w-5" />
@@ -72,8 +59,8 @@ export default function DashboardPage() {
                 <HeartPulse className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-500">250 pts</div>
-                <p className="text-xs text-muted-foreground">Nivel: Miembro Confiable 🟢</p>
+                <div className="text-2xl font-bold text-primary">25 pts</div>
+                <p className="text-xs text-muted-foreground">Nivel: Nuevo Amigo ⚪️</p>
               </CardContent>
             </Card>
 
@@ -83,16 +70,16 @@ export default function DashboardPage() {
                 <CardDescription>Gestiona tu salud con un solo clic.</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col sm:flex-row gap-4">
-                <Link href="/dashboard/schedule-appointment" className="w-full sm:w-auto">
-                  <Button className="w-full">
-                    <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
-                  </Button>
-                </Link>
-                <Link href="/dashboard/my-appointments" className="w-full sm:w-auto">
-                  <Button variant="outline" className="w-full">
-                    <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
-                  </Button>
-                </Link>
+                 <Button asChild className="w-full">
+                    <Link href="/dashboard/schedule-appointment">
+                        <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
+                    </Link>
+                </Button>
+                <Button asChild variant="outline" className="w-full">
+                    <Link href="/dashboard/my-appointments">
+                        <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
+                    </Link>
+                </Button>
               </CardContent>
             </Card>
           </div>

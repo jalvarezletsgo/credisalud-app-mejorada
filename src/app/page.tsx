@@ -12,8 +12,8 @@ export default function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-24 bg-background">
       <div className="text-center">
         <h1 className="text-5xl font-extrabold tracking-tight text-primary sm:text-[5rem] flex items-center justify-center">
-          Credi<span className="text-blue-500">Salud</span>
-          <HeartPulse className="h-12 w-12 text-blue-500 ml-4 animate-pulse" />
+          CrediSalud
+          <HeartPulse className="h-12 w-12 text-primary ml-4 animate-pulse" />
         </h1>
         <p className="mt-4 text-xl text-muted-foreground">
           La plataforma inteligente para tu bienestar.
