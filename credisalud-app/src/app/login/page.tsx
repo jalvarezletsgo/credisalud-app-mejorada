@@ -13,23 +13,27 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { signIn, auth } = useAuth();
+  const { signIn } = useAuth();
   const router = useRouter();
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      await signIn(auth, email, password);
+      await signIn(email, password);
       router.push('/dashboard/profile');
     } catch (err: any) {
-      setError('Error al iniciar sesión. Revisa tus credenciales.');
+      let errorMessage = 'Error al iniciar sesión. Revisa tus credenciales.';
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+        errorMessage = 'Correo o contraseña incorrectos.';
+      }
+      setError(errorMessage);
       console.error(err);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
+    <div className="flex min-h-screen items-center justify-center bg-gray-100 dark:bg-background">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
@@ -58,7 +62,7 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full">
