@@ -1,6 +1,5 @@
 {
-  "name": "credisalud-app",
-  "version": "0.1.0",
+  "name": "credisalud-monorepo",
   "private": true,
   "scripts": {
     "dev": "next dev --cwd credisalud-app",

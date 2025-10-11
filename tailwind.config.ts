@@ -7,6 +7,8 @@ const config = {
     './components/**/*.{ts,tsx}',
     './app/**/*.{ts,tsx}',
     './src/**/*.{ts,tsx}',
+    './credisalud-app/src/**/*.{ts,tsx}',
+    './credisalud-app/app/**/*.{ts,tsx}',
   ],
   prefix: "",
   theme: {
