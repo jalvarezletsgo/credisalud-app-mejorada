@@ -32,7 +32,7 @@ function UpcomingAppointmentCard({ appointment }: { appointment: Appointment }) 
 }
 
 export default function DashboardPage() {
-  const { user, logOut, isAdmin } = useAuth();
+  const { user, userProfile, logOut, isAdmin } = useAuth();
   const router = useRouter();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
@@ -80,6 +80,8 @@ export default function DashboardPage() {
   if (!user) return null;
 
   const userName = user.email ? user.email.split('@')[0] : 'Usuario';
+  const crediPulse = userProfile?.crediPulse ?? 0;
+  const crediPulseLevel = crediPulse < 200 ? 'Nuevo Amigo ⚪️' : 'Miembro Confiable 🟢';
 
   return (
     <div className="min-h-screen bg-secondary">
@@ -119,8 +121,8 @@ export default function DashboardPage() {
                 <HeartPulse className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-primary">25 pts</div>
-                <p className="text-xs text-muted-foreground">Nivel: Nuevo Amigo ⚪️</p>
+                <div className="text-2xl font-bold text-primary">{crediPulse} pts</div>
+                <p className="text-xs text-muted-foreground">Nivel: {crediPulseLevel}</p>
               </CardContent>
             </Card>
 

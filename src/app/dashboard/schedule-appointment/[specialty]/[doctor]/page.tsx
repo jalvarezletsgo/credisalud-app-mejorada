@@ -11,7 +11,7 @@ import { HeartPulse, ChevronLeft } from 'lucide-react';
 import { es } from 'date-fns/locale';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase/config';
-import { collection, addDoc, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, Timestamp, doc, runTransaction } from 'firebase/firestore';
 
 const availableTimes = [
   '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
@@ -22,7 +22,7 @@ const availableTimes = [
 export default function ScheduleTimePage() {
     const params = useParams();
     const router = useRouter();
-    const { user } = useAuth();
+    const { user, userProfile } = useAuth();
     const specialtySlug = params.specialty as SpecialtySlug;
     const doctorId = Number(params.doctor);
 
@@ -35,7 +35,7 @@ export default function ScheduleTimePage() {
     const [error, setError] = useState<string | null>(null);
 
     const handleConfirmAppointment = async () => {
-        if (!user) {
+        if (!user || !userProfile) {
             setError('Debes iniciar sesión para agendar una cita.');
             return;
         }
@@ -61,17 +61,26 @@ export default function ScheduleTimePage() {
 
             appointmentDate.setHours(hours, minutes, 0, 0);
 
-            await addDoc(collection(db, 'appointments'), {
-                patientId: user.uid,
-                doctorId: doctor.id,
-                doctorName: doctor.name,
-                specialty: specialtyName,
-                appointmentTimestamp: Timestamp.fromDate(appointmentDate),
-                status: 'programada',
-                createdAt: Timestamp.now(),
+            // Iniciar transacción para asegurar consistencia
+            await runTransaction(db, async (transaction) => {
+              // 1. Guardar la cita
+              const appointmentRef = collection(db, 'appointments');
+              transaction.set(doc(appointmentRef), {
+                  patientId: user.uid,
+                  doctorId: doctor.id,
+                  doctorName: doctor.name,
+                  specialty: specialtyName,
+                  appointmentTimestamp: Timestamp.fromDate(appointmentDate),
+                  status: 'programada',
+                  createdAt: Timestamp.now(),
+              });
+
+              // 2. Actualizar el Credi-Pulso del usuario
+              const profileRef = doc(db, 'profiles', user.uid);
+              const currentPulse = userProfile.crediPulse || 0;
+              transaction.update(profileRef, { crediPulse: currentPulse + 10 });
             });
             
-            // Redirigir a la página de mis citas después de agendar
             router.push('/dashboard/my-appointments');
 
         } catch (err) {
