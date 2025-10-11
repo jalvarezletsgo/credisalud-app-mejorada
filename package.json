@@ -1,0 +1,13 @@
+
+{
+  "name": "studio-project",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "cd credisalud-app && npm run dev"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
