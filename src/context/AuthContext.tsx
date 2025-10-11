@@ -7,28 +7,22 @@ import {
   User, 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
-  signOut,
-  Auth
+  signOut
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
 import { useRouter } from 'next/navigation';
-import { doc, setDoc, getDoc, DocumentData } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, Timestamp } from 'firebase/firestore';
+import type { UserProfile } from '@/types';
 
 // Define el UID del administrador. En una aplicación real, esto se manejaría de forma más segura.
 const ADMIN_UID = 'P9pLzSM43dQz8w73yI31Z5b6T3E2'; // Reemplaza con un UID de un usuario de prueba que será admin
-
-interface UserProfile extends DocumentData {
-  email: string;
-  role: 'admin' | 'patient';
-  crediPulse?: number;
-}
 
 interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
   isAdmin: boolean;
-  signUp: (email: string, pass: string) => Promise<any>;
+  signUp: (email: string, pass: string, firstName: string, lastName: string) => Promise<any>;
   signIn: (email: string, pass: string) => Promise<any>;
   logOut: () => Promise<void>;
 }
@@ -43,49 +37,54 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setLoading(true);
       if (user) {
+        setUser(user);
         const profileRef = doc(db, 'profiles', user.uid);
-        const docSnap = await getDoc(profileRef);
-        
-        if (docSnap.exists()) {
-          const profileData = docSnap.data() as UserProfile;
-          setUserProfile(profileData);
-          setIsAdmin(profileData.role === 'admin');
-        } else {
-           const isAdminUser = user.uid === ADMIN_UID;
-           const newUserProfile: UserProfile = {
-            email: user.email!,
-            role: isAdminUser ? 'admin' : 'patient',
-            createdAt: new Date(),
-            crediPulse: 0, // Inicializar Credi-Pulso
-           };
-          await setDoc(profileRef, newUserProfile);
-          setUserProfile(newUserProfile);
-          setIsAdmin(isAdminUser);
-        }
+        const unsubscribeProfile = onSnapshot(profileRef, (docSnap) => {
+          if (docSnap.exists()) {
+            const profileData = docSnap.data() as UserProfile;
+            setUserProfile(profileData);
+            setIsAdmin(profileData.role === 'admin');
+          }
+          setLoading(false);
+        }, (error) => {
+          console.error("Error fetching user profile:", error);
+          setUser(null);
+          setLoading(false);
+        });
+        return () => unsubscribeProfile();
       } else {
-        setIsAdmin(false);
+        setUser(null);
         setUserProfile(null);
+        setIsAdmin(false);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => unsubscribeAuth();
   }, []);
 
-  const signUp = async (email: string, pass: string) => {
+  const signUp = async (email: string, pass: string, firstName: string, lastName: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
-    // Crea el perfil en Firestore después del registro
+    
     const profileRef = doc(db, "profiles", user.uid);
-    await setDoc(profileRef, {
-      email: user.email,
-      role: 'patient', // Todos los nuevos usuarios son pacientes por defecto
-      createdAt: new Date(),
-      crediPulse: 0, // Inicializar Credi-Pulso con 0 puntos
-    });
+    const isAdminUser = user.uid === ADMIN_UID;
+    const newUserProfile: UserProfile = {
+      email: user.email!,
+      firstName,
+      lastName,
+      role: isAdminUser ? 'admin' : 'patient',
+      createdAt: Timestamp.now(),
+      crediPulse: 25, // Inicializar Credi-Pulso con 25 puntos por registro completo
+    };
+
+    await setDoc(profileRef, newUserProfile);
+    setUserProfile(newUserProfile); // Set profile immediately after creation
+    setIsAdmin(isAdminUser);
+
     return userCredential;
   }
 

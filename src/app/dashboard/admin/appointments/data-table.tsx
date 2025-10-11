@@ -59,9 +59,9 @@ export function DataTable<TData, TValue>({
        <div className="flex items-center p-4">
         <Input
           placeholder="Filtrar por paciente..."
-          value={(table.getColumn('patientEmail')?.getFilterValue() as string) ?? ''}
+          value={(table.getColumn('patientName')?.getFilterValue() as string) ?? ''}
           onChange={(event) =>
-            table.getColumn('patientEmail')?.setFilterValue(event.target.value)
+            table.getColumn('patientName')?.setFilterValue(event.target.value)
           }
           className="max-w-sm"
         />

@@ -2,12 +2,10 @@
 
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { getDoctorById, getSpecialtyBySlug, SpecialtySlug } from '@/lib/doctors';
-import { HeartPulse, ChevronLeft } from 'lucide-react';
 import { es } from 'date-fns/locale';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase/config';
@@ -64,8 +62,8 @@ export default function ScheduleTimePage() {
             // Iniciar transacción para asegurar consistencia
             await runTransaction(db, async (transaction) => {
               // 1. Guardar la cita
-              const appointmentRef = collection(db, 'appointments');
-              transaction.set(doc(appointmentRef), {
+              const appointmentRef = doc(collection(db, 'appointments'));
+              transaction.set(appointmentRef, {
                   patientId: user.uid,
                   doctorId: doctor.id,
                   doctorName: doctor.name,
@@ -92,7 +90,7 @@ export default function ScheduleTimePage() {
     
     if (!doctor || !specialtyName) {
         return (
-            <div className="flex min-h-screen flex-col items-center justify-center text-center">
+            <div className="flex flex-col items-center justify-center text-center p-8">
                 <h1 className="text-2xl font-bold">Doctor o especialidad no encontrados</h1>
                 <Button asChild className="mt-4">
                     <Link href="/dashboard/schedule-appointment">Volver a empezar</Link>
@@ -102,72 +100,56 @@ export default function ScheduleTimePage() {
     }
 
     return (
-        <div className="min-h-screen bg-secondary">
-            <header className="bg-background border-b">
-                <div className="container mx-auto flex h-16 items-center justify-between px-4">
-                    <Link href={`/dashboard/schedule-appointment/${specialtySlug}`} className="flex items-center gap-2 font-bold text-primary">
-                        <ChevronLeft className="h-5 w-5" />
-                        <span>Volver a Doctores</span>
-                    </Link>
-                    <Link href="/dashboard" className="flex items-center gap-2 font-bold">
-                        <HeartPulse className="h-6 w-6 text-primary" />
-                        <span>CrediSalud</span>
-                    </Link>
-                </div>
-            </header>
-            <main className="p-4 sm:p-6 lg:p-8">
-                <div className="max-w-4xl mx-auto">
-                    <div className="mb-8 text-center">
-                        <h1 className="text-3xl font-bold">Agendar con {doctor.name}</h1>
-                        <p className="text-muted-foreground mt-2">Paso 3: Elige fecha y hora</p>
-                    </div>
+        <div>
+            <div className="mb-8 text-center">
+                <h1 className="text-3xl font-bold">Agendar con {doctor.name}</h1>
+                <p className="text-muted-foreground mt-2">Paso 3: Elige fecha y hora</p>
+            </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <Card>
-                            <CardContent className="p-2">
-                                <Calendar
-                                    mode="single"
-                                    selected={date}
-                                    onSelect={setDate}
-                                    className="rounded-md"
-                                    locale={es}
-                                    disabled={(date) => date < new Date(new Date().setDate(new Date().getDate() - 1))}
-                                />
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Horarios Disponibles</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid grid-cols-3 gap-2">
-                                    {availableTimes.map(time => (
-                                        <Button 
-                                            key={time}
-                                            variant={selectedTime === time ? "default" : "outline"}
-                                            onClick={() => setSelectedTime(time)}
-                                        >
-                                            {time}
-                                        </Button>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+                <Card>
+                    <CardContent className="p-2">
+                        <Calendar
+                            mode="single"
+                            selected={date}
+                            onSelect={setDate}
+                            className="rounded-md"
+                            locale={es}
+                            disabled={(date) => date < new Date(new Date().setDate(new Date().getDate() - 1))}
+                        />
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Horarios Disponibles</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="grid grid-cols-3 gap-2">
+                            {availableTimes.map(time => (
+                                <Button 
+                                    key={time}
+                                    variant={selectedTime === time ? "default" : "outline"}
+                                    onClick={() => setSelectedTime(time)}
+                                >
+                                    {time}
+                                </Button>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
 
-                    {error && <p className="text-destructive text-center mt-4">{error}</p>}
+            {error && <p className="text-destructive text-center mt-4">{error}</p>}
 
-                    <div className="mt-8 flex justify-center">
-                        <Button 
-                            size="lg" 
-                            onClick={handleConfirmAppointment}
-                            disabled={!date || !selectedTime || isLoading}
-                        >
-                            {isLoading ? 'Confirmando...' : 'Confirmar Cita'}
-                        </Button>
-                    </div>
-                </div>
-            </main>
+            <div className="mt-8 flex justify-center">
+                <Button 
+                    size="lg" 
+                    onClick={handleConfirmAppointment}
+                    disabled={!date || !selectedTime || isLoading}
+                >
+                    {isLoading ? 'Confirmando...' : 'Confirmar Cita'}
+                </Button>
+            </div>
         </div>
     );
 }

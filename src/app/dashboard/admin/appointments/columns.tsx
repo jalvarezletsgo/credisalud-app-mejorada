@@ -54,7 +54,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     enableHiding: false,
   },
   {
-    accessorKey: 'patientEmail',
+    accessorKey: 'patientName',
     header: 'Paciente',
   },
   {
@@ -139,9 +139,9 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => navigator.clipboard.writeText(appointment.id)}
+              onClick={() => navigator.clipboard.writeText(appointment.patientEmail)}
             >
-              Copiar ID de Cita
+              Copiar Email Paciente
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

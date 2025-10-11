@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -10,11 +10,20 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Link from 'next/link';
 
 export default function SignUpPage() {
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const { signUp } = useAuth();
+  const { user, signUp } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    if (user) {
+      router.push('/dashboard');
+    }
+  }, [user, router]);
+
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,8 +33,8 @@ export default function SignUpPage() {
       return;
     }
     try {
-      await signUp(email, password);
-      router.push('/dashboard');
+      await signUp(email, password, firstName, lastName);
+      // The useEffect will handle the redirection
     } catch (err: any) {
        let errorMessage = 'Error al crear la cuenta. Inténtalo de nuevo.';
       if (err.code === 'auth/email-already-in-use') {
@@ -39,7 +48,7 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary">
+    <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Crear Cuenta</CardTitle>
@@ -47,6 +56,30 @@ export default function SignUpPage() {
         </CardHeader>
         <form onSubmit={handleSignUp}>
           <CardContent className="space-y-4">
+            <div className='grid grid-cols-2 gap-4'>
+                <div className="space-y-2">
+                <Label htmlFor="firstName">Nombre</Label>
+                <Input
+                    id="firstName"
+                    type="text"
+                    placeholder="Juan"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    required
+                />
+                </div>
+                 <div className="space-y-2">
+                <Label htmlFor="lastName">Apellido</Label>
+                <Input
+                    id="lastName"
+                    type="text"
+                    placeholder="Pérez"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    required
+                />
+                </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="email">Correo Electrónico</Label>
               <Input
