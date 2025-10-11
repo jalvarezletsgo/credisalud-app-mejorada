@@ -4,17 +4,33 @@
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { HeartPulse, CalendarPlus, ChevronLeft, CalendarClock, Stethoscope, UserMd, CheckCircle } from 'lucide-react';
+import { HeartPulse, CalendarPlus, ChevronLeft, CalendarClock, Stethoscope, CheckCircle, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, orderBy, Timestamp, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment } from '@/types';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
+
 
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
   const appointmentDate = (appointment.appointmentTimestamp as Timestamp).toDate();
+  
+  const status = appointment.status;
+  const statusClasses = cn('capitalize font-semibold flex items-center gap-2 pt-2', {
+    'text-blue-600': status === 'programada',
+    'text-green-600': status === 'confirmada',
+    'text-red-600': status === 'cancelada',
+    'text-gray-600': status === 'completada',
+  });
+
+  let Icon = CalendarClock;
+  if (status === 'confirmada') Icon = CheckCircle;
+  if (status === 'cancelada') Icon = XCircle;
+
+
   return (
     <Card>
       <CardHeader>
@@ -30,9 +46,9 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
           <Stethoscope className="h-5 w-5 text-primary" />
           <span className="font-semibold">{appointment.doctorName}</span>
         </div>
-         <div className="flex items-center gap-4 pt-2">
-          <CheckCircle className="h-5 w-5 text-green-500" />
-          <span className="font-semibold capitalize text-green-600">{appointment.status}</span>
+         <div className={statusClasses}>
+          <Icon className="h-5 w-5" />
+          <span className="font-semibold capitalize">{appointment.status}</span>
         </div>
       </CardContent>
     </Card>
@@ -46,29 +62,27 @@ export default function MyAppointmentsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchAppointments() {
-      if (!user) {
-        setLoading(false);
-        return;
-      };
-
-      try {
-        const q = query(
-          collection(db, 'appointments'), 
-          where('patientId', '==', user.uid),
-          orderBy('appointmentTimestamp', 'asc')
-        );
-        const querySnapshot = await getDocs(q);
-        const userAppointments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
-        setAppointments(userAppointments);
-      } catch (error) {
-        console.error("Error fetching appointments: ", error);
-      } finally {
-        setLoading(false);
-      }
+    if (!user) {
+      setLoading(false);
+      return;
     }
 
-    fetchAppointments();
+    const q = query(
+      collection(db, 'appointments'), 
+      where('patientId', '==', user.uid),
+      orderBy('appointmentTimestamp', 'desc') // Ordenamos descendente para ver las más nuevas primero
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const userAppointments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+      setAppointments(userAppointments);
+      setLoading(false);
+    }, (error) => {
+      console.error("Error fetching appointments: ", error);
+      setLoading(false);
+    });
+
+    return () => unsubscribe(); // Limpiamos la suscripción al desmontar
   }, [user]);
 
   if (!user) return null;
@@ -108,10 +122,10 @@ export default function MyAppointmentsPage() {
           ) : (
             <Card>
               <CardHeader>
-                <CardTitle>Citas Programadas</CardTitle>
+                <CardTitle>No tienes citas programadas</CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col items-center justify-center text-center p-12">
-                <p className="text-muted-foreground mb-4">Aún no tienes citas programadas.</p>
+                <p className="text-muted-foreground mb-4">Parece que aún no has agendado ninguna cita.</p>
                 <Button asChild>
                   <Link href="/dashboard/schedule-appointment">
                     <CalendarPlus className="mr-2 h-4 w-4" /> Agendar mi primera cita

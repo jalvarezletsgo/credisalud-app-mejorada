@@ -2,10 +2,11 @@
 
 import type { ColumnDef } from '@tanstack/react-table'
 import type { AppointmentWithPatient } from '@/types'
-import { Timestamp } from 'firebase/firestore'
+import { Timestamp, doc, updateDoc } from 'firebase/firestore'
+import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowUpDown, MoreHorizontal } from 'lucide-react'
+import { ArrowUpDown, MoreHorizontal, CheckCircle, XCircle, CalendarClock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -16,6 +17,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
+
+const handleUpdateStatus = async (appointmentId: string, status: 'confirmada' | 'cancelada') => {
+  const appointmentRef = doc(db, 'appointments', appointmentId);
+  try {
+    await updateDoc(appointmentRef, { status });
+    // El onSnapshot en la página se encargará de refrescar la UI
+  } catch (error) {
+    console.error("Error updating appointment status: ", error);
+    // Aquí se podría mostrar un toast de error al usuario
+  }
+};
 
 export const columns: ColumnDef<AppointmentWithPatient>[] = [
   {
@@ -76,8 +89,24 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     header: 'Estado',
     cell: ({ row }) => {
       const status = row.getValue('status') as string;
-      // Aquí podríamos poner colores según el estado
-      return <span className="capitalize font-medium">{status}</span>
+      
+      const statusClasses = cn('capitalize font-medium rounded-full px-2 py-1 text-xs inline-flex items-center gap-1', {
+        'bg-blue-100 text-blue-800': status === 'programada',
+        'bg-green-100 text-green-800': status === 'confirmada',
+        'bg-red-100 text-red-800': status === 'cancelada',
+        'bg-gray-100 text-gray-800': status === 'completada',
+      })
+      
+      let Icon = CalendarClock;
+      if (status === 'confirmada') Icon = CheckCircle;
+      if (status === 'cancelada') Icon = XCircle;
+
+      return (
+        <span className={statusClasses}>
+          <Icon className="h-3 w-3" />
+          {status}
+        </span>
+      )
     },
   },
   {
@@ -96,14 +125,24 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
             <DropdownMenuItem
+              onClick={() => handleUpdateStatus(appointment.id, 'confirmada')}
+              disabled={appointment.status === 'confirmada' || appointment.status === 'cancelada'}
+            >
+              Confirmar Cita
+            </DropdownMenuItem>
+             <DropdownMenuItem
+              onClick={() => handleUpdateStatus(appointment.id, 'cancelada')}
+              className="text-destructive"
+              disabled={appointment.status === 'cancelada'}
+            >
+              Cancelar Cita
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
               onClick={() => navigator.clipboard.writeText(appointment.id)}
             >
               Copiar ID de Cita
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem>Confirmar Cita</DropdownMenuItem>
-            <DropdownMenuItem>Reprogramar</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive">Cancelar Cita</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )
