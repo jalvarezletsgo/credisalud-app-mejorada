@@ -68,7 +68,7 @@ export default function MyAppointmentsPage() {
             <CardContent>
               <div className="border rounded-lg p-8 text-center">
                 <p className="text-muted-foreground">Todavía no tienes citas programadas.</p>
-                <Link href="/dashboard" className="mt-4 inline-block">
+                <Link href="/dashboard/schedule-appointment" className="mt-4 inline-block">
                     <Button>Agendar una cita</Button>
                 </Link>
               </div>

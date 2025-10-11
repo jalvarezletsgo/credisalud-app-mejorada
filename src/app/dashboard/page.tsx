@@ -83,9 +83,11 @@ export default function DashboardPage() {
                 <CardDescription>Gestiona tu salud con un solo clic.</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col sm:flex-row gap-4">
-                <Button className="w-full sm:w-auto">
-                  <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
-                </Button>
+                <Link href="/dashboard/schedule-appointment" className="w-full sm:w-auto">
+                  <Button className="w-full">
+                    <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
+                  </Button>
+                </Link>
                 <Link href="/dashboard/my-appointments" className="w-full sm:w-auto">
                   <Button variant="outline" className="w-full">
                     <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
