@@ -1,4 +1,3 @@
-// This will be a client component to access the auth context
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
