@@ -25,7 +25,7 @@ export default function SignUpPage() {
     }
     try {
       await signUp(email, password);
-      router.push('/dashboard/profile');
+      router.push('/dashboard');
     } catch (err: any) {
        let errorMessage = 'Error al crear la cuenta. Inténtalo de nuevo.';
       if (err.code === 'auth/email-already-in-use') {
@@ -39,7 +39,7 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 dark:bg-background">
+    <div className="flex min-h-screen items-center justify-center bg-secondary">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Crear Cuenta</CardTitle>

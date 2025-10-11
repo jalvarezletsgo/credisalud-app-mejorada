@@ -21,7 +21,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await signIn(email, password);
-      router.push('/dashboard/profile');
+      router.push('/dashboard');
     } catch (err: any) {
       let errorMessage = 'Error al iniciar sesión. Revisa tus credenciales.';
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
@@ -33,7 +33,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 dark:bg-background">
+    <div className="flex min-h-screen items-center justify-center bg-secondary">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl">Iniciar Sesión</CardTitle>
