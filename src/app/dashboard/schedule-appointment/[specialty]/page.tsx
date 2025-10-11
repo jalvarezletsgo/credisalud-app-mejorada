@@ -64,7 +64,11 @@ export default function SelectDoctorPage() {
                          <p className="text-sm text-muted-foreground">Especialista en {specialtyName}</p>
                     </CardContent>
                     <CardFooter>
-                        <Button className="w-full">Ver Agenda</Button>
+                        <Button asChild className="w-full">
+                          <Link href={`/dashboard/schedule-appointment/${specialtySlug}/${doctor.id}`}>
+                            Ver Agenda
+                          </Link>
+                        </Button>
                     </CardFooter>
                 </Card>
             ))}

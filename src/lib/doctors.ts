@@ -1,6 +1,6 @@
 // Datos de prueba para doctores
 
-type Doctor = {
+export type Doctor = {
   id: number;
   name: string;
   specialty: SpecialtySlug;
@@ -39,6 +39,10 @@ const doctors: Doctor[] = [
   { id: 10, name: 'Dr. Fernando Fémur', specialty: 'traumatologia', imageUrl: 'https://picsum.photos/seed/doc10/200/200' },
 ];
 
+export function getSpecialtyBySlug(slug: SpecialtySlug) {
+    return specialties[slug] || null;
+}
+
 export function getDoctorsBySpecialty(slug: SpecialtySlug) {
   const specialtyName = specialties[slug];
   if (!specialtyName) {
@@ -46,4 +50,8 @@ export function getDoctorsBySpecialty(slug: SpecialtySlug) {
   }
   const filteredDoctors = doctors.filter(doc => doc.specialty === slug);
   return { specialtyName, doctors: filteredDoctors };
+}
+
+export function getDoctorById(id: number) {
+    return doctors.find(doc => doc.id === id) || null;
 }
