@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { HeartPulse, CalendarPlus, CalendarDays, LogOut, User as UserIcon, CalendarClock, Stethoscope } from 'lucide-react';
+import { HeartPulse, CalendarPlus, CalendarDays, LogOut, User as UserIcon, CalendarClock, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -33,7 +32,7 @@ function UpcomingAppointmentCard({ appointment }: { appointment: Appointment }) 
 }
 
 export default function DashboardPage() {
-  const { user, logOut } = useAuth();
+  const { user, logOut, isAdmin } = useAuth();
   const router = useRouter();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
@@ -63,8 +62,12 @@ export default function DashboardPage() {
       }
     }
 
-    fetchAppointments();
-  }, [user]);
+    if (!isAdmin) {
+      fetchAppointments();
+    } else {
+      setLoadingAppointments(false);
+    }
+  }, [user, isAdmin]);
 
   const handleLogout = async () => {
     try {
@@ -104,7 +107,9 @@ export default function DashboardPage() {
         <div className="max-w-4xl mx-auto">
           <div className="mb-8">
             <h1 className="text-3xl font-bold">¡Hola, {userName}!</h1>
-            <p className="text-muted-foreground">Bienvenido a tu centro de salud personal.</p>
+            <p className="text-muted-foreground">
+              {isAdmin ? 'Bienvenido al panel de administración.' : 'Bienvenido a tu centro de salud personal.'}
+            </p>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -122,45 +127,58 @@ export default function DashboardPage() {
             <Card className="lg:col-span-2">
               <CardHeader>
                 <CardTitle>Acciones Rápidas</CardTitle>
-                <CardDescription>Gestiona tu salud con un solo clic.</CardDescription>
+                <CardDescription>
+                  {isAdmin ? 'Gestiona la plataforma.' : 'Gestiona tu salud con un solo clic.'}
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col sm:flex-row gap-4">
-                 <Button asChild className="w-full">
-                    <Link href="/dashboard/schedule-appointment">
-                        <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
-                    </Link>
-                </Button>
-                <Button asChild variant="outline" className="w-full">
-                    <Link href="/dashboard/my-appointments">
-                        <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
-                    </Link>
-                </Button>
+                 {isAdmin ? (
+                    <Button asChild className="w-full">
+                      <Link href="/dashboard/admin/appointments">
+                          <ShieldCheck className="mr-2 h-4 w-4" /> Gestionar Citas
+                      </Link>
+                    </Button>
+                 ) : (
+                    <>
+                      <Button asChild className="w-full">
+                          <Link href="/dashboard/schedule-appointment">
+                              <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
+                          </Link>
+                      </Button>
+                      <Button asChild variant="outline" className="w-full">
+                          <Link href="/dashboard/my-appointments">
+                              <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
+                          </Link>
+                      </Button>
+                    </>
+                 )}
               </CardContent>
             </Card>
           </div>
 
-          <div className="mt-8">
-            <Card>
-              <CardHeader>
-                <CardTitle>Próximas Citas</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {loadingAppointments ? (
-                  <div className="flex items-center justify-center p-6">
-                    <HeartPulse className="h-6 w-6 animate-pulse text-primary" />
-                     <p className="text-muted-foreground ml-3">Buscando tus próximas citas...</p>
-                  </div>
-                ) : appointments.length > 0 ? (
-                  appointments.map(app => <UpcomingAppointmentCard key={app.id} appointment={app} />)
-                ) : (
-                  <p className="text-muted-foreground text-center p-4">No tienes citas programadas próximamente.</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+          {!isAdmin && (
+            <div className="mt-8">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Próximas Citas</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {loadingAppointments ? (
+                    <div className="flex items-center justify-center p-6">
+                      <HeartPulse className="h-6 w-6 animate-pulse text-primary" />
+                      <p className="text-muted-foreground ml-3">Buscando tus próximas citas...</p>
+                    </div>
+                  ) : appointments.length > 0 ? (
+                    appointments.map(app => <UpcomingAppointmentCard key={app.id} appointment={app} />)
+                  ) : (
+                    <p className="text-muted-foreground text-center p-4">No tienes citas programadas próximamente.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </div>
       </main>
     </div>
   );
 }
-

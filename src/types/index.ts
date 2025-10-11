@@ -1,4 +1,3 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 export interface Appointment {
@@ -10,4 +9,8 @@ export interface Appointment {
   appointmentTimestamp: Timestamp;
   status: 'programada' | 'confirmada' | 'cancelada' | 'completada';
   createdAt: Timestamp;
+}
+
+export interface AppointmentWithPatient extends Appointment {
+    patientEmail: string;
 }
