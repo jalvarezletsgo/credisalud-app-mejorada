@@ -86,9 +86,11 @@ export default function DashboardPage() {
                 <Button className="w-full sm:w-auto">
                   <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
                 </Button>
-                <Button variant="outline" className="w-full sm:w-auto">
-                  <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
-                </Button>
+                <Link href="/dashboard/my-appointments" className="w-full sm:w-auto">
+                  <Button variant="outline" className="w-full">
+                    <CalendarDays className="mr-2 h-4 w-4" /> Ver Mis Citas
+                  </Button>
+                </Link>
               </CardContent>
             </Card>
           </div>
