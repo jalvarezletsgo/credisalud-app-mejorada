@@ -9,6 +9,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { getDoctorById, getSpecialtyBySlug, SpecialtySlug } from '@/lib/doctors';
 import { HeartPulse, ChevronLeft } from 'lucide-react';
 import { es } from 'date-fns/locale';
+import { useAuth } from '@/context/AuthContext';
+import { db } from '@/lib/firebase/config';
+import { collection, addDoc, Timestamp } from 'firebase/firestore';
 
 const availableTimes = [
   '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM',
@@ -19,6 +22,7 @@ const availableTimes = [
 export default function ScheduleTimePage() {
     const params = useParams();
     const router = useRouter();
+    const { user } = useAuth();
     const specialtySlug = params.specialty as SpecialtySlug;
     const doctorId = Number(params.doctor);
 
@@ -27,15 +31,53 @@ export default function ScheduleTimePage() {
 
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const handleConfirmAppointment = () => {
-        if (date && selectedTime && doctor) {
-            // Lógica para confirmar la cita
-            // Por ahora, solo mostraremos un alert y redirigiremos.
-            alert(`Cita confirmada con ${doctor.name}\nel ${date.toLocaleDateString('es-ES')} a las ${selectedTime}`);
+    const handleConfirmAppointment = async () => {
+        if (!user) {
+            setError('Debes iniciar sesión para agendar una cita.');
+            return;
+        }
+        if (!date || !selectedTime || !doctor || !specialtyName) {
+            setError('Por favor, asegúrate de que todos los datos estén seleccionados.');
+            return;
+        }
+
+        setIsLoading(true);
+        setError(null);
+
+        try {
+            const appointmentDate = new Date(date);
+            const [time, period] = selectedTime.split(' ');
+            let [hours, minutes] = time.split(':').map(Number);
+
+            if (period === 'PM' && hours !== 12) {
+                hours += 12;
+            }
+            if (period === 'AM' && hours === 12) {
+                hours = 0;
+            }
+
+            appointmentDate.setHours(hours, minutes, 0, 0);
+
+            await addDoc(collection(db, 'appointments'), {
+                patientId: user.uid,
+                doctorId: doctor.id,
+                doctorName: doctor.name,
+                specialty: specialtyName,
+                appointmentTimestamp: Timestamp.fromDate(appointmentDate),
+                status: 'programada',
+                createdAt: Timestamp.now(),
+            });
+            
+            // Redirigir a la página de mis citas después de agendar
             router.push('/dashboard/my-appointments');
-        } else {
-            alert('Por favor, selecciona una fecha y una hora.');
+
+        } catch (err) {
+            console.error("Error al guardar la cita: ", err);
+            setError('No se pudo agendar la cita. Por favor, intenta de nuevo.');
+            setIsLoading(false);
         }
     };
     
@@ -104,13 +146,15 @@ export default function ScheduleTimePage() {
                         </Card>
                     </div>
 
+                    {error && <p className="text-destructive text-center mt-4">{error}</p>}
+
                     <div className="mt-8 flex justify-center">
                         <Button 
                             size="lg" 
                             onClick={handleConfirmAppointment}
-                            disabled={!date || !selectedTime}
+                            disabled={!date || !selectedTime || isLoading}
                         >
-                            Confirmar Cita
+                            {isLoading ? 'Confirmando...' : 'Confirmar Cita'}
                         </Button>
                     </div>
                 </div>
