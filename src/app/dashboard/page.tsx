@@ -1,15 +1,70 @@
+
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { HeartPulse, CalendarPlus, CalendarDays, LogOut, User as UserIcon } from 'lucide-react';
+import { HeartPulse, CalendarPlus, CalendarDays, LogOut, User as UserIcon, CalendarClock, Stethoscope } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { collection, query, where, getDocs, orderBy, Timestamp, limit } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import type { Appointment } from '@/types';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+function UpcomingAppointmentCard({ appointment }: { appointment: Appointment }) {
+  const appointmentDate = (appointment.appointmentTimestamp as Timestamp).toDate();
+  return (
+     <div className="flex items-center p-4 rounded-lg border bg-card">
+      <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
+        <CalendarClock className="h-6 w-6" />
+      </div>
+      <div className="ml-4 flex-grow">
+        <p className="font-bold">{appointment.specialty}</p>
+        <p className="text-sm text-muted-foreground">
+          {format(appointmentDate, "EEEE, d 'de' MMMM 'a las' h:mm a", { locale: es })}
+        </p>
+         <p className="text-sm text-muted-foreground">con {appointment.doctorName}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const { user, logOut } = useAuth();
   const router = useRouter();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState(true);
+
+  useEffect(() => {
+    async function fetchAppointments() {
+      if (!user) {
+        setLoadingAppointments(false);
+        return;
+      };
+
+      try {
+        const q = query(
+          collection(db, 'appointments'), 
+          where('patientId', '==', user.uid),
+          where('appointmentTimestamp', '>=', Timestamp.now()),
+          orderBy('appointmentTimestamp', 'asc'),
+          limit(3) // Traemos solo las 3 más próximas
+        );
+        const querySnapshot = await getDocs(q);
+        const userAppointments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+        setAppointments(userAppointments);
+      } catch (error) {
+        console.error("Error fetching appointments: ", error);
+      } finally {
+        setLoadingAppointments(false);
+      }
+    }
+
+    fetchAppointments();
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -89,8 +144,17 @@ export default function DashboardPage() {
               <CardHeader>
                 <CardTitle>Próximas Citas</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">Aún no tienes citas programadas.</p>
+              <CardContent className="space-y-4">
+                {loadingAppointments ? (
+                  <div className="flex items-center justify-center p-6">
+                    <HeartPulse className="h-6 w-6 animate-pulse text-primary" />
+                     <p className="text-muted-foreground ml-3">Buscando tus próximas citas...</p>
+                  </div>
+                ) : appointments.length > 0 ? (
+                  appointments.map(app => <UpcomingAppointmentCard key={app.id} appointment={app} />)
+                ) : (
+                  <p className="text-muted-foreground text-center p-4">No tienes citas programadas próximamente.</p>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -99,3 +163,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
