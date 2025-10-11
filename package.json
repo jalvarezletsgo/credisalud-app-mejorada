@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "cd credisalud-app && npm run dev"
+    "dev": "npm run dev --prefix credisalud-app"
   },
   "keywords": [],
   "author": "",
