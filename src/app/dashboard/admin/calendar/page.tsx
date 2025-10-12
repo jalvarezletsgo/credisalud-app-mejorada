@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
@@ -16,6 +16,7 @@ import './calendar.css';
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/use-toast";
 import { Search, HeartPulse } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -53,106 +54,87 @@ export default function GlobalCalendarPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
 
-  useEffect(() => {
+  const fetchAllEvents = useCallback(async () => {
     setLoading(true);
     setError(null);
-    
-    // Función para obtener todos los eventos
-    const fetchAllEvents = async () => {
-      try {
-        // Obtenemos los perfiles una sola vez
-        const profilesMap = await getProfilesMap();
-        
-        // Obtenemos los eventos de Google Calendar
-        const googleEventsResult = await getUserCalendarEvents();
-        const googleCalendarEvents: CalendarEvent[] = [];
-        if (googleEventsResult.success && googleEventsResult.events) {
-            googleEventsResult.events.forEach((gEvent: any) => {
-                if (gEvent.start?.dateTime && gEvent.end?.dateTime) {
-                    googleCalendarEvents.push({
-                        title: `(G) ${gEvent.summary}`,
-                        start: new Date(gEvent.start.dateTime),
-                        end: new Date(gEvent.end.dateTime),
-                        resource: { ...gEvent, type: 'google', summary: gEvent.summary },
-                    });
-                }
-            });
-        } else if (!googleEventsResult.success) {
-            console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
-            toast({
-                variant: "destructive",
-                title: "Error con Google Calendar",
-                description: "No se pudo sincronizar con el calendario principal. " + googleEventsResult.error,
-            });
-        }
-
-        // Creamos la suscripción a Firestore
-        const q = collection(db, 'appointments');
-        const unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
-          const appointmentEvents: CalendarEvent[] = [];
-          appointmentSnapshot.forEach(doc => {
-            const apt = doc.data() as FirestoreAppointment;
-            apt.id = doc.id;
-            
-            if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-              console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
-              return; // Continuar con la siguiente cita
-            }
-            const aptDate = apt.appointmentDate.toDate();
-
-            const patientProfile = profilesMap.get(apt.patientUid);
-            const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
-            
-            appointmentEvents.push({
-              title: patientName || 'Cita sin nombre',
-              start: aptDate,
-              end: new Date(aptDate.getTime() + 45 * 60000), 
-              resource: { ...apt, patientName: patientName, type: 'firestore' },
-            });
+    try {
+      const profilesMap = await getProfilesMap();
+      
+      const googleEventsResult = await getUserCalendarEvents();
+      const googleCalendarEvents: CalendarEvent[] = [];
+      if (googleEventsResult.success && googleEventsResult.events) {
+          googleEventsResult.events.forEach((gEvent: any) => {
+              if (gEvent.start?.dateTime && gEvent.end?.dateTime) {
+                  googleCalendarEvents.push({
+                      title: `(G) ${gEvent.summary}`,
+                      start: new Date(gEvent.start.dateTime),
+                      end: new Date(gEvent.end.dateTime),
+                      resource: { ...gEvent, type: 'google', summary: gEvent.summary },
+                  });
+              }
           });
-          
-          // Combinamos los eventos de Firestore con los de Google Calendar
-          setAllEvents([...appointmentEvents, ...googleCalendarEvents]);
-          setLoading(false);
-          setError(null);
-
-        }, (err) => {
-          const errorMessage = err instanceof Error ? err.message : "Fallo en la conexión a la base de datos.";
-          setError("Error al cargar citas de Firestore: " + errorMessage);
+      } else if (!googleEventsResult.success) {
+          console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
           toast({
-            variant: "destructive",
-            title: "Error de Suscripción",
-            description: errorMessage,
+              variant: "destructive",
+              title: "Error con Google Calendar",
+              description: "No se pudo sincronizar con el calendario. " + googleEventsResult.error,
           });
-          setLoading(false);
-        });
-
-        return unsubscribeFirestore;
-
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
-        setError("No se pudieron cargar las citas. " + errorMessage);
-        toast({
-          variant: "destructive",
-          title: "Error Crítico al Cargar Citas",
-          description: "No se pudieron procesar las citas. " + errorMessage,
-        });
-        setLoading(false);
-        return () => {}; // Devuelve una función vacía si hay un error inicial
       }
-    };
 
-    const unsubscribePromise = fetchAllEvents();
+      const q = collection(db, 'appointments');
+      const unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
+        const appointmentEvents: CalendarEvent[] = [];
+        appointmentSnapshot.forEach(doc => {
+          const apt = doc.data() as FirestoreAppointment;
+          apt.id = doc.id;
+          
+          if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+            console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
+            return;
+          }
+          const aptDate = apt.appointmentDate.toDate();
 
-    return () => {
-        // `unsubscribePromise` es una promesa que resuelve en la función de desuscripción
-        unsubscribePromise.then(unsubFunc => {
-            if (unsubFunc) {
-                unsubFunc();
-            }
+          const patientProfile = profilesMap.get(apt.patientUid);
+          const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+          
+          appointmentEvents.push({
+            title: patientName || 'Cita sin nombre',
+            start: aptDate,
+            end: new Date(aptDate.getTime() + 45 * 60000), 
+            resource: { ...apt, patientName: patientName, type: 'firestore' },
+          });
         });
-    };
+        
+        setAllEvents([...appointmentEvents, ...googleCalendarEvents]);
+        setLoading(false);
+      }, (err) => {
+        const errorMessage = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
+        setError(errorMessage);
+        setLoading(false);
+        toast({ variant: "destructive", title: "Error de Suscripción", description: errorMessage });
+      });
+
+      return unsubscribeFirestore;
+    } catch (err) {
+      const errorMessage = "No se pudieron cargar las citas. " + (err instanceof Error ? err.message : "Ocurrió un error desconocido.");
+      setError(errorMessage);
+      setLoading(false);
+      toast({ variant: "destructive", title: "Error Crítico", description: errorMessage });
+      return () => {};
+    }
   }, []);
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    fetchAllEvents().then(unsub => {
+      if (unsub) unsubscribe = unsub;
+    });
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, [fetchAllEvents]);
+
 
   const filteredEvents = useMemo(() => {
     if (!searchTerm) return allEvents;
@@ -179,15 +161,15 @@ export default function GlobalCalendarPage() {
   if (loading) return (
     <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
       <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
-      <p className="text-muted-foreground ml-4">Cargando calendario y citas...</p>
+      <p className="text-muted-foreground ml-4">Sincronizando calendarios...</p>
     </div>
   );
   
   if (error) return (
     <div className="p-8 text-center text-red-500 bg-red-50 border border-red-200 rounded-lg">
-        <h3 className="font-bold text-lg">No se pudieron cargar las citas</h3>
+        <h3 className="font-bold text-lg">Error al Cargar el Calendario</h3>
         <p className="text-sm mt-2">{error}</p>
-        <p className="text-xs mt-4 text-gray-500">Verifica la consola de desarrollador para más detalles. Puede ser un problema con los datos o la conexión a Google Calendar.</p>
+        <Button onClick={() => fetchAllEvents()} className="mt-4">Reintentar</Button>
     </div>
   );
 
