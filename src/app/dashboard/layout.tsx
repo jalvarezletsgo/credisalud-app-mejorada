@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, ReactNode, useState, createContext, useContext } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus,
+  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -26,6 +26,21 @@ export const useDashboard = () => {
   if (!context) throw new Error('useDashboard must be used within a DashboardProvider');
   return context;
 };
+
+// --- Barra de Suplantación ---
+const ImpersonationBar = ({ adminName, stopImpersonating }: { adminName: string, stopImpersonating: () => void }) => (
+    <div className="bg-yellow-400 text-yellow-900 font-bold px-6 py-2 flex items-center justify-between shadow-md">
+        <div className="flex items-center">
+            <AlertTriangle className="h-5 w-5 mr-3" />
+            <span>Estás actuando como un cliente.</span>
+        </div>
+        <Button onClick={stopImpersonating} variant="ghost" size="sm" className="hover:bg-yellow-500">
+            <LogIn className="mr-2 h-4 w-4" />
+            Volver a mi vista de Admin ({adminName})
+        </Button>
+    </div>
+);
+
 
 // --- Componente de Link de la Barra Lateral ---
 const SidebarLink = ({ href, icon, label, currentPath, notificationCount }: { href: string; icon: ReactNode; label: string; currentPath: string, notificationCount?: number }) => {
@@ -102,26 +117,33 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
 
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading, logOut } = useAuth();
+  const { user, userProfile, loading, logOut, impersonatedUser, stopImpersonating } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
+  
+  // Mantenemos una referencia al perfil real del administrador
+  const [adminProfile, setAdminProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
      if (!loading && !user) router.push('/login');
-  }, [user, loading, router]);
+     if (userProfile && !impersonatedUser) {
+        setAdminProfile(userProfile); // Guardamos el perfil del admin si no está suplantando
+     }
+  }, [user, loading, router, userProfile, impersonatedUser]);
 
-  const canSwitchRoles = userProfile?.role === 'superadmin' || userProfile?.role === 'admin';
+  const canSwitchRoles = adminProfile?.role === 'superadmin' || adminProfile?.role === 'admin';
 
   useEffect(() => {
-    if (userProfile && !canSwitchRoles) {
-      setViewRole(userProfile.role as Role);
-    } else if (userProfile && canSwitchRoles) {
-      setViewRole('admin');
+    if (impersonatedUser) {
+        setViewRole('patient');
+    } else if (adminProfile) {
+        setViewRole(adminProfile.role as Role);
     }
-  }, [userProfile, canSwitchRoles]);
+  }, [impersonatedUser, adminProfile]);
 
   const handleSetViewRole = (newRole: Role) => {
+      if (impersonatedUser) stopImpersonating();
       setViewRole(newRole);
       const targetPath = roleRootPaths[newRole];
       router.push(targetPath);
@@ -132,9 +154,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   const userName = userProfile.nombre || user.email?.split('@')[0] || 'Usuario';
-  const userRoleDisplay = userProfile.role === 'superadmin' ? 'Super Admin' : userProfile.role;
+  let userRoleDisplay = userProfile.role;
+  if (impersonatedUser) {
+    userRoleDisplay = `Cliente (Suplantado)`;
+  } else if (adminProfile?.role === 'superadmin') {
+    userRoleDisplay = 'Super Admin';
+  } else if (adminProfile?.role === 'admin') {
+    userRoleDisplay = 'Administrador';
+  }
 
-  const navLinks = canSwitchRoles ? roleSpecificLinks[viewRole] : roleSpecificLinks[userProfile.role as Role] || [];
+
+  const navLinks = canSwitchRoles && !impersonatedUser 
+    ? roleSpecificLinks[viewRole] 
+    : roleSpecificLinks[userProfile.role as Role] || [];
+
 
   return (
     <DashboardContext.Provider value={{ viewRole, setViewRole: handleSetViewRole }}>
@@ -156,7 +189,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                  <SidebarLink key={link.href} {...link} currentPath={pathname} />
               ))}
             </nav>
-            {canSwitchRoles && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} />}
+            {canSwitchRoles && !impersonatedUser && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} />}
           </div>
           <div className="p-4 border-t">
              <Button onClick={logOut} variant="ghost" className="w-full justify-start text-muted-foreground">
@@ -167,7 +200,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="flex-1 flex flex-col">
-          <header className="h-16 bg-background border-b flex items-center px-6 justify-end" />
+          {impersonatedUser && adminProfile && (
+              <ImpersonationBar adminName={adminProfile.nombre || 'Admin'} stopImpersonating={stopImpersonating} />
+          )}
+          <header className={cn("bg-background border-b flex items-center px-6 justify-end", !impersonatedUser && "h-16")} />
           <div className="flex-1 p-6 overflow-auto">
             {children}
           </div>

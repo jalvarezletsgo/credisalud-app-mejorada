@@ -27,11 +27,14 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  impersonatedUser: UserProfile | null; // Estado para el usuario suplantado
   signUp: (email: string, pass: string, firstName: string, lastName: string) => Promise<any>;
   signIn: (email: string, pass: string) => Promise<any>;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string) => Promise<void>;
   logOut: () => Promise<void>;
+  impersonateUser: (userToImpersonate: UserProfile) => void; // Función para iniciar suplantación
+  stopImpersonating: () => void; // Función para detener suplantación
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -44,7 +47,6 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
   if (docSnap.exists()) {
     return { id: docSnap.id, ...docSnap.data() } as UserProfile;
   } else {
-    // El perfil no existe, así que lo creamos.
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
 
@@ -54,10 +56,9 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
       email: user.email!,
       nombre: firstName || '',
       apellido: lastName || '',
-      // Asigna el rol basado en el email o da 'patient' por defecto.
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
-      crediPulse: 10, // Puntos iniciales por unirse a la plataforma.
+      crediPulse: 10,
     };
 
     await setDoc(profileRef, newUserProfile);
@@ -71,9 +72,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null);
   const router = useRouter();
 
-  // Efecto para manejar el flujo de "Magic Link" al cargar la app.
+  // --- LÓGICA DE SUPLANTACIÓN ---
+  const impersonateUser = (userToImpersonate: UserProfile) => {
+    if (isAdmin || isSuperAdmin) {
+      setImpersonatedUser(userToImpersonate);
+      router.push('/dashboard/patient-panel');
+    } else {
+      console.error("Solo los administradores pueden suplantar a otros usuarios.");
+    }
+  };
+
+  const stopImpersonating = () => {
+    setImpersonatedUser(null);
+    router.push('/dashboard/admin/user-management');
+  };
+  // --- FIN LÓGICA DE SUPLANTACIÓN ---
+
   useEffect(() => {
     const handleMagicLinkSignIn = async () => {
       if (isSignInWithEmailLink(auth, window.location.href)) {
@@ -86,7 +103,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           if (email) {
             await signInWithEmailLink(auth, email, window.location.href);
             window.localStorage.removeItem('emailForSignIn');
-            // El onAuthStateChanged se encargará del resto.
             router.push('/dashboard');
           }
         } catch (error) {
@@ -100,7 +116,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     handleMagicLinkSignIn();
   }, [router]);
 
-  // Efecto principal que maneja el estado de autenticación del usuario.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -112,7 +127,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setIsSuperAdmin(profile.role === 'superadmin');
         setLoading(false);
 
-        // Listener para actualizaciones en tiempo real del perfil.
         const profileRef = doc(db, 'profiles', user.uid);
         const unsubProfile = onSnapshot(profileRef, (docSnap) => {
           if (docSnap.exists()) {
@@ -130,6 +144,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUserProfile(null);
         setIsAdmin(false);
         setIsSuperAdmin(false);
+        setImpersonatedUser(null); // Limpiar suplantación al cerrar sesión
         setLoading(false);
       }
     });
@@ -167,7 +182,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-      // onAuthStateChanged se encargará de la creación del perfil y la redirección.
       router.push('/dashboard');
     } catch (error) {
       console.error("Error during Google Sign-In: ", error);
@@ -191,20 +205,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logOut = async () => {
     await signOut(auth);
+    setImpersonatedUser(null); // Asegurarse de limpiar la suplantación
     router.push('/login');
   };
 
+  // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del admin.
+  const activeUser = impersonatedUser ? { uid: impersonatedUser.uid, email: impersonatedUser.email } as User : user;
+  const activeUserProfile = impersonatedUser || userProfile;
+
   const value = {
-    user,
-    userProfile,
+    user: activeUser, // Devuelve el usuario suplantado si existe
+    userProfile: activeUserProfile, // Devuelve el perfil suplantado si existe
     loading,
-    isAdmin,
-    isSuperAdmin,
+    isAdmin: !impersonatedUser && isAdmin, // Solo es admin si NO está suplantando
+    isSuperAdmin: !impersonatedUser && isSuperAdmin, // Solo es superadmin si NO está suplantando
+    impersonatedUser, // Exportamos el estado de suplantación
     signUp,
     signIn,
     signInWithGoogle,
     signInWithEmail,
     logOut,
+    impersonateUser, // Exportamos la función para iniciar
+    stopImpersonating, // Exportamos la función para detener
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
