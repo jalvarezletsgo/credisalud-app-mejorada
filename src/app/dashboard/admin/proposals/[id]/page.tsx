@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { doc, getDoc, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase/firestore';
+import { db } from '@/lib/firebase/config'; // CORRECCIÓN CRÍTICA
 import { useParams } from 'next/navigation';
 
 // Interfaz para la propuesta, basada en la estructura que me mostraste

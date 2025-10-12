@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay, addMonths } from 'date-fns';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent } from 'react-big-calendar';
+import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -39,7 +38,6 @@ const getStatusColor = (status: string) => {
 };
 
 
-// Convertimos la obtención de perfiles en una función que se pueda llamar una vez
 async function getProfilesMap(): Promise<Map<string, UserProfile>> {
   const profilesCol = collection(db, 'profiles');
   const profilesSnapshot = await getDocs(profilesCol);
@@ -61,7 +59,6 @@ export default function GlobalCalendarPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
 
-  // Usaremos onSnapshot para tener datos en tiempo real
   useEffect(() => {
     setLoading(true);
     setError(null);
@@ -75,11 +72,10 @@ export default function GlobalCalendarPage() {
 
         appointmentSnapshot.forEach(doc => {
           const apt = doc.data() as FirestoreAppointment;
-          apt.id = doc.id; // Asignar el ID del documento
+          apt.id = doc.id; 
           
           const aptDate = apt.appointmentDate instanceof Timestamp ? apt.appointmentDate.toDate() : null;
 
-          // Validamos que la cita tenga una fecha válida
           if (aptDate) {
             const patientProfile = profilesMap.get(apt.patientUid);
             const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
@@ -87,14 +83,14 @@ export default function GlobalCalendarPage() {
             appointmentEvents.push({
               title: patientName || 'Cita sin nombre',
               start: aptDate,
-              end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
+              end: new Date(aptDate.getTime() + 45 * 60000), 
               resource: { ...apt, patientName: patientName },
             });
           }
         });
         
         setAllEvents(appointmentEvents);
-        setError(null); // Limpiamos cualquier error previo si los datos cargan
+        setError(null);
 
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
@@ -118,7 +114,6 @@ export default function GlobalCalendarPage() {
         setLoading(false);
     });
 
-    // Limpiamos la suscripción al desmontar
     return () => unsubscribe();
   }, []);
 
@@ -167,7 +162,7 @@ export default function GlobalCalendarPage() {
       const { id, patientName, doctorName, specialty } = selectedEvent.resource;
       const newProposalRef = await addDoc(collection(db, "proposals"), {
         appointmentId: id, 
-        patientUid: selectedEvent.resource.patientUid, // Guardar el UID del paciente
+        patientUid: selectedEvent.resource.patientUid, 
         patientName, doctorName, specialty: specialty,
         status: 'draft', createdAt: serverTimestamp(),
       });
