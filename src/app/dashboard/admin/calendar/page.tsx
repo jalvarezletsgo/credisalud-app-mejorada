@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc } from 'firebase/firestore';
+import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { getUserCalendarEvents } from '../user-management/actions';
@@ -16,9 +16,11 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -104,6 +106,27 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
         }
     };
 
+    const handleDeleteAppointment = async () => {
+        if (resource.type !== 'firestore' || !resource.id) return;
+        
+        try {
+            await deleteDoc(doc(db, 'appointments', resource.id));
+            toast({
+                title: "Cita Eliminada",
+                description: "La cita ha sido eliminada permanentemente.",
+            });
+            onClose(); // Cierra el panel
+            onUpdate(); // Refresca los eventos en el calendario
+        } catch (error) {
+            console.error("Error al eliminar la cita:", error);
+            toast({
+                variant: 'destructive',
+                title: "Error",
+                description: "No se pudo eliminar la cita."
+            });
+        }
+    };
+
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setEditableResource(prev => {
@@ -129,7 +152,7 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
                 )}
             </div>
 
-            <div className="flex-grow space-y-4">
+            <div className="flex-grow space-y-4 overflow-y-auto pr-2">
                 <div className="space-y-1">
                     <Label htmlFor="patientName">Paciente</Label>
                     {isEditing ? (
@@ -171,6 +194,29 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
                     {isEditing ? 'Cancelar Edición' : 'Cerrar'}
                 </Button>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                         <Button variant="destructive" className="w-full" disabled={isEditing}>
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Eliminar Cita
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Esta acción es permanente y no se puede deshacer. La cita se eliminará
+                                de la base de datos para siempre.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDeleteAppointment} className="bg-destructive hover:bg-destructive/90">
+                                Sí, eliminar cita
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </div>
     );
@@ -213,11 +259,15 @@ export default function GlobalCalendarPage() {
                     end,
                     resource: { ...gEvent, type: 'google', summary: gEvent.summary || 'Sin Título' },
                 };
-            }).filter((e): e is CalendarEvent => e !== null);
+            }).filter(Boolean) as CalendarEvent[];
             setGoogleEvents(newGoogleEvents);
         } else {
             console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
-            setError(`Advertencia: ${googleEventsResult.error}`);
+            toast({
+                title: "Advertencia de Google Calendar",
+                description: googleEventsResult.error,
+                variant: 'destructive',
+            })
         }
       } catch (err: any) {
          console.error("Error crítico al llamar a getUserCalendarEvents", err);
@@ -225,7 +275,7 @@ export default function GlobalCalendarPage() {
       } finally {
         setLoading(false);
       }
-  }, []);
+  }, [toast]);
 
   const fetchFirestoreEvents = useCallback(async () => {
     let profilesMap: Map<string, UserProfile>;
@@ -241,7 +291,7 @@ export default function GlobalCalendarPage() {
         
     const q = query(collection(db, 'appointments'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
+        const appointmentEvents = snapshot.docs.map(doc => {
             const apt = doc.data() as FirestoreAppointment;
             apt.id = doc.id;
             
@@ -265,7 +315,7 @@ export default function GlobalCalendarPage() {
                 end: new Date(aptDate.getTime() + 45 * 60000), 
                 resource: { ...apt, patientName: patientName, type: 'firestore' },
             };
-        }).filter((event): event is CalendarEvent => !!event); // FILTRADO ROBUSTO
+        }).filter(Boolean) as CalendarEvent[];
 
         setFirestoreEvents(appointmentEvents);
         setError(null);
@@ -283,8 +333,12 @@ export default function GlobalCalendarPage() {
   useEffect(() => {
     fetchGoogleEvents(date);
     const promise = fetchFirestoreEvents();
-    let unsub: () => void;
-    promise.then(unsubFunc => { unsub = unsubFunc; });
+    let unsub: (() => void) | undefined;
+    promise.then(unsubFunc => { 
+        if (unsubFunc) {
+            unsub = unsubFunc 
+        }
+    });
 
     return () => {
       if (unsub) {
@@ -328,9 +382,8 @@ export default function GlobalCalendarPage() {
   };
 
   const handleUpdate = () => {
-    setSelectedEvent(null);
     const promise = fetchFirestoreEvents();
-    promise.then(unsub => unsub());
+    promise.then(unsub => unsub && unsub());
   };
 
   return (
@@ -382,3 +435,4 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
