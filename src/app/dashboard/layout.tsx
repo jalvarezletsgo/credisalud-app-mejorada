@@ -47,14 +47,14 @@ const SidebarLink = ({ href, icon, label, currentPath, notificationCount }: { hr
   );
 };
 
-// --- Navegación Principal del Admin (RUTA CALENDARIO CORREGIDA) ---
+// --- Navegación Principal del Admin (RUTAS ACTUALIZADAS) ---
 const adminNavLinks = [
   { href: '/dashboard/financial-dashboard', icon: <TrendingUp className="mr-3 h-5 w-5" />, label: 'Dashboard Financiero' },
   { href: '/dashboard/operations-center', icon: <Briefcase className="mr-3 h-5 w-5" />, label: 'Centro de Operaciones' },
-  { href: '/dashboard/formalization-review', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Revisión de Formalización', notificationCount: 2 },
-  { href: '/dashboard/admin/calendar', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Calendario Global' }, // <-- RUTA CORREGIDA
-  { href: '/dashboard/admin/user-management', icon: <Users className="mr-3 h-5 w-5" />, label: 'Gestión de Usuarios' },
-  { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil de Admin' },
+  { href: '/dashboard/formalization-review', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Revisión de Formalización', notificationCount: 0 },
+  { href: '/dashboard/admin/calendar', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Calendario Global' },
+  { href: '/dashboard/admin/user-management', icon: <Users className="mr-3 h-5 w-5" />, label: 'Usuarios' },
+  { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
 ];
 
 // --- Links para otras vistas de Rol ---
@@ -109,30 +109,27 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
      if (!loading && !user) router.push('/login');
   }, [user, loading, router]);
 
-  const canSwitchRoles = userProfile?.role === 'superadmin' || userProfile?.role === 'admin';
+  const canSwitchRoles = userProfile?.role === 'superadmin';
 
   useEffect(() => {
     if (userProfile && !canSwitchRoles) {
       setViewRole(userProfile.role as Role);
     } else if (userProfile && canSwitchRoles) {
-      // Cuando el perfil de admin carga, nos aseguramos que la vista inicial sea admin
       setViewRole('admin');
     }
   }, [userProfile, canSwitchRoles]);
 
-  // --- INICIO DE LA CORRECCIÓN ---
   const handleSetViewRole = (newRole: Role) => {
       setViewRole(newRole);
       const targetPath = roleRootPaths[newRole];
       router.push(targetPath);
   };
-  // --- FIN DE LA CORRECCIÓN ---
 
   if (loading || !user || !userProfile) {
     return <div className="flex items-center justify-center min-h-screen">Cargando...</div>;
   }
 
-  const userName = userProfile.nombre || user.email?.split('@')[0] || 'Usuario';
+  const userName = userProfile.firstName || user.email?.split('@')[0] || 'Usuario';
   const userRoleDisplay = userProfile.role === 'superadmin' ? 'Super Admin' : userProfile.role;
 
   const navLinks = canSwitchRoles ? roleSpecificLinks[viewRole] : roleSpecificLinks[userProfile.role as Role] || [];
