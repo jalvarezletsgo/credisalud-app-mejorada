@@ -24,11 +24,7 @@ export const columns: ColumnDef<UserProfile>[] = [
         )
       },
     cell: ({ row }) => {
-        // CORREGIDO: Usamos 'nombre' y 'apellido' como nos indicaste.
-        const nombre = row.original.nombre || '';
-        const apellido = row.original.apellido || '';
-        const fullName = `${nombre} ${apellido}`.trim();
-        
+        const fullName = row.getValue('fullName') as string;
         // Si el nombre sigue vacío, usamos el email como fallback.
         return fullName || row.original.email?.split('@')[0] || 'Usuario sin nombre';
       },
