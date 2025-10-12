@@ -1,14 +1,13 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps, Timestamp } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { getAllAppointments } from '@/lib/firebase/firestore';
-import type { Appointment as FirestoreAppointment } from '@/types';
+import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import './calendar.css';
@@ -25,7 +24,7 @@ const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
 
 interface CalendarEvent extends BigCalendarEvent {
-    resource: FirestoreAppointment;
+    resource: FirestoreAppointment & { patientName: string };
 }
 
 const getStatusColor = (status: string) => {
@@ -55,6 +54,17 @@ const CustomToolbar = ({ label, view, onView, onNavigate }: ToolbarProps) => (
   </div>
 );
 
+// Convertimos la obtención de perfiles en una función que se pueda llamar una vez
+async function getProfilesMap(): Promise<Map<string, UserProfile>> {
+  const profilesCol = collection(db, 'profiles');
+  const profilesSnapshot = await getDocs(profilesCol);
+  const profilesMap = new Map<string, UserProfile>();
+  profilesSnapshot.forEach(doc => {
+    profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
+  });
+  return profilesMap;
+}
+
 export default function GlobalCalendarPage() {
   const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,48 +78,58 @@ export default function GlobalCalendarPage() {
 
   // Usaremos onSnapshot para tener datos en tiempo real
   useEffect(() => {
+    setLoading(true);
+    setError(null);
+
     const q = collection(db, 'appointments');
-    const unsubscribe = onSnapshot(q, async () => {
-      setLoading(true);
-      setError(null);
+    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       try {
-        const result = await getAllAppointments();
+        const profilesMap = await getProfilesMap();
         
-        if (!result.success || !result.data) {
-           toast({
-            variant: "destructive",
-            title: "Error de Carga",
-            description: result.error || "No se pudieron cargar las citas.",
-          });
-          setAllEvents([]); // Limpiamos los eventos en caso de error
-          return;
-        }
-        
-        const appointmentEvents = result.data.map(apt => {
-          // El campo es appointmentTimestamp y debe ser un objeto Timestamp de Firestore
-          const aptDate = apt.appointmentTimestamp?.toDate();
-          if (!aptDate || !(apt.appointmentTimestamp instanceof Timestamp)) return null;
+        const appointmentEvents: CalendarEvent[] = [];
+
+        appointmentSnapshot.forEach(doc => {
+          const apt = doc.data() as FirestoreAppointment;
+          apt.id = doc.id; // Asignar el ID del documento
           
-          return {
-            title: apt.patientName,
-            start: aptDate,
-            end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
-            resource: apt as FirestoreAppointment,
-          };
-        }).filter((event): event is CalendarEvent => event !== null);
+          const aptDate = apt.appointmentTimestamp?.toDate();
+
+          // Validamos que la cita tenga una fecha válida
+          if (aptDate && apt.appointmentTimestamp) {
+            const patientProfile = profilesMap.get(apt.patientId);
+            const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+            
+            appointmentEvents.push({
+              title: patientName || 'Cita sin nombre',
+              start: aptDate,
+              end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
+              resource: { ...apt, patientName: patientName },
+            });
+          }
+        });
         
         setAllEvents(appointmentEvents);
+
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
         setError(errorMessage);
         toast({
           variant: "destructive",
-          title: "Error Crítico",
+          title: "Error Crítico al Cargar Citas",
           description: errorMessage,
         });
       } finally {
         setLoading(false);
       }
+    }, (err) => {
+        const errorMessage = err instanceof Error ? err.message : "Fallo en la conexión a la base de datos.";
+        setError(errorMessage);
+        toast({
+          variant: "destructive",
+          title: "Error de Suscripción",
+          description: errorMessage,
+        });
+        setLoading(false);
     });
 
     // Limpiamos la suscripción al desmontar
@@ -142,15 +162,14 @@ export default function GlobalCalendarPage() {
     try {
       const docRef = doc(db, 'appointments', formData.id);
       const dataToUpdate = { ...formData, updatedAt: serverTimestamp() };
-      // No incluimos 'id' en los datos a actualizar
       delete (dataToUpdate as any).id;
+      delete (dataToUpdate as any).patientName;
       
       await updateDoc(docRef, dataToUpdate);
       
       toast({ title: "Cita Actualizada", description: "Los cambios se han guardado." });
       setIsPanelOpen(false);
       setIsEditing(false);
-      // No es necesario llamar a fetchAndSetAppointments gracias a onSnapshot
     } catch (error) {
       toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
     }
@@ -172,13 +191,20 @@ export default function GlobalCalendarPage() {
 
   const eventStyleGetter = (event: CalendarEvent) => ({ style: { backgroundColor: getStatusColor(event.resource.status), borderColor: 'transparent' } });
 
-  if (loading && allEvents.length === 0) return (
+  if (loading) return (
     <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
       <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
-      <p className="text-muted-foreground ml-4">Cargando calendario...</p>
+      <p className="text-muted-foreground ml-4">Cargando calendario y citas...</p>
     </div>
   );
-  if (error) return <div className="p-8 text-center text-red-500">Error: {error}</div>;
+  
+  if (error) return (
+    <div className="p-8 text-center text-red-500 bg-red-50 border border-red-200 rounded-lg">
+        <h3 className="font-bold text-lg">Error al Cargar Calendario</h3>
+        <p className="text-sm mt-2">{error}</p>
+        <p className="text-xs mt-4 text-gray-500">Intenta recargar la página. Si el problema persiste, contacta a soporte.</p>
+    </div>
+  );
 
   return (
     <div className="p-4 md:p-8 bg-white rounded-lg shadow-md h-full flex flex-col">
