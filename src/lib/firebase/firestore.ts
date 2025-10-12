@@ -35,11 +35,11 @@ export interface NewAppointmentData {
  * @param appointmentData - Un objeto que contiene todos los datos necesarios para la cita.
  * @returns Un objeto indicando el éxito y el ID del nuevo documento.
  */
-export const createAppointment = async (appointmentData: NewAppointmentData) => {
+export const createAppointment = async (appointmentData: any) => {
   try {
     const docRef = await addDoc(collection(db, 'appointments'), {
       ...appointmentData,
-      createdAt: Timestamp.now(), // Añade la fecha de creación automáticamente
+      createdAt: Timestamp.now(),
     });
     return { success: true, id: docRef.id };
   } catch (error) {
@@ -84,7 +84,7 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
         const docSnap = await getDoc(profileRef);
 
         if (docSnap.exists()) {
-            return { id: docSnap.id, ...docSnap.data() } as UserProfile;
+            return { id: docSnap.id, ...(docSnap.data() as Omit<UserProfile, 'id'>) };
         } else {
             console.log("No se encontró el perfil para el usuario:", userId);
             return null;
@@ -112,9 +112,9 @@ export const getAllAppointments = async () => {
         const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
         const appointmentsSnapshot = await getDocs(q);
 
-        // 3. Combinar los datos
+        // 3. Combinar los datos de forma defensiva
         const appointmentsWithPatientInfo = appointmentsSnapshot.docs.map(doc => {
-            const appointmentData = doc.data() as Appointment;
+            const appointmentData = doc.data();
             const patientProfile = profilesMap.get(appointmentData.patientId);
 
             // Se construye el nombre completo, manejando posibles valores nulos o indefinidos
@@ -122,12 +122,28 @@ export const getAllAppointments = async () => {
                 ? `${patientProfile.firstName || ''} ${patientProfile.lastName || ''}`.trim() 
                 : 'Paciente Desconocido';
             
-            return {
+            // Construir el objeto de cita final, asegurando que todos los campos requeridos estén presentes
+            // o tengan un valor por defecto seguro.
+            const finalAppointment: Appointment = {
                 id: doc.id,
-                ...appointmentData,
-                patientName: patientName, // Añadimos el nombre completo
-                patientEmail: patientProfile?.email || 'N/A', // y el email
+                appointmentTimestamp: appointmentData.appointmentTimestamp instanceof Timestamp ? appointmentData.appointmentTimestamp : new Timestamp(0, 0),
+                consultationPrice: appointmentData.consultationPrice || 0,
+                createdAt: appointmentData.createdAt instanceof Timestamp ? appointmentData.createdAt : new Timestamp(0, 0),
+                doctorName: appointmentData.doctorName || 'Doctor no asignado',
+                patientEmail: patientProfile?.email || 'N/A',
+                patientLastName: patientProfile?.lastName || '',
+                patientName: patientName,
+                patientId: appointmentData.patientId,
+                specialty: appointmentData.specialty || 'Especialidad no definida',
+                status: appointmentData.status || 'desconocido',
+                selectedCity: appointmentData.selectedCity || 'Ciudad no definida',
+                // Copia otros campos opcionales de forma segura
+                consultationType: appointmentData.consultationType,
+                patientPhone: appointmentData.patientPhone,
+                paymentConfirmationNumber: appointmentData.paymentConfirmationNumber,
+                paymentImageUrl: appointmentData.paymentImageUrl
             };
+            return finalAppointment;
         });
 
         return { success: true, data: appointmentsWithPatientInfo };

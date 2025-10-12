@@ -3,9 +3,9 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay, parseISO } from 'date-fns';
+import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, serverTimestamp, addDoc, collection } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { getAllAppointments } from '@/lib/firebase/firestore';
 import type { Appointment as FirestoreAppointment } from '@/types';
@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
-import { Search } from 'lucide-react';
+import { Search, HeartPulse } from 'lucide-react';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -66,34 +66,55 @@ export default function GlobalCalendarPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
 
-  const fetchAndSetAppointments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await getAllAppointments();
-      if (!result.success || !result.data) throw new Error(result.error || "No se pudieron cargar las citas.");
-      
-      const appointmentEvents: CalendarEvent[] = result.data.map(apt => {
-        // Corrección: el campo es appointmentTimestamp
-        const aptDate = apt.appointmentTimestamp?.toDate();
-        if (!aptDate) return null;
+  // Usaremos onSnapshot para tener datos en tiempo real
+  useEffect(() => {
+    const q = collection(db, 'appointments');
+    const unsubscribe = onSnapshot(q, async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await getAllAppointments();
         
-        return {
-          title: apt.patientName,
-          start: aptDate,
-          end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
-          resource: apt,
-        };
-      }).filter((event): event is CalendarEvent => event !== null);
-      
-      setAllEvents(appointmentEvents);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error desconocido.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        if (!result.success || !result.data) {
+           toast({
+            variant: "destructive",
+            title: "Error de Carga",
+            description: result.error || "No se pudieron cargar las citas.",
+          });
+          setAllEvents([]); // Limpiamos los eventos en caso de error
+          return;
+        }
+        
+        const appointmentEvents = result.data.map(apt => {
+          // El campo es appointmentTimestamp y debe ser un objeto Timestamp de Firestore
+          const aptDate = apt.appointmentTimestamp?.toDate();
+          if (!aptDate || !(apt.appointmentTimestamp instanceof Timestamp)) return null;
+          
+          return {
+            title: apt.patientName,
+            start: aptDate,
+            end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
+            resource: apt as FirestoreAppointment,
+          };
+        }).filter((event): event is CalendarEvent => event !== null);
+        
+        setAllEvents(appointmentEvents);
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
+        setError(errorMessage);
+        toast({
+          variant: "destructive",
+          title: "Error Crítico",
+          description: errorMessage,
+        });
+      } finally {
+        setLoading(false);
+      }
+    });
 
-  useEffect(() => { fetchAndSetAppointments(); }, [fetchAndSetAppointments]);
+    // Limpiamos la suscripción al desmontar
+    return () => unsubscribe();
+  }, []);
 
   const filteredEvents = useMemo(() => {
     if (!searchTerm) {
@@ -121,11 +142,15 @@ export default function GlobalCalendarPage() {
     try {
       const docRef = doc(db, 'appointments', formData.id);
       const dataToUpdate = { ...formData, updatedAt: serverTimestamp() };
+      // No incluimos 'id' en los datos a actualizar
+      delete (dataToUpdate as any).id;
+      
       await updateDoc(docRef, dataToUpdate);
+      
       toast({ title: "Cita Actualizada", description: "Los cambios se han guardado." });
       setIsPanelOpen(false);
       setIsEditing(false);
-      fetchAndSetAppointments();
+      // No es necesario llamar a fetchAndSetAppointments gracias a onSnapshot
     } catch (error) {
       toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
     }
@@ -147,8 +172,13 @@ export default function GlobalCalendarPage() {
 
   const eventStyleGetter = (event: CalendarEvent) => ({ style: { backgroundColor: getStatusColor(event.resource.status), borderColor: 'transparent' } });
 
-  if (loading) return <div className="p-8 text-center">Cargando calendario...</div>;
-  if (error) return <div className="p-8 text-red-500">Error: {error}</div>;
+  if (loading && allEvents.length === 0) return (
+    <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+      <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
+      <p className="text-muted-foreground ml-4">Cargando calendario...</p>
+    </div>
+  );
+  if (error) return <div className="p-8 text-center text-red-500">Error: {error}</div>;
 
   return (
     <div className="p-4 md:p-8 bg-white rounded-lg shadow-md h-full flex flex-col">
@@ -188,7 +218,7 @@ export default function GlobalCalendarPage() {
                 </SheetHeader>
                 <div className="py-4 space-y-4">
                   <div><Label>Tipo de Consulta</Label><Select value={formData.consultationType} onValueChange={(v) => handleFormChange('consultationType', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Presencial">Presencial</SelectItem><SelectItem value="Online">Online</SelectItem></SelectContent></Select></div>
-                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="clinic_payment_pending">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="confirmed">Confirmado</SelectItem><SelectItem value="cancelled">Cancelado</SelectItem></SelectContent></Select></div>
+                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="clinic_payment_pending">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="confirmada">Confirmada</SelectItem><SelectItem value="cancelada">Cancelada</SelectItem><SelectItem value="completada">Completada</SelectItem></SelectContent></Select></div>
                   <div><Label>Ciudad</Label><Input value={formData.selectedCity} onChange={e => handleFormChange('selectedCity', e.target.value)} /></div>
                   
                   <div className="pt-4 mt-4 border-t">
@@ -249,5 +279,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
