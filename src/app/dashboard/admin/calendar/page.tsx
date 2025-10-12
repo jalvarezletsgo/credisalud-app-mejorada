@@ -184,6 +184,7 @@ export default function GlobalCalendarPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
   
   const [date, setDate] = useState(new Date());
 
@@ -211,7 +212,6 @@ export default function GlobalCalendarPage() {
             }
             const aptDate = apt.appointmentDate.toDate();
             const patientProfile = profilesMap.get(apt.patientUid);
-            // CORRECCIÓN: Usa el patientName guardado en la cita, y si no, el del perfil.
             const patientName = apt.patientName || (patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido');
             
             return {
@@ -226,7 +226,7 @@ export default function GlobalCalendarPage() {
         setError(null);
         setLoading(false);
     }, (err) => {
-        const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
+        const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
         setError(firestoreError);
         toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
         setLoading(false);
@@ -307,6 +307,12 @@ export default function GlobalCalendarPage() {
     }
   };
 
+  const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; }) => {
+    const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
+    router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
+  }, [router]);
+
+
   const eventStyleGetter = (event: CalendarEvent) => {
     const status = (event.resource as any)?.status;
     const type = event.resource.type;
@@ -315,7 +321,8 @@ export default function GlobalCalendarPage() {
 
   const handleUpdate = () => {
     setSelectedEvent(null);
-    fetchFirestoreEvents();
+    const promise = fetchFirestoreEvents();
+    promise.then(unsub => unsub());
   };
 
   return (
@@ -351,6 +358,8 @@ export default function GlobalCalendarPage() {
           localizer={localizer}
           events={filteredEvents}
           onSelectEvent={handleSelectEvent}
+          onSelectSlot={handleSelectSlot}
+          selectable
           onNavigate={handleNavigate}
           startAccessor="start"
           endAccessor="end"
@@ -365,5 +374,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
