@@ -3,15 +3,18 @@
 import { google } from 'googleapis';
 import { JWT } from 'google-auth-library';
 
-const ROLES = ['admin', 'paciente', 'coach', 'guest'];
-
 // --- ACCIÓN PARA OBTENER EVENTOS DE GOOGLE CALENDAR ---
 // Esta función ahora usa autenticación de servidor a servidor (Service Account)
 export async function getUserCalendarEvents() {
     
-    // 1. Verificación de las credenciales del servidor
-    if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
-        const errorMsg = 'Credenciales de la cuenta de servicio de Google no configuradas en el servidor.';
+    // 1. Verificación robusta de las credenciales del servidor
+    if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) {
+        const errorMsg = 'No se encontró la variable de entorno GOOGLE_SERVICE_ACCOUNT_EMAIL.';
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
+    }
+    if (!process.env.GOOGLE_PRIVATE_KEY) {
+        const errorMsg = 'No se encontró la variable de entorno GOOGLE_PRIVATE_KEY.';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }
