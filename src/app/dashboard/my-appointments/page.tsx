@@ -14,6 +14,7 @@ import {
   Ban,
   Undo2,
   RotateCcw,
+  AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -28,7 +29,7 @@ import React from 'react';
 
 // --- NUEVO: Mapeo de Estados para una UI clara ---
 const statusDetails: Record<
-  AppointmentStatus,
+  string,
   { text: string; icon: React.JSX.Element; color: string }
 > = {
   clinic_payment_pending: {
@@ -41,17 +42,17 @@ const statusDetails: Record<
     icon: <CreditCard className="h-5 w-5" />,
     color: 'text-blue-600',
   },
-  confirmada: { // Corregido el nombre del estado
+  confirmada: {
     text: 'Confirmada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-green-600',
   },
-  cancelada: { // Corregido el nombre del estado
+  cancelada: {
     text: 'Cancelada',
     icon: <Ban className="h-5 w-5" />,
     color: 'text-red-600',
   },
-  completada: { // Corregido el nombre del estado
+  completada: {
     text: 'Completada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-gray-500',
@@ -66,38 +67,46 @@ const statusDetails: Record<
     icon: <RotateCcw className="h-5 w-5" />,
     color: 'text-gray-500',
   },
-  programada: { // Añadido estado
+  programada: {
     text: 'Programada',
     icon: <CalendarClock className="h-5 w-5" />,
     color: 'text-blue-600',
   },
-  confirmed: { // Añadido alias de estado
+  confirmed: {
     text: 'Confirmada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-green-600',
   },
-  cancelled: { // Añadido alias de estado
+  cancelled: {
     text: 'Cancelada',
     icon: <Ban className="h-5 w-5" />,
     color: 'text-red-600',
   },
-  completed: { // Añadido alias de estado
+  completed: {
     text: 'Completada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-gray-500',
   },
+  unknown: {
+    text: 'Estado Desconocido',
+    icon: <AlertCircle className="h-5 w-5" />,
+    color: 'text-gray-600',
+  }
 };
 
-// --- Tarjeta de Cita Reconstruida ---
+// --- Tarjeta de Cita Reconstruida y Defensiva ---
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
-  const appointmentDate = (appointment.appointmentDate as Timestamp).toDate();
+  // --- INICIO DEFENSA ---
+  // Si la fecha es inválida, no renderizar la tarjeta.
+  if (!appointment.appointmentDate || !(appointment.appointmentDate instanceof Timestamp)) {
+    console.warn(`Cita con ID ${appointment.id} omitida por fecha inválida.`);
+    return null;
+  }
+  const appointmentDate = appointment.appointmentDate.toDate();
+  // --- FIN DEFENSA ---
 
-  const currentStatus = statusDetails[appointment.status as AppointmentStatus] || {
-    text: appointment.status, // Usar texto crudo si el estado es desconocido
-    icon: <CalendarClock className="h-5 w-5" />,
-    color: 'text-gray-600',
-  };
-
+  const statusKey = appointment.status as AppointmentStatus;
+  const currentStatus = statusDetails[statusKey] || { ...statusDetails.unknown, text: statusKey };
   const statusClasses = cn('font-semibold flex items-center gap-2 pt-2', currentStatus.color);
 
   // Traduce el 'slug' de la especialidad al nombre completo
@@ -142,10 +151,9 @@ export default function MyAppointmentsPage() {
       return;
     }
 
-    // --- CONSULTA CORREGIDA ---
     const q = query(
       collection(db, 'appointments'),
-      where('patientUid', '==', user.uid), // Campo correcto: patientUid
+      where('patientUid', '==', user.uid),
       orderBy('appointmentDate', 'desc')
     );
 

@@ -39,7 +39,7 @@ export default function AdminAppointmentsPage() {
           
           if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
             console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
-            continue;
+            continue; // DEFENSA: Omitir citas con fecha corrupta
           }
 
           const patientProfile = profilesMap.get(appointmentData.patientUid);
