@@ -4,7 +4,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth } from 'date-fns';
+import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -202,7 +202,10 @@ export default function GlobalCalendarPage() {
                 const start = gEvent.start?.dateTime ? new Date(gEvent.start.dateTime) : gEvent.start?.date ? new Date(gEvent.start.date) : null;
                 const end = gEvent.end?.dateTime ? new Date(gEvent.end.dateTime) : gEvent.end?.date ? new Date(gEvent.end.date) : null;
 
-                if (!start || !end) return null;
+                if (!start || !end || !isValid(start) || !isValid(end)) {
+                    console.warn(`Evento de Google omitido por fecha inválida: ${gEvent.summary}`);
+                    return null;
+                }
 
                 return {
                     title: `(G) ${gEvent.summary || 'Sin Título'}`,
@@ -247,6 +250,12 @@ export default function GlobalCalendarPage() {
                 return null;
             }
             const aptDate = apt.appointmentDate.toDate();
+            
+            if (!isValid(aptDate)) {
+                 console.warn(`Cita de Firestore con ID ${apt.id} omitida por conversión de fecha inválida.`);
+                 return null;
+            }
+            
             const patientProfile = profilesMap.get(apt.patientUid);
             const patientName = apt.patientName || (patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido');
             
@@ -256,7 +265,7 @@ export default function GlobalCalendarPage() {
                 end: new Date(aptDate.getTime() + 45 * 60000), 
                 resource: { ...apt, patientName: patientName, type: 'firestore' },
             };
-        }).filter((event): event is CalendarEvent => event !== null);
+        }).filter((event): event is CalendarEvent => !!event); // FILTRADO ROBUSTO
 
         setFirestoreEvents(appointmentEvents);
         setError(null);
@@ -373,5 +382,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    

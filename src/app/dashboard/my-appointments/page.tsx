@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
@@ -22,7 +23,7 @@ import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'fireba
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentStatus } from '@/types';
 import { getSpecialtyBySlug } from '@/lib/doctors'; // Para obtener nombres amigables
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import React from 'react';
@@ -97,12 +98,15 @@ const statusDetails: Record<
 // --- Tarjeta de Cita Reconstruida y Defensiva ---
 function AppointmentCard({ appointment }: { appointment: Appointment }) {
   // --- INICIO DEFENSA ---
-  // Si la fecha es inválida, no renderizar la tarjeta.
   if (!appointment.appointmentDate || !(appointment.appointmentDate instanceof Timestamp)) {
-    console.warn(`Cita con ID ${appointment.id} omitida por fecha inválida.`);
+    console.warn(`Cita con ID ${appointment.id} omitida por fecha inválida (no es Timestamp).`);
     return null;
   }
   const appointmentDate = appointment.appointmentDate.toDate();
+  if (!isValid(appointmentDate)) {
+      console.warn(`Cita con ID ${appointment.id} omitida por fecha inválida (conversión fallida).`);
+      return null;
+  }
   // --- FIN DEFENSA ---
 
   const statusKey = appointment.status as AppointmentStatus;
