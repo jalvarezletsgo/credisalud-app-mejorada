@@ -12,11 +12,8 @@ import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import './calendar.css';
 
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
 import { Search, HeartPulse } from 'lucide-react';
 
@@ -52,10 +49,6 @@ export default function GlobalCalendarPage() {
   const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState<Partial<FirestoreAppointment>>({});
   const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
 
@@ -130,47 +123,14 @@ export default function GlobalCalendarPage() {
 
 
   const handleSelectEvent = (event: CalendarEvent) => {
-    setSelectedEvent(event);
-    setFormData(event.resource);
-    setIsEditing(false);
-    setIsPanelOpen(true);
-  };
-
-  const handleFormChange = (field: keyof FirestoreAppointment, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleSaveChanges = async () => {
-    if (!formData.id) return;
-    try {
-      const docRef = doc(db, 'appointments', formData.id);
-      const dataToUpdate = { ...formData, updatedAt: serverTimestamp() };
-      delete (dataToUpdate as any).id;
-      delete (dataToUpdate as any).patientName;
-      
-      await updateDoc(docRef, dataToUpdate);
-      
-      toast({ title: "Cita Actualizada", description: "Los cambios se han guardado." });
-      setIsPanelOpen(false);
-      setIsEditing(false);
-    } catch (error) {
-      toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
-    }
-  };
-
-  const handleCreateProposal = async () => {
-    if (!selectedEvent?.resource) return;
-    try {
-      const { id, patientName, doctorName, specialty } = selectedEvent.resource;
-      const newProposalRef = await addDoc(collection(db, "proposals"), {
-        appointmentId: id, 
-        patientUid: selectedEvent.resource.patientUid, 
-        patientName, doctorName, specialty: specialty,
-        status: 'draft', createdAt: serverTimestamp(),
+    if (event.resource?.id) {
+      router.push(`/dashboard/admin/appointments/${event.resource.id}`);
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Esta cita no tiene un ID válido para poder verla en detalle.",
       });
-      router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
-    } catch (error) {
-      toast({ title: "Error", description: "No se pudo crear el presupuesto.", variant: "destructive" });
     }
   };
 
@@ -216,76 +176,6 @@ export default function GlobalCalendarPage() {
           eventPropGetter={eventStyleGetter}
         />
       </div>
-
-      <Sheet open={isPanelOpen} onOpenChange={setIsPanelOpen}>
-        <SheetContent className="w-[400px] sm:w-[540px]">
-          {selectedEvent && (
-            isEditing ? (
-              <>
-                <SheetHeader>
-                  <SheetTitle>Editar Cita</SheetTitle>
-                  <SheetDescription>Modifica los detalles para {selectedEvent.resource.patientName}.</SheetDescription>
-                </SheetHeader>
-                <div className="py-4 space-y-4">
-                  <div><Label>Tipo de Consulta</Label><Select value={formData.consultationType} onValueChange={(v) => handleFormChange('consultationType', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Presencial">Presencial</SelectItem><SelectItem value="Online">Online</SelectItem></SelectContent></Select></div>
-                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="clinic_payment_pending">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="confirmada">Confirmada</SelectItem><SelectItem value="cancelada">Cancelada</SelectItem><SelectItem value="completada">Completada</SelectItem></SelectContent></Select></div>
-                  <div><Label>Ciudad</Label><Input value={formData.selectedCity} onChange={e => handleFormChange('selectedCity', e.target.value)} /></div>
-                  
-                  <div className="pt-4 mt-4 border-t">
-                    <h4 className="font-semibold mb-2">Detalles del Pago (CrediSalud)</h4>
-                    <p className="text-sm text-gray-600 mb-3">Datos: Pago Móvil Banesco, CI 15763269, Tel 04125509276</p>
-                    <div className="space-y-4">
-                      <div><Label htmlFor="paymentConfirmationNumber">Nro. de Confirmación</Label><Input id="paymentConfirmationNumber" value={formData.paymentConfirmationNumber || ''} onChange={e => handleFormChange('paymentConfirmationNumber', e.target.value)} /></div>
-                      <div>
-                        <Label>Comprobante de Pago</Label>
-                        {(formData as any).paymentImageUrl ? (
-                          <a href={(formData as any).paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline block mt-1">Ver imagen del comprobante</a>
-                        ) : (
-                          <p className="text-sm text-gray-500 mt-1">No se ha subido comprobante.</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-                <SheetFooter className="mt-6">
-                  <Button variant="outline" onClick={() => setIsEditing(false)}>Cancelar</Button>
-                  <Button onClick={handleSaveChanges}>Guardar Cambios</Button>
-                </SheetFooter>
-              </>
-            ) : (
-              <>
-                <SheetHeader>
-                  <SheetTitle>Detalles de la Cita</SheetTitle>
-                  <SheetDescription>Para {selectedEvent.resource.patientName}</SheetDescription>
-                </SheetHeader>
-                <div className="py-4 space-y-3">
-                  <p><strong>Fecha y Hora:</strong> {selectedEvent.start ? format(selectedEvent.start, "EEEE, d 'de' MMMM, h:mm a", { locale: es }) : "N/A"}</p>
-                  <p><strong>Doctor:</strong> {selectedEvent.resource.doctorName}</p>
-                  <p><strong>Especialidad:</strong> {selectedEvent.resource.specialty}</p>
-                  <p><strong>Tipo de Consulta:</strong> {selectedEvent.resource.consultationType}</p>
-                  <p><strong>Ciudad:</strong> {selectedEvent.resource.selectedCity}</p>
-                  <p><strong>Estado:</strong> <span className="font-mono bg-gray-100 px-2 py-1 rounded">{selectedEvent.resource.status}</span></p>
-                  
-                  <div className="pt-4 mt-4 border-t">
-                    <h4 className="font-semibold mb-2">Información de Pago</h4>
-                    <p><strong>Nro. Confirmación:</strong> {selectedEvent.resource.paymentConfirmationNumber || 'No disponible'}</p>
-                    {(selectedEvent.resource as any).paymentImageUrl && (
-                      <a href={(selectedEvent.resource as any).paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline mt-1 inline-block">Ver comprobante</a>
-                    )}
-                  </div>
-
-                </div>
-                <SheetFooter className="mt-6 flex flex-col sm:flex-row sm:justify-end sm:space-x-2">
-                  <Button variant="outline" onClick={() => toast({ title: "Recordatorio (Próximamente)", description: "Esta función enviará un recordatorio al paciente."})}>Enviar Recordatorio</Button>
-                  <Button variant="outline" onClick={handleCreateProposal}>Agregar Presupuesto</Button>
-                  <Button onClick={() => setIsEditing(true)}>Editar Cita</Button>
-                </SheetFooter>
-              </>
-            )
-          )}
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
