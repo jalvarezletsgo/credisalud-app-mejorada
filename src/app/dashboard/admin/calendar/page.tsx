@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
+import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { collection, onSnapshot, getDocs, Timestamp, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -17,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { Search, HeartPulse, FileWarning, CalendarCheck2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { doc, setDoc, addDoc } from 'firebase/firestore';
+import { addDoc } from 'firebase/firestore';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -59,7 +60,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
 
     const handleCreateProposal = async () => {
         try {
-            // 1. Crear el documento de la propuesta en estado 'borrador'
             const newProposalRef = await addDoc(collection(db, "proposals"), {
                 appointmentId: resource.id,
                 patientName: resource.patientName,
@@ -68,16 +68,12 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 status: 'draft',
                 createdAt: Timestamp.now(),
             });
-
-            // 2. Redirigir a la página de edición de la propuesta
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
-
         } catch (error) {
             console.error("Error al crear la propuesta:", error);
             // Idealmente, mostrar un toast de error aquí
         }
     };
-
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
@@ -99,38 +95,28 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     );
 };
 
-
 export default function GlobalCalendarPage() {
-  const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
+  const [firestoreEvents, setFirestoreEvents] = useState<CalendarEvent[]>([]);
+  const [googleEvents, setGoogleEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const { toast } = useToast();
-
-  useEffect(() => {
-    setLoading(true);
-    let unsubscribeFirestore: (() => void) | undefined;
-
-    const fetchData = async () => {
-      let profilesMap: Map<string, UserProfile>;
-      try {
-        profilesMap = await getProfilesMap();
-      } catch (err) {
-        const profileError = "Error crítico al cargar perfiles de usuario. No se puede continuar.";
-        setError(profileError);
-        setLoading(false);
-        toast({ variant: "destructive", title: "Error de Datos", description: profileError });
-        return;
-      }
-
-      // 1. Obtener eventos de Google una sola vez
-      const googleEventsResult = await getUserCalendarEvents();
-      const googleCalendarEvents: CalendarEvent[] = [];
+  
+  // Función para obtener eventos de Google Calendar
+  const fetchGoogleEvents = useCallback(async (date: Date) => {
+      setLoading(true);
+      const timeMin = startOfMonth(date).toISOString();
+      const timeMax = endOfMonth(date).toISOString();
+      
+      const googleEventsResult = await getUserCalendarEvents({ timeMin, timeMax });
+      
+      const newGoogleEvents: CalendarEvent[] = [];
       if (googleEventsResult.success && googleEventsResult.events) {
           googleEventsResult.events.forEach((gEvent: any) => {
               if (gEvent.start?.dateTime && gEvent.end?.dateTime) {
-                  googleCalendarEvents.push({
+                  newGoogleEvents.push({
                       title: `(G) ${gEvent.summary}`,
                       start: new Date(gEvent.start.dateTime),
                       end: new Date(gEvent.end.dateTime),
@@ -141,55 +127,76 @@ export default function GlobalCalendarPage() {
       } else {
           console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
       }
+      setGoogleEvents(newGoogleEvents);
+      setLoading(false);
+  }, []);
 
-      // 2. Suscribirse a los eventos de Firestore
-      const q = query(collection(db, 'appointments'));
-      unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
-        const appointmentEvents: CalendarEvent[] = [];
-        appointmentSnapshot.forEach(doc => {
-          const apt = doc.data() as FirestoreAppointment;
-          apt.id = doc.id;
-          
-          // --- DEFENSA CONTRA DATOS CORRUPTOS ---
-          if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-            console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida o faltante.`);
-            return; // Omitir esta cita
-          }
-          const aptDate = apt.appointmentDate.toDate();
+  // useEffect para la carga inicial y la suscripción a Firestore
+  useEffect(() => {
+    setLoading(true);
+    let unsubscribeFirestore: (() => void) | undefined;
+    
+    const fetchInitialData = async () => {
+        // 1. Cargar Google Events del mes actual
+        await fetchGoogleEvents(new Date());
 
-          const patientProfile = profilesMap.get(apt.patientUid);
-          const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
-          
-          appointmentEvents.push({
-            title: patientName || 'Cita sin nombre',
-            start: aptDate,
-            end: new Date(aptDate.getTime() + 45 * 60000), 
-            resource: { ...apt, patientName: patientName, type: 'firestore' },
-          });
-        });
-        
-        setAllEvents([...appointmentEvents, ...googleCalendarEvents]);
-        setError(null); // Limpiar errores previos si la carga es exitosa
-        setLoading(false);
-
-      }, (err) => {
-        const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
-        setError(firestoreError);
-        setLoading(false);
-        toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-      });
+        // 2. Suscribirse a Firestore
+        try {
+            const profilesMap = await getProfilesMap();
+            const q = query(collection(db, 'appointments'));
+            unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
+                const appointmentEvents: CalendarEvent[] = [];
+                appointmentSnapshot.forEach(doc => {
+                    const apt = doc.data() as FirestoreAppointment;
+                    apt.id = doc.id;
+                    if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                        console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
+                        return;
+                    }
+                    const aptDate = apt.appointmentDate.toDate();
+                    const patientProfile = profilesMap.get(apt.patientUid);
+                    const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+                    
+                    appointmentEvents.push({
+                        title: patientName || 'Cita sin nombre',
+                        start: aptDate,
+                        end: new Date(aptDate.getTime() + 45 * 60000), 
+                        resource: { ...apt, patientName: patientName, type: 'firestore' },
+                    });
+                });
+                setFirestoreEvents(appointmentEvents);
+                setError(null);
+            }, (err) => {
+                const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
+                setError(firestoreError);
+                toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+            });
+        } catch (err) {
+            const profileError = "Error crítico al cargar perfiles de usuario. No se puede continuar.";
+            setError(profileError);
+            toast({ variant: "destructive", title: "Error de Datos", description: profileError });
+        } finally {
+            setLoading(false);
+        }
     };
 
-    fetchData();
+    fetchInitialData();
 
     return () => {
       if (unsubscribeFirestore) {
         unsubscribeFirestore();
       }
     };
-  }, [toast]);
+  }, [toast, fetchGoogleEvents]);
 
+  // Manejador para la navegación en el calendario
+  const handleNavigate = useCallback((newDate: Date) => {
+      fetchGoogleEvents(newDate);
+  }, [fetchGoogleEvents]);
 
+  // Combinar los eventos de ambas fuentes
+  const allEvents = useMemo(() => [...firestoreEvents, ...googleEvents], [firestoreEvents, googleEvents]);
+  
   const filteredEvents = useMemo(() => {
     if (!searchTerm) return allEvents;
     return allEvents.filter(event => (event.title || '').toLowerCase().includes(searchTerm.toLowerCase()));
@@ -206,23 +213,12 @@ export default function GlobalCalendarPage() {
     }
   };
 
-  const handleClosePanel = () => {
-    setSelectedEvent(null);
-  };
-
   const eventStyleGetter = (event: CalendarEvent) => {
     const status = (event.resource as any)?.status;
     const type = event.resource.type;
     return { style: { backgroundColor: getStatusColor(status, type), borderColor: 'transparent' } };
   };
 
-  if (loading) return (
-    <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
-      <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
-      <p className="text-muted-foreground ml-4">Sincronizando calendarios...</p>
-    </div>
-  );
-  
   if (error) return (
     <div className="p-8 text-center text-destructive bg-red-50 border border-destructive/20 rounded-lg">
         <FileWarning className="mx-auto h-12 w-12 text-destructive" />
@@ -240,6 +236,7 @@ export default function GlobalCalendarPage() {
             <p className="text-muted-foreground">Visualiza y gestiona todas las citas y eventos.</p>
         </div>
         <div className="relative">
+             {loading && <HeartPulse className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground animate-pulse" />}
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
             type="search"
@@ -256,6 +253,7 @@ export default function GlobalCalendarPage() {
           localizer={localizer}
           events={filteredEvents}
           onSelectEvent={handleSelectEvent}
+          onNavigate={handleNavigate}
           startAccessor="start"
           endAccessor="end"
           culture="es"
@@ -265,7 +263,9 @@ export default function GlobalCalendarPage() {
           defaultDate={new Date()}
         />
       </div>
-      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={handleClosePanel} />}
+      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
     </div>
   );
 }
+
+    
