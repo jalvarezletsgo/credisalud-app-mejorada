@@ -2,7 +2,7 @@
 
 import { ColumnDef } from '@tanstack/react-table';
 import { UserProfile } from '@/types';
-import { ArrowUpDown, Eye } from 'lucide-react';
+import { ArrowUpDown } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -24,8 +24,9 @@ export const columns: ColumnDef<UserProfile>[] = [
         )
       },
     cell: ({ row }) => {
+        // CORRECCIÓN: Simplemente obtenemos el valor 'fullName' que ya está procesado.
         const fullName = row.getValue('fullName') as string;
-        // Si el nombre sigue vacío, usamos el email como fallback.
+        // Lógica de fallback si el nombre está vacío, usando el email.
         return fullName || row.original.email?.split('@')[0] || 'Usuario sin nombre';
       },
   },
@@ -38,21 +39,8 @@ export const columns: ColumnDef<UserProfile>[] = [
     header: 'Rol Actual',
     cell: ({ row }) => {
       const role = row.getValue('role') as string;
-      return <span className="px-2 py-1 text-xs font-medium rounded-full bg-secondary text-secondary-foreground">{capitalize(role)}</span>;
-    },
-  },
-  {
-    id: 'actions',
-    header: 'Acciones',
-    cell: ({ row }) => {
-      const user = row.original;
- 
-      return (
-        <Button variant="outline" size="sm">
-            <Eye className="mr-2 h-4 w-4" />
-            Ver/Gestionar
-        </Button>
-      )
+      const displayRole = role ? capitalize(role) : 'Sin rol';
+      return <span className="px-2 py-1 text-xs font-medium rounded-full bg-secondary text-secondary-foreground">{displayRole}</span>;
     },
   },
 ];
