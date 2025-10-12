@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, ReactNode, useState, createContext, useContext } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare,
+  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -64,9 +64,10 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
   admin: adminNavLinks,
   patient: [
     { href: '/dashboard/patient-panel', icon: <LayoutDashboard className="mr-3 h-5 w-5" />, label: 'Panel Principal' },
-    { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
+    { href: '/dashboard/schedule-appointment', icon: <CalendarPlus className="mr-3 h-5 w-5" />, label: 'Agendar Cita' },
     { href: '/dashboard/my-appointments', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Mis Citas' },
     { href: '/dashboard/my-plan', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Mi Plan de Pago' },
+    { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
   ],
   vendor: [{ href: '/dashboard/vendor-panel', icon: <Store className="mr-3 h-5 w-5" />, label: 'Panel de Vendedor' }],
   doctor: [{ href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' }],
@@ -130,7 +131,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return <div className="flex items-center justify-center min-h-screen">Cargando...</div>;
   }
 
-  const userName = userProfile.firstName || user.email?.split('@')[0] || 'Usuario';
+  const userName = userProfile.nombre || user.email?.split('@')[0] || 'Usuario';
   const userRoleDisplay = userProfile.role === 'superadmin' ? 'Super Admin' : userProfile.role;
 
   const navLinks = canSwitchRoles ? roleSpecificLinks[viewRole] : roleSpecificLinks[userProfile.role as Role] || [];
