@@ -10,6 +10,7 @@ import {
   getDocs, 
   orderBy 
 } from 'firebase/firestore';
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import type { Appointment, UserProfile, AppointmentWithPatient } from '@/types';
 
 // Interfaz para los datos de una nueva cita, basada en tu estructura de Firestore
@@ -32,12 +33,23 @@ export interface NewAppointmentData {
 /**
  * Crea un nuevo documento de cita en la colección 'appointments'.
  * @param appointmentData - Un objeto que contiene todos los datos necesarios para la cita.
+ * @param paymentImageFile - Un archivo de imagen opcional para el comprobante de pago.
  * @returns Un objeto indicando el éxito y el ID del nuevo documento.
  */
-export const createAppointment = async (appointmentData: any) => {
+export const createAppointment = async (appointmentData: any, paymentImageFile: File | null) => {
   try {
+    let imageUrl = '';
+    // Si se proporciona una imagen, súbela a Firebase Storage
+    if (paymentImageFile) {
+      const storage = getStorage();
+      const imageRef = ref(storage, `payment-proofs/${appointmentData.patientUid}/${Date.now()}_${paymentImageFile.name}`);
+      const snapshot = await uploadBytes(imageRef, paymentImageFile);
+      imageUrl = await getDownloadURL(snapshot.ref);
+    }
+    
     const docRef = await addDoc(collection(db, 'appointments'), {
       ...appointmentData,
+      paymentImageUrl: imageUrl, // Guarda la URL de la imagen en Firestore
       createdAt: Timestamp.now(),
     });
     return { success: true, id: docRef.id };
@@ -133,3 +145,5 @@ export const getAllAppointments = async (): Promise<{ success: boolean; data?: A
         return { success: false, error: `No se pudieron cargar las citas. Detalle: ${errorMessage}` };
     }
 };
+
+    

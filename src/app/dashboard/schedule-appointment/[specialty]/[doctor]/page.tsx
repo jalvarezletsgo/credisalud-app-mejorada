@@ -11,11 +11,14 @@ import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { UserProfile } from '@/types';
-import { Building, Star, CheckCircle, CalendarIcon, Clock, CreditCard, Hospital } from 'lucide-react';
+import { Hospital, CreditCard, CalendarIcon, Clock, Upload, Banknote, FileText } from 'lucide-react';
 import { getUserProfile } from '@/lib/firebase/firestore';
 import { Calendar } from '@/components/ui/calendar';
 import { es } from 'date-fns/locale';
 import { format } from 'date-fns';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 
 const availableTimes = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
@@ -35,6 +38,8 @@ export default function ScheduleAppointmentPage() {
     const [date, setDate] = useState<Date | undefined>(new Date());
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
+    const [paymentReference, setPaymentReference] = useState('');
+    const [paymentImage, setPaymentImage] = useState<File | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -55,14 +60,25 @@ export default function ScheduleAppointmentPage() {
             return;
         }
 
+        if (paymentMethod === 'CrediSalud' && !paymentReference) {
+             setError('Por favor, introduce el número de referencia del pago.');
+             return;
+        }
+
         setIsLoading(true);
         setError(null);
 
         const appointmentDate = new Date(date);
         const [hours, minutes] = selectedTime.split(':').map(Number);
         appointmentDate.setHours(hours, minutes, 0, 0);
+        
+        let appointmentStatus = "programada";
+        if (paymentMethod === 'CrediSalud') {
+            appointmentStatus = "clinic_payment_pending";
+        }
 
-        const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod } = {
+
+        const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod, paymentReference?: string } = {
             patientUid: user.uid,
             patientName: userProfile.nombre || 'No especificado',
             patientLastName: userProfile.apellido || 'No especificado',
@@ -75,12 +91,12 @@ export default function ScheduleAppointmentPage() {
             appointmentDate: Timestamp.fromDate(appointmentDate),
             consultationPrice: doctor.consultationPrice,
             consultationType: "presencial",
-            status: "programada",
-            paymentConfirmationNumber: paymentMethod === 'Consultorio' ? "Pago en Consultorio" : "Pendiente CrediSalud",
+            status: appointmentStatus,
+            paymentConfirmationNumber: paymentReference || "Pago en Consultorio",
             paymentMethod: paymentMethod,
         };
 
-        const result = await createAppointment(appointmentData);
+        const result = await createAppointment(appointmentData, paymentImage);
 
         if (result.success) {
             router.push('/dashboard/my-appointments');
@@ -146,21 +162,6 @@ export default function ScheduleAppointmentPage() {
                          </div>
                     </CardContent>
                 </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Credenciales</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <ul className="space-y-2 text-sm text-muted-foreground">
-                            {doctor.credentials.map((cred, index) => (
-                                <li key={index} className="flex items-start">
-                                    <CheckCircle className="h-4 w-4 mr-3 mt-1 flex-shrink-0 text-green-600" />
-                                    <span>{cred}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </CardContent>
-                </Card>
             </div>
 
             {/* Columna Derecha: Agendamiento */}
@@ -213,15 +214,15 @@ export default function ScheduleAppointmentPage() {
                         <CardHeader>
                             <CardTitle>Paso 3: Elige tu forma de pago</CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <Button 
                                     variant={paymentMethod === 'CrediSalud' ? 'default' : 'outline'}
                                     onClick={() => setPaymentMethod('CrediSalud')}
                                     className="py-8 text-base flex-col h-auto"
                                 >
-                                    Pagar con CrediSalud
-                                    <span className="font-normal text-xs mt-1">(Próximamente)</span>
+                                    Pagar a CrediSalud
+                                    <span className="font-normal text-xs mt-1">(Transferencia / Pago Móvil)</span>
                                 </Button>
                                 <Button 
                                     variant={paymentMethod === 'Consultorio' ? 'default' : 'outline'}
@@ -231,6 +232,55 @@ export default function ScheduleAppointmentPage() {
                                     Pagar en Consultorio
                                 </Button>
                             </div>
+
+                            {paymentMethod === 'CrediSalud' && (
+                                <div className="p-4 border-t mt-4 space-y-4 pt-6">
+                                    <h3 className="font-semibold text-lg">Instrucciones de Pago</h3>
+                                    <div className="p-4 rounded-lg bg-secondary text-secondary-foreground">
+                                        <p className="font-bold">Pago Móvil</p>
+                                        <p>Banco: <span className="font-mono">Banesco</span></p>
+                                        <p>CI: <span className="font-mono">V-15.763.269</span></p>
+                                        <p>Teléfono: <span className="font-mono">0412-5509276</span></p>
+                                        <p>Monto: <span className="font-mono">${doctor.consultationPrice.toFixed(2)}</span></p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="paymentReference">Número de Referencia</Label>
+                                        <Input
+                                            id="paymentReference"
+                                            value={paymentReference}
+                                            onChange={(e) => setPaymentReference(e.target.value)}
+                                            placeholder="Ej: 0012345678"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="paymentImage">Adjuntar Comprobante (Opcional)</Label>
+                                        <div className="flex items-center gap-4">
+                                            <Input
+                                                id="paymentImage"
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={(e) => setPaymentImage(e.target.files ? e.target.files[0] : null)}
+                                                className="hidden"
+                                            />
+                                            <label
+                                                htmlFor="paymentImage"
+                                                className={cn(
+                                                    buttonVariants({ variant: 'outline' }),
+                                                    'cursor-pointer flex-grow'
+                                                )}
+                                                >
+                                                <Upload className="h-4 w-4 mr-2"/>
+                                                {paymentImage ? 'Cambiar Imagen' : 'Seleccionar Imagen'}
+                                            </label>
+                                            {paymentImage && (
+                                                <p className="text-sm text-muted-foreground truncate max-w-xs">{paymentImage.name}</p>
+                                            )}
+                                        </div>
+
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </div>
@@ -241,7 +291,7 @@ export default function ScheduleAppointmentPage() {
                     <Button 
                         size="lg" 
                         onClick={handleConfirmAppointment}
-                        disabled={!date || !selectedTime || !paymentMethod || isLoading || !userProfile}
+                        disabled={!date || !selectedTime || !paymentMethod || isLoading || !userProfile || (paymentMethod === 'CrediSalud' && !paymentReference)}
                         className="w-full max-w-sm py-6 text-lg"
                     >
                         {isLoading ? 'Confirmando Cita...' : `Confirmar por $${doctor.consultationPrice.toFixed(2)}`}
@@ -251,3 +301,5 @@ export default function ScheduleAppointmentPage() {
         </div>
     );
 }
+
+    
