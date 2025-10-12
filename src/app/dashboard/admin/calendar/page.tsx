@@ -1,0 +1,222 @@
+'use client';
+
+import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
+import { format, parse, startOfWeek, getDay, parseISO } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { doc, updateDoc, serverTimestamp, addDoc, collection } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { getAllAppointments } from '@/lib/firebase/firestore';
+import type { Appointment as FirestoreAppointment } from '@/types';
+
+import 'react-big-calendar/lib/css/react-big-calendar.css';
+import './calendar.css';
+
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
+import { Button } from '@/components/ui/button';
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "@/components/ui/use-toast";
+
+const locales = { 'es': es };
+const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
+
+interface CalendarEvent extends BigCalendarEvent {
+    resource: FirestoreAppointment;
+}
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'Confirmado': return '#10b981';
+    case 'Pago en Clínica (Pendiente)': return '#f97316';
+    case 'Cancelado': return '#ef4444';
+    default: return '#6b7280';
+  }
+};
+
+const CustomToolbar = ({ label, view, onView, onNavigate }: ToolbarProps) => (
+  <div className="rbc-toolbar">
+    <span className="rbc-btn-group">
+      <button type="button" onClick={() => onNavigate('TODAY')}>Hoy</button>
+      <button type="button" onClick={() => onNavigate('PREV')}>Anterior</button>
+      <button type="button" onClick={() => onNavigate('NEXT')}>Siguiente</button>
+    </span>
+    <span className="rbc-toolbar-label">{label}</span>
+    <span className="rbc-btn-group">
+      <button type="button" className={view === 'month' ? 'rbc-active' : ''} onClick={() => onView('month')}>Mes</button>
+      <button type="button" className={view === 'week' ? 'rbc-active' : ''} onClick={() => onView('week')}>Semana</button>
+      <button type="button" className={view === 'day' ? 'rbc-active' : ''} onClick={() => onView('day')}>Día</button>
+      <button type="button" className={view === 'agenda' ? 'rbc-active' : ''} onClick={() => onView('agenda')}>Agenda</button>
+    </span>
+  </div>
+);
+
+export default function GlobalCalendarPage() {
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState<Partial<FirestoreAppointment>>({});
+  const router = useRouter();
+
+  const fetchAndSetAppointments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await getAllAppointments();
+      if (!result.success || !result.data) throw new Error(result.error || "No se pudieron cargar las citas.");
+      const appointmentEvents = result.data.map(apt => {
+        if (!apt.appointmentDate || typeof apt.appointmentDate !== 'string') return null;
+        const startDate = parseISO(apt.appointmentDate);
+        return { title: apt.patientName, start: startDate, end: new Date(startDate.getTime() + 45 * 60000), resource: apt };
+      }).filter((event): event is CalendarEvent => event !== null);
+      setEvents(appointmentEvents);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error desconocido.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAndSetAppointments(); }, [fetchAndSetAppointments]);
+
+  const handleSelectEvent = (event: CalendarEvent) => {
+    setSelectedEvent(event);
+    setFormData(event.resource);
+    setIsEditing(false);
+    setIsPanelOpen(true);
+  };
+
+  const handleFormChange = (field: keyof FirestoreAppointment, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveChanges = async () => {
+    if (!formData.id) return;
+    try {
+      const docRef = doc(db, 'appointments', formData.id);
+      const dataToUpdate = { ...formData, updatedAt: serverTimestamp() };
+      await updateDoc(docRef, dataToUpdate);
+      toast({ title: "Cita Actualizada", description: "Los cambios se han guardado." });
+      setIsPanelOpen(false);
+      setIsEditing(false);
+      fetchAndSetAppointments();
+    } catch (error) {
+      toast({ title: "Error", description: "No se pudieron guardar los cambios.", variant: "destructive" });
+    }
+  };
+
+  const handleCreateProposal = async () => {
+    if (!selectedEvent?.resource) return;
+    try {
+      const { id, patientName, doctorName, selectedSpecialty } = selectedEvent.resource;
+      const newProposalRef = await addDoc(collection(db, "proposals"), {
+        appointmentId: id, patientName, doctorName, specialty: selectedSpecialty,
+        status: 'draft', createdAt: serverTimestamp(),
+      });
+      router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
+    } catch (error) {
+      toast({ title: "Error", description: "No se pudo crear el presupuesto.", variant: "destructive" });
+    }
+  };
+
+  const eventStyleGetter = (event: CalendarEvent) => ({ style: { backgroundColor: getStatusColor(event.resource.status), borderColor: 'transparent' } });
+
+  if (loading) return <div className="p-8 text-center">Cargando calendario...</div>;
+  if (error) return <div className="p-8 text-red-500">Error: {error}</div>;
+
+  return (
+    <div className="p-4 md:p-8 bg-white rounded-lg shadow-md h-full flex flex-col">
+      <div className="flex-grow" style={{ minHeight: '80vh' }}>
+        <Calendar
+          localizer={localizer}
+          events={events}
+          onSelectEvent={handleSelectEvent}
+          startAccessor="start"
+          endAccessor="end"
+          culture="es"
+          messages={{ allDay: "Todo el día", previous: "Anterior", next: "Siguiente", today: "Hoy", month: "Mes", week: "Semana", day: "Día", agenda: "Agenda" }}
+          eventPropGetter={eventStyleGetter}
+          components={{ toolbar: CustomToolbar }}
+        />
+      </div>
+
+      <Sheet open={isPanelOpen} onOpenChange={setIsPanelOpen}>
+        <SheetContent className="w-[400px] sm:w-[540px]">
+          {selectedEvent && (
+            isEditing ? (
+              <>
+                <SheetHeader>
+                  <SheetTitle>Editar Cita</SheetTitle>
+                  <SheetDescription>Modifica los detalles para {selectedEvent.resource.patientName}.</SheetDescription>
+                </SheetHeader>
+                <div className="py-4 space-y-4">
+                  <div><Label>Tipo de Consulta</Label><Select value={formData.consultationType} onValueChange={(v) => handleFormChange('consultationType', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Presencial">Presencial</SelectItem><SelectItem value="Online">Online</SelectItem></SelectContent></Select></div>
+                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Pago en Clínica (Pendiente)">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="Confirmado">Confirmado</SelectItem><SelectItem value="Cancelado">Cancelado</SelectItem></SelectContent></Select></div>
+                  <div><Label>Ciudad</Label><Input value={formData.selectedCity} onChange={e => handleFormChange('selectedCity', e.target.value)} /></div>
+                  
+                  {/* --- INICIO: SECCIÓN DE PAGO CREDISALUD -- */}
+                  <div className="pt-4 mt-4 border-t">
+                    <h4 className="font-semibold mb-2">Detalles del Pago (CrediSalud)</h4>
+                    <p className="text-sm text-gray-600 mb-3">Datos: Pago Móvil Banesco, CI 15763269, Tel 04125509276</p>
+                    <div className="space-y-4">
+                      <div><Label htmlFor="paymentConfirmationNumber">Nro. de Confirmación</Label><Input id="paymentConfirmationNumber" value={formData.paymentConfirmationNumber || ''} onChange={e => handleFormChange('paymentConfirmationNumber', e.target.value)} /></div>
+                      <div>
+                        <Label>Comprobante de Pago</Label>
+                        {formData.paymentImageUrl ? (
+                          <a href={formData.paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline block mt-1">Ver imagen del comprobante</a>
+                        ) : (
+                          <p className="text-sm text-gray-500 mt-1">No se ha subido comprobante.</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {/* --- FIN: SECCIÓN DE PAGO CREDISALUD -- */}
+
+                </div>
+                <SheetFooter className="mt-6">
+                  <Button variant="outline" onClick={() => setIsEditing(false)}>Cancelar</Button>
+                  <Button onClick={handleSaveChanges}>Guardar Cambios</Button>
+                </SheetFooter>
+              </>
+            ) : (
+              <>
+                <SheetHeader>
+                  <SheetTitle>Detalles de la Cita</SheetTitle>
+                  <SheetDescription>Para {selectedEvent.resource.patientName}</SheetDescription>
+                </SheetHeader>
+                <div className="py-4 space-y-3">
+                  <p><strong>Fecha y Hora:</strong> {selectedEvent.start ? format(selectedEvent.start, "EEEE, d 'de' MMMM, h:mm a", { locale: es }) : "N/A"}</p>
+                  <p><strong>Doctor:</strong> {selectedEvent.resource.doctorName}</p>
+                  <p><strong>Especialidad:</strong> {selectedEvent.resource.selectedSpecialty}</p>
+                  <p><strong>Tipo de Consulta:</strong> {selectedEvent.resource.consultationType}</p>
+                  <p><strong>Ciudad:</strong> {selectedEvent.resource.selectedCity}</p>
+                  <p><strong>Estado:</strong> <span className="font-mono bg-gray-100 px-2 py-1 rounded">{selectedEvent.resource.status}</span></p>
+                  
+                  {/* --- INICIO: VISTA DE DETALLES DE PAGO -- */}
+                  <div className="pt-4 mt-4 border-t">
+                    <h4 className="font-semibold mb-2">Información de Pago</h4>
+                    <p><strong>Nro. Confirmación:</strong> {selectedEvent.resource.paymentConfirmationNumber || 'No disponible'}</p>
+                    {selectedEvent.resource.paymentImageUrl && (
+                      <a href={selectedEvent.resource.paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline mt-1 inline-block">Ver comprobante</a>
+                    )}
+                  </div>
+                  {/* --- FIN: VISTA DE DETALLES DE PAGO -- */}
+
+                </div>
+                <SheetFooter className="mt-6 flex flex-col sm:flex-row sm:justify-end sm:space-x-2">
+                  <Button variant="outline" onClick={() => toast({ title: "Recordatorio (Próximamente)", description: "Esta función enviará un recordatorio al paciente."})}>Enviar Recordatorio</Button>
+                  <Button variant="outline" onClick={handleCreateProposal}>Agregar Presupuesto</Button>
+                  <Button onClick={() => setIsEditing(true)}>Editar Cita</Button>
+                </SheetFooter>
+              </>
+            )
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

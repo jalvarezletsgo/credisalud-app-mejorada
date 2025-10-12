@@ -1,96 +1,183 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { 
-  getAuth, 
-  onAuthStateChanged, 
-  User, 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
-  signOut
+import {
+  User,
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendSignInLinkToEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  isSignInWithEmailLink,
+  signInWithEmailLink
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
 import { useRouter } from 'next/navigation';
-import { doc, setDoc, onSnapshot, Timestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, onSnapshot, Timestamp } from 'firebase/firestore';
 import type { UserProfile } from '@/types';
 
-// Define el UID del administrador. En una aplicación real, esto se manejaría de forma más segura.
-const ADMIN_UID = 'P9pLzSM43dQz8w73yI31Z5b6T3E2'; // Reemplaza con un UID de un usuario de prueba que será admin
+// El email del Super Administrador.
+const SUPER_ADMIN_EMAIL = 'presidencialetsgo@gmail.com';
 
 interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
-  isAdmin: boolean;
+  isSuperAdmin: boolean;
   signUp: (email: string, pass: string, firstName: string, lastName: string) => Promise<any>;
   signIn: (email: string, pass: string) => Promise<any>;
+  signInWithGoogle: () => Promise<void>;
+  signInWithEmail: (email: string) => Promise<void>;
   logOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Función centralizada para obtener o crear un perfil de usuario.
+const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
+  const profileRef = doc(db, 'profiles', user.uid);
+  const docSnap = await getDoc(profileRef);
+
+  if (docSnap.exists()) {
+    return docSnap.data() as UserProfile;
+  } else {
+    // El perfil no existe, así que lo creamos.
+    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
+    const lastName = lastNameParts.join(' ');
+
+    const newUserProfile: UserProfile = {
+      uid: user.uid,
+      email: user.email!,
+      firstName: firstName || '',
+      lastName: lastName || '',
+      // Asigna el rol basado en el email o da 'patient' por defecto.
+      role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
+      createdAt: Timestamp.now(),
+      crediPulse: 10, // Puntos iniciales por unirse a la plataforma.
+    };
+
+    await setDoc(profileRef, newUserProfile);
+    return newUserProfile;
+  }
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const router = useRouter();
 
+  // Efecto para manejar el flujo de "Magic Link" al cargar la app.
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      setLoading(true);
+    const handleMagicLinkSignIn = async () => {
+      if (isSignInWithEmailLink(auth, window.location.href)) {
+        setLoading(true);
+        let email = window.localStorage.getItem('emailForSignIn');
+        if (!email) {
+          email = window.prompt('Por favor, ingresa tu email para confirmar.');
+        }
+        try {
+          if (email) {
+            await signInWithEmailLink(auth, email, window.location.href);
+            window.localStorage.removeItem('emailForSignIn');
+            // El onAuthStateChanged se encargará del resto.
+            router.push('/dashboard');
+          }
+        } catch (error) {
+          console.error("Error al iniciar sesión con Magic Link:", error);
+          router.push('/login');
+        } finally {
+           setLoading(false);
+        }
+      }
+    };
+    handleMagicLinkSignIn();
+  }, [router]);
+
+  // Efecto principal que maneja el estado de autenticación del usuario.
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setUser(user);
+        const profile = await getOrCreateUserProfile(user);
+        setUserProfile(profile);
+        setIsSuperAdmin(profile.role === 'superadmin');
+        setLoading(false);
+
+        // Listener para actualizaciones en tiempo real del perfil.
         const profileRef = doc(db, 'profiles', user.uid);
-        const unsubscribeProfile = onSnapshot(profileRef, (docSnap) => {
+        const unsubProfile = onSnapshot(profileRef, (docSnap) => {
           if (docSnap.exists()) {
-            const profileData = docSnap.data() as UserProfile;
-            setUserProfile(profileData);
-            setIsAdmin(profileData.role === 'admin');
+            const updatedProfile = docSnap.data() as UserProfile;
+            setUserProfile(updatedProfile);
+            setIsSuperAdmin(updatedProfile.role === 'superadmin');
           }
-          setLoading(false);
-        }, (error) => {
-          console.error("Error fetching user profile:", error);
-          setUser(null);
-          setLoading(false);
         });
-        return () => unsubscribeProfile();
+        return () => unsubProfile();
+
       } else {
         setUser(null);
         setUserProfile(null);
-        setIsAdmin(false);
+        setIsSuperAdmin(false);
         setLoading(false);
       }
     });
-
-    return () => unsubscribeAuth();
+    return () => unsubscribe();
   }, []);
 
   const signUp = async (email: string, pass: string, firstName: string, lastName: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
-    
     const profileRef = doc(db, "profiles", user.uid);
-    const isAdminUser = user.uid === ADMIN_UID;
+    
     const newUserProfile: UserProfile = {
+      uid: user.uid,
       email: user.email!,
       firstName,
       lastName,
-      role: isAdminUser ? 'admin' : 'patient',
+      role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
-      crediPulse: 25, // Inicializar Credi-Pulso con 25 puntos por registro completo
+      crediPulse: 25,
     };
 
     await setDoc(profileRef, newUserProfile);
-    setUserProfile(newUserProfile); // Set profile immediately after creation
-    setIsAdmin(isAdminUser);
-
+    setUserProfile(newUserProfile);
+    setIsSuperAdmin(newUserProfile.role === 'superadmin');
     return userCredential;
   }
 
   const signIn = (email: string, pass: string) => {
     return signInWithEmailAndPassword(auth, email, pass);
   }
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      // onAuthStateChanged se encargará de la creación del perfil y la redirección.
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Error during Google Sign-In: ", error);
+      throw error;
+    }
+  };
+
+  const signInWithEmail = async (email: string) => {
+    const actionCodeSettings = {
+      url: `${window.location.origin}/login`,
+      handleCodeInApp: true,
+    };
+    try {
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      window.localStorage.setItem('emailForSignIn', email);
+    } catch (error) {
+      console.error("Error sending sign-in link: ", error);
+      throw error;
+    }
+  };
 
   const logOut = async () => {
     await signOut(auth);
@@ -101,9 +188,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user,
     userProfile,
     loading,
-    isAdmin,
+    isSuperAdmin,
     signUp,
     signIn,
+    signInWithGoogle,
+    signInWithEmail,
     logOut,
   };
 

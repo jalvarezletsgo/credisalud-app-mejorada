@@ -1,18 +1,27 @@
 'use client';
 
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { HeartPulse, Stethoscope, Tooth, Brain, Bone } from 'lucide-react';
+// Importamos los iconos que usaremos para las especialidades reales
+import { Scissors, Stethoscope, Ear, Sparkles, Activity, HeartPulse } from 'lucide-react';
 import Link from 'next/link';
+// Importamos nuestra nueva función y el tipo para los slugs
+import { getAllSpecialties, SpecialtySlug } from '@/lib/doctors';
+import React from 'react';
 
-const specialties = [
-  { name: 'Cardiología', icon: <HeartPulse className="h-8 w-8 text-primary" />, slug: 'cardiologia' },
-  { name: 'Medicina General', icon: <Stethoscope className="h-8 w-8 text-primary" />, slug: 'medicina-general' },
-  { name: 'Odontología', icon: <Tooth className="h-8 w-8 text-primary" />, slug: 'odontologia' },
-  { name: 'Neurología', icon: <Brain className="h-8 w-8 text-primary" />, slug: 'neurologia' },
-  { name: 'Traumatología', icon: <Bone className="h-8 w-8 text-primary" />, slug: 'traumatologia' },
-];
+// Creamos un mapa para asignar un icono a cada especialidad real
+const iconMap: Record<SpecialtySlug, React.JSX.Element> = {
+  'cirugia-plastica': <Scissors className="h-8 w-8 text-primary" />,
+  'ginecologia-y-obstetricia': <HeartPulse className="h-8 w-8 text-primary" />, // Icono representativo
+  'dermatologia': <Sparkles className="h-8 w-8 text-primary" />,
+  'medicina-interna': <Activity className="h-8 w-8 text-primary" />,
+  'pediatria': <Stethoscope className="h-8 w-8 text-primary" />,
+  'otorrinolaringologia': <Ear className="h-8 w-8 text-primary" />,
+};
 
 export default function ScheduleAppointmentPage() {
+  // Obtenemos la lista de especialidades DINÁMICA y REAL
+  const specialties = getAllSpecialties();
+
   return (
     <div>
         <div className="mb-8 text-center">
@@ -25,7 +34,8 @@ export default function ScheduleAppointmentPage() {
             <Link href={`/dashboard/schedule-appointment/${specialty.slug}`} key={specialty.slug}>
             <Card className="hover:bg-accent transition-colors cursor-pointer flex flex-col items-center justify-center p-6 text-center h-full">
                 <CardHeader>
-                {specialty.icon}
+                {/* Usamos el mapa para obtener el icono correcto. Si no existe, usamos uno por defecto. */}
+                {iconMap[specialty.slug] || <Stethoscope className="h-8 w-8 text-primary" />}
                 <CardTitle className="mt-4 text-base font-semibold">{specialty.name}</CardTitle>
                 </CardHeader>
             </Card>

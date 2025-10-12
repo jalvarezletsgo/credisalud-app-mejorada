@@ -5,12 +5,16 @@ import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/componen
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
+// Importamos nuestras funciones y tipos actualizados
 import { getDoctorsBySpecialty, SpecialtySlug } from '@/lib/doctors';
+// Importamos los iconos para la nueva información
+import { MapPin, DollarSign } from 'lucide-react';
 
 export default function SelectDoctorPage() {
   const params = useParams();
   const specialtySlug = params.specialty as SpecialtySlug;
   
+  // Esta función ahora devuelve los doctores correctos gracias a nuestros cambios anteriores
   const { specialtyName, doctors } = getDoctorsBySpecialty(specialtySlug);
   
   if (!specialtyName) {
@@ -32,7 +36,7 @@ export default function SelectDoctorPage() {
         <p className="text-muted-foreground mt-2">Paso 2: Elige un doctor</p>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
         {doctors.map((doctor) => (
             <Card key={doctor.id} className="flex flex-col">
                 <CardHeader className="items-center text-center">
@@ -45,13 +49,24 @@ export default function SelectDoctorPage() {
                     />
                     <CardTitle className="mt-4">{doctor.name}</CardTitle>
                 </CardHeader>
-                <CardContent className="flex-grow text-center">
-                        <p className="text-sm text-muted-foreground">Especialista en {specialtyName}</p>
+                <CardContent className="flex-grow flex flex-col items-center text-center space-y-2">
+                    {/* --- INICIO DE LA MEJORA --- */}
+                    <div className="flex items-center text-muted-foreground">
+                        <MapPin className="h-4 w-4 mr-2" />
+                        <span className="text-sm">{doctor.city}</span>
+                    </div>
+                    <div className="flex items-center text-secondary-foreground font-semibold">
+                        <DollarSign className="h-4 w-4 mr-1" />
+                        <span className="text-base">{doctor.consultationPrice.toFixed(2)}</span>
+                        <span className="text-sm text-muted-foreground ml-1">/ Consulta</span>
+                    </div>
+                    {/* --- FIN DE LA MEJORA --- */}
                 </CardContent>
                 <CardFooter>
                     <Button asChild className="w-full">
+                        {/* El link ya funciona correctamente con el ID de texto */}
                         <Link href={`/dashboard/schedule-appointment/${specialtySlug}/${doctor.id}`}>
-                        Ver Agenda
+                          Ver Agenda
                         </Link>
                     </Button>
                 </CardFooter>

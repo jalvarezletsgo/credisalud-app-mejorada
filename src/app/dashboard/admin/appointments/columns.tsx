@@ -6,7 +6,7 @@ import { Timestamp, doc, runTransaction } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowUpDown, MoreHorizontal, CheckCircle, XCircle, CalendarClock } from 'lucide-react'
+import { ArrowUpDown, MoreHorizontal, CheckCircle, XCircle, CalendarClock, DollarSign, CheckSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
-const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada') => {
+const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada') => {
   const appointmentRef = doc(db, 'appointments', appointment.id);
   const profileRef = doc(db, 'profiles', appointment.patientId);
 
@@ -30,23 +30,25 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
         throw "El perfil del paciente no fue encontrado.";
       }
 
-      // Actualiza el estado de la cita
+      const currentStatus = appointment.status;
+      const profileData = profileDoc.data();
+      const currentPulse = (profileData.crediPulse || 0) as number;
+
+      // 1. Actualiza el estado de la cita
       transaction.update(appointmentRef, { status });
 
-      // Si se cancela, se aplica penalización
-      if (status === 'cancelada' && appointment.status !== 'cancelada') {
-        const currentPulse = (profileDoc.data().crediPulse || 0) as number;
-        const newPulse = Math.max(0, currentPulse - 50); // Evita puntos negativos
+      // 2. Ajusta CrediPulse basado en el cambio de estado
+      if (status === 'cancelada' && currentStatus !== 'cancelada') {
+        const newPulse = Math.max(0, currentPulse - 50); // Penalización
+        transaction.update(profileRef, { crediPulse: newPulse });
+      } else if (status === 'completada' && currentStatus !== 'completada') {
+        const newPulse = currentPulse + 20; // Premio por asistencia
         transaction.update(profileRef, { crediPulse: newPulse });
       }
-      
-      // Aquí se podrían añadir lógicas para otros cambios de estado, como puntos por asistencia confirmada.
     });
 
-    // El onSnapshot en la página se encargará de refrescar la UI
   } catch (error) {
     console.error("Error updating appointment status: ", error);
-    // Aquí se podría mostrar un toast de error al usuario
   }
 };
 
@@ -110,21 +112,33 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     cell: ({ row }) => {
       const status = row.getValue('status') as string;
       
-      const statusClasses = cn('capitalize font-medium rounded-full px-2 py-1 text-xs inline-flex items-center gap-1', {
+      const statusTranslations: { [key: string]: string } = {
+        programada: 'Programada',
+        confirmada: 'Confirmada',
+        cancelada: 'Cancelada',
+        completada: 'Completada',
+        clinic_payment_pending: 'Pendiente de Pago en Clínica',
+      };
+      const translatedStatus = statusTranslations[status] || status;
+
+      const statusClasses = cn('font-medium rounded-full px-2 py-1 text-xs inline-flex items-center gap-1', {
         'bg-blue-100 text-blue-800': status === 'programada',
         'bg-green-100 text-green-800': status === 'confirmada',
         'bg-red-100 text-red-800': status === 'cancelada',
         'bg-gray-100 text-gray-800': status === 'completada',
-      })
+        'bg-yellow-100 text-yellow-800': status === 'clinic_payment_pending',
+      });
       
       let Icon = CalendarClock;
       if (status === 'confirmada') Icon = CheckCircle;
       if (status === 'cancelada') Icon = XCircle;
+      if (status === 'completada') Icon = CheckSquare;
+      if (status === 'clinic_payment_pending') Icon = DollarSign;
 
       return (
         <span className={statusClasses}>
           <Icon className="h-3 w-3" />
-          {status}
+          {translatedStatus}
         </span>
       )
     },
@@ -146,14 +160,20 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
             <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'confirmada')}
-              disabled={appointment.status === 'confirmada' || appointment.status === 'cancelada'}
+              disabled={appointment.status !== 'programada'}
             >
               Confirmar Cita
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => handleUpdateStatus(appointment, 'completada')}
+              disabled={appointment.status !== 'confirmada'}
+            >
+              Marcar como Completada
             </DropdownMenuItem>
              <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'cancelada')}
               className="text-destructive"
-              disabled={appointment.status === 'cancelada'}
+              disabled={['cancelada', 'completada'].includes(appointment.status)}
             >
               Cancelar Cita
             </DropdownMenuItem>
