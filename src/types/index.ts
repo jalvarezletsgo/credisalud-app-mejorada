@@ -49,6 +49,7 @@ export interface UserProfile {
   createdAt: Timestamp;
   referrerId?: string; // ID de quien reifirió a este usuario
   progressStep?: number;
+  referralCode?: string; // --- AÑADIDO: Código de referido del usuario ---
 }
 
 /**

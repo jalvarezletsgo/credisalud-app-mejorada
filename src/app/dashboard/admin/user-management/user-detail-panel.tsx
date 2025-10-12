@@ -232,6 +232,9 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                            <div className="space-y-1"><Label htmlFor="apellido">Apellido</Label>{isEditing ? <Input id="apellido" name="apellido" value={editedUser.apellido} onChange={handleInputChange} disabled={isPending} /> : <p className="text-sm text-muted-foreground">{user.apellido}</p>}</div>
                            <div className="space-y-1"><Label htmlFor="telefono">Teléfono</Label>{isEditing ? <Input id="telefono" name="telefono" value={editedUser.telefono} onChange={handleInputChange} disabled={isPending} /> : <p className="text-sm text-muted-foreground">{user.telefono}</p>}</div>
                            <div className="space-y-1"><Label>Correo Electrónico</Label><p className="text-sm text-muted-foreground">{user.email}</p></div>
+                           {/* --- INICIO: Mostrar Código de Referido --- */}
+                           <div className="space-y-1 col-span-2"><Label>Código de Referido</Label><p className="text-sm font-mono text-muted-foreground">{user.referralCode || 'N/A'}</p></div>
+                           {/* --- FIN: Mostrar Código de Referido --- */}
                         </div>
                     </div>
                 </TabsContent>
@@ -266,5 +269,3 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     </Sheet>
   );
 }
-
-    

@@ -21,6 +21,15 @@ import type { UserProfile } from '@/types';
 // El email del Super Administrador.
 const SUPER_ADMIN_EMAIL = 'presidencialetsgo@gmail.com';
 
+// --- INICIO: Generador de Código de Referido ---
+const generateReferralCode = (firstName: string, lastName: string): string => {
+  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+  const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `${initials}${randomPart}`;
+};
+// --- FIN: Generador de Código de Referido ---
+
+
 interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
@@ -49,7 +58,9 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
   } else {
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
-
+    
+    // --- INICIO: Usar el generador al crear perfil ---
+    const referralCode = generateReferralCode(firstName, lastName);
     const newUserProfile: UserProfile = {
       id: user.uid,
       uid: user.uid,
@@ -59,7 +70,9 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
       crediPulse: 10,
+      referralCode: referralCode, // Código generado añadido
     };
+    // --- FIN: Usar el generador al crear perfil ---
 
     await setDoc(profileRef, newUserProfile);
     return newUserProfile;
@@ -159,6 +172,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const user = userCredential.user;
     const profileRef = doc(db, "profiles", user.uid);
     
+    // --- INICIO: Usar el generador en el registro ---
+    const referralCode = generateReferralCode(nombre, apellido);
     const newUserProfile: UserProfile = {
       id: user.uid,
       uid: user.uid,
@@ -168,7 +183,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
       crediPulse: 25,
+      referralCode, // Código generado añadido
     };
+    // --- FIN: Usar el generador en el registro ---
 
     await setDoc(profileRef, newUserProfile);
     setUserProfile(newUserProfile);
