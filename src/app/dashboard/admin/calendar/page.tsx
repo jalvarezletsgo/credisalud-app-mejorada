@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, getDocs, Timestamp, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { getUserCalendarEvents } from '../user-management/actions';
@@ -14,7 +14,7 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 import './calendar.css';
 
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { Search, HeartPulse } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -53,10 +53,13 @@ export default function GlobalCalendarPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
+  const { toast } = useToast();
 
   const fetchAllEvents = useCallback(async () => {
     setLoading(true);
     setError(null);
+    let unsubscribeFirestore: (() => void) | undefined;
+
     try {
       const profilesMap = await getProfilesMap();
       
@@ -82,8 +85,8 @@ export default function GlobalCalendarPage() {
           });
       }
 
-      const q = collection(db, 'appointments');
-      const unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
+      const q = query(collection(db, 'appointments'));
+      unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
         const appointmentEvents: CalendarEvent[] = [];
         appointmentSnapshot.forEach(doc => {
           const apt = doc.data() as FirestoreAppointment;
@@ -115,20 +118,24 @@ export default function GlobalCalendarPage() {
         toast({ variant: "destructive", title: "Error de Suscripción", description: errorMessage });
       });
 
-      return unsubscribeFirestore;
     } catch (err) {
       const errorMessage = "No se pudieron cargar las citas. " + (err instanceof Error ? err.message : "Ocurrió un error desconocido.");
       setError(errorMessage);
       setLoading(false);
       toast({ variant: "destructive", title: "Error Crítico", description: errorMessage });
-      return () => {};
     }
-  }, []);
+
+    return () => {
+      if (unsubscribeFirestore) {
+        unsubscribeFirestore();
+      }
+    };
+  }, [toast]);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
     fetchAllEvents().then(unsub => {
-      if (unsub) unsubscribe = unsub;
+      unsubscribe = unsub;
     });
     return () => {
       if (unsubscribe) unsubscribe();
