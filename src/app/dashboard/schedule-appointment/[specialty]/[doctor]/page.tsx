@@ -166,8 +166,8 @@ export default function ScheduleAppointmentPage() {
                                 onSelect={setDate}
                                 className="rounded-md border p-0"
                                 locale={es}
-                                fromYear={currentYear - 1}
-                                toYear={currentYear + 1}
+                                fromYear={currentYear - 5} // Permitir seleccionar hasta 5 años en el pasado
+                                toYear={currentYear + 5}   // Permitir seleccionar hasta 5 años en el futuro
                                 captionLayout="dropdown-buttons"
                                 defaultMonth={date}
                             />
@@ -229,3 +229,5 @@ export default function ScheduleAppointmentPage() {
         </div>
     );
 }
+
+    
