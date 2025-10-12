@@ -164,7 +164,6 @@ export default function ScheduleAppointmentPage() {
                                 onSelect={setDate}
                                 className="rounded-md border p-0"
                                 locale={es}
-                                fromDate={new Date()} // Deshabilita fechas pasadas
                             />
                         </Card>
                     </div>
