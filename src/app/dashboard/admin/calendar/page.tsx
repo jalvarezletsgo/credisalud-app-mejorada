@@ -90,13 +90,13 @@ export default function GlobalCalendarPage() {
         const q = collection(db, 'appointments');
         const unsubscribeFirestore = onSnapshot(q, (appointmentSnapshot) => {
           const appointmentEvents: CalendarEvent[] = [];
-          for (const doc of appointmentSnapshot.docs) {
+          appointmentSnapshot.forEach(doc => {
             const apt = doc.data() as FirestoreAppointment;
             apt.id = doc.id;
             
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
               console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
-              continue;
+              return; // Continuar con la siguiente cita
             }
             const aptDate = apt.appointmentDate.toDate();
 
@@ -109,7 +109,7 @@ export default function GlobalCalendarPage() {
               end: new Date(aptDate.getTime() + 45 * 60000), 
               resource: { ...apt, patientName: patientName, type: 'firestore' },
             });
-          }
+          });
           
           // Combinamos los eventos de Firestore con los de Google Calendar
           setAllEvents([...appointmentEvents, ...googleCalendarEvents]);
@@ -142,11 +142,11 @@ export default function GlobalCalendarPage() {
       }
     };
 
-    const unsubscribe = fetchAllEvents();
+    const unsubscribePromise = fetchAllEvents();
 
     return () => {
-        // `unsubscribe` es una promesa que resuelve en la función de desuscripción
-        unsubscribe.then(unsubFunc => {
+        // `unsubscribePromise` es una promesa que resuelve en la función de desuscripción
+        unsubscribePromise.then(unsubFunc => {
             if (unsubFunc) {
                 unsubFunc();
             }
@@ -216,8 +216,6 @@ export default function GlobalCalendarPage() {
           eventPropGetter={eventStyleGetter}
           defaultView={Views.MONTH}
           defaultDate={new Date()}
-          onNavigate={() => {}}
-          onView={() => {}}
         />
       </div>
     </div>
