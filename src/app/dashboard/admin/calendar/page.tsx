@@ -120,7 +120,7 @@ export default function GlobalCalendarPage() {
                 const start = gEvent.start?.dateTime ? new Date(gEvent.start.dateTime) : gEvent.start?.date ? new Date(gEvent.start.date) : null;
                 const end = gEvent.end?.dateTime ? new Date(gEvent.end.dateTime) : gEvent.end?.date ? new Date(gEvent.end.date) : null;
 
-                if (!start || !end) return null; // Defensive check for invalid events
+                if (!start || !end) return null;
 
                 return {
                     title: `(G) ${gEvent.summary || 'Sin Título'}`,
@@ -149,60 +149,63 @@ export default function GlobalCalendarPage() {
   useEffect(() => {
     setLoading(true);
     
-    const fetchFirestoreData = async () => {
+    let profilesMap: Map<string, UserProfile>;
+
+    const fetchProfilesAndSubscribe = async () => {
         try {
-            const profilesMap = await getProfilesMap();
-            const q = query(collection(db, 'appointments'));
-            
-            const unsubscribeFirestore = onSnapshot(q, (snapshot) => {
-                const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
-                    const apt = doc.data() as FirestoreAppointment;
-                    apt.id = doc.id;
-                    
-                    if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-                        console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
-                        return null;
-                    }
-                    const aptDate = apt.appointmentDate.toDate();
-                    const patientProfile = profilesMap.get(apt.patientUid);
-                    const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
-                    
-                    return {
-                        title: patientName || 'Cita sin nombre',
-                        start: aptDate,
-                        end: new Date(aptDate.getTime() + 45 * 60000), 
-                        resource: { ...apt, patientName: patientName, type: 'firestore' },
-                    };
-                }).filter((event): event is CalendarEvent => event !== null);
-
-                setFirestoreEvents(appointmentEvents);
-                setError(null);
-                setLoading(false);
-            }, (err) => {
-                const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
-                setError(firestoreError);
-                toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-                setLoading(false);
-            });
-            
-            return () => {
-                unsubscribeFirestore();
-            };
-
+            profilesMap = await getProfilesMap();
         } catch (err: any) {
-            const profileError = `Error crítico al cargar perfiles de usuario: ${err.message}. No se puede continuar.`;
+            const profileError = `Error crítico al cargar perfiles: ${err.message}. No se pueden mostrar las citas.`;
             setError(profileError);
-            toast({ variant: "destructive", title: "Error de Datos", description: profileError });
+            toast({ variant: "destructive", title: "Error de Datos Fundamentales", description: profileError });
             setLoading(false);
+            return () => {}; // Devuelve una función vacía si los perfiles fallan
         }
+        
+        const q = query(collection(db, 'appointments'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
+                const apt = doc.data() as FirestoreAppointment;
+                apt.id = doc.id;
+                
+                if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                    console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
+                    return null;
+                }
+                const aptDate = apt.appointmentDate.toDate();
+                const patientProfile = profilesMap.get(apt.patientUid);
+                const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+                
+                return {
+                    title: patientName || 'Cita sin nombre',
+                    start: aptDate,
+                    end: new Date(aptDate.getTime() + 45 * 60000), 
+                    resource: { ...apt, patientName: patientName, type: 'firestore' },
+                };
+            }).filter((event): event is CalendarEvent => event !== null);
+
+            setFirestoreEvents(appointmentEvents);
+            setError(null);
+            setLoading(false);
+        }, (err) => {
+            const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
+            setError(firestoreError);
+            toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+            setLoading(false);
+        });
+        
+        return unsubscribe;
     };
 
-    const cleanup = fetchFirestoreData();
-    
+    let unsubscribe: (() => void) | undefined;
+    fetchProfilesAndSubscribe().then(unsub => {
+        unsubscribe = unsub;
+    });
+
     return () => {
-        cleanup.then(unsub => {
-            if (unsub) unsub();
-        });
+        if (unsubscribe) {
+            unsubscribe();
+        }
     };
 }, [toast]);
 
