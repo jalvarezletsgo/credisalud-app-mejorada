@@ -259,5 +259,3 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     </Sheet>
   );
 }
-
-    
