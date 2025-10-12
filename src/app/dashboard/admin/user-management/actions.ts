@@ -21,20 +21,19 @@ export async function getUserCalendarEvents() {
 
     try {
         // 2. Creación del cliente JWT para la autenticación
-        // CORRECCIÓN: Eliminamos el 'subject' porque estamos usando el método de "invitar al calendario",
-        // no el de "delegación de dominio". El cliente se autentica como sí mismo.
+        // Este es el método "invitar al calendario". El cliente se autentica como sí mismo.
         const client = new JWT({
             email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
             key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'), // Formatear la clave privada
             scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
         });
 
+        // 3. Conectar el cliente de autenticación al servicio de Calendar
         const calendar = google.calendar({ version: 'v3', auth: client });
 
-        // 3. Petición a la API de Google Calendar
-        // El 'calendarId' debe ser el del calendario al que se invitó a la cuenta de servicio.
-        // Usar 'primary' funciona si la cuenta de servicio tiene su propio calendario o fue invitada al primario.
-        // Si se creó un calendario específico, aquí iría su ID.
+        // 4. Petición a la API de Google Calendar
+        // El 'calendarId' debe ser 'primary' porque la cuenta de servicio ha sido invitada
+        // al calendario principal de 'credisaludve@gmail.com' y lo trata como el suyo.
         const response = await calendar.events.list({
             calendarId: 'primary', 
             timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(),
