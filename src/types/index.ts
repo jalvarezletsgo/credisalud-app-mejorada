@@ -41,13 +41,14 @@ export interface UserProfile {
   id: string; // ID del documento (es el mismo que el uid de Auth)
   uid: string;
   email: string;
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
+  nombre?: string; // Corregido de firstName
+  apellido?: string; // Corregido de lastName
+  telefono?: string; // Corregido de phone
   role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest';
   crediPulse: number;
   createdAt: Timestamp;
   referrerId?: string; // ID de quien reifirió a este usuario
+  progressStep?: number;
 }
 
 /**
@@ -57,5 +58,3 @@ export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
 }
-
-    

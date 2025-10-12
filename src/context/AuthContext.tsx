@@ -25,6 +25,7 @@ interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
+  isAdmin: boolean;
   isSuperAdmin: boolean;
   signUp: (email: string, pass: string, firstName: string, lastName: string) => Promise<any>;
   signIn: (email: string, pass: string) => Promise<any>;
@@ -41,17 +42,18 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
   const docSnap = await getDoc(profileRef);
 
   if (docSnap.exists()) {
-    return docSnap.data() as UserProfile;
+    return { id: docSnap.id, ...docSnap.data() } as UserProfile;
   } else {
     // El perfil no existe, así que lo creamos.
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
 
     const newUserProfile: UserProfile = {
+      id: user.uid,
       uid: user.uid,
       email: user.email!,
-      firstName: firstName || '',
-      lastName: lastName || '',
+      nombre: firstName || '',
+      apellido: lastName || '',
       // Asigna el rol basado en el email o da 'patient' por defecto.
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
@@ -67,6 +69,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const router = useRouter();
 
@@ -104,6 +107,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(user);
         const profile = await getOrCreateUserProfile(user);
         setUserProfile(profile);
+        const isAdminRole = profile.role === 'admin' || profile.role === 'superadmin';
+        setIsAdmin(isAdminRole);
         setIsSuperAdmin(profile.role === 'superadmin');
         setLoading(false);
 
@@ -111,8 +116,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const profileRef = doc(db, 'profiles', user.uid);
         const unsubProfile = onSnapshot(profileRef, (docSnap) => {
           if (docSnap.exists()) {
-            const updatedProfile = docSnap.data() as UserProfile;
+            const updatedProfile = { id: docSnap.id, ...docSnap.data() } as UserProfile;
             setUserProfile(updatedProfile);
+            const isAdminRole = updatedProfile.role === 'admin' || updatedProfile.role === 'superadmin';
+            setIsAdmin(isAdminRole);
             setIsSuperAdmin(updatedProfile.role === 'superadmin');
           }
         });
@@ -121,6 +128,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } else {
         setUser(null);
         setUserProfile(null);
+        setIsAdmin(false);
         setIsSuperAdmin(false);
         setLoading(false);
       }
@@ -128,16 +136,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  const signUp = async (email: string, pass: string, firstName: string, lastName: string) => {
+  const signUp = async (email: string, pass: string, nombre: string, apellido: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
     const profileRef = doc(db, "profiles", user.uid);
     
     const newUserProfile: UserProfile = {
+      id: user.uid,
       uid: user.uid,
       email: user.email!,
-      firstName,
-      lastName,
+      nombre,
+      apellido,
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
       crediPulse: 25,
@@ -145,6 +154,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     await setDoc(profileRef, newUserProfile);
     setUserProfile(newUserProfile);
+    setIsAdmin(newUserProfile.role === 'admin' || newUserProfile.role === 'superadmin');
     setIsSuperAdmin(newUserProfile.role === 'superadmin');
     return userCredential;
   }
@@ -188,6 +198,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user,
     userProfile,
     loading,
+    isAdmin,
     isSuperAdmin,
     signUp,
     signIn,

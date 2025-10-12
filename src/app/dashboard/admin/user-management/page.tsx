@@ -20,7 +20,7 @@ async function getUsers(): Promise<UserProfile[]> {
     return {
       ...data,
       id: doc.id,
-      fullName: `${data.firstName || ''} ${data.lastName || ''}`.trim(),
+      fullName: `${data.nombre || ''} ${data.apellido || ''}`.trim(),
     };
   });
 
