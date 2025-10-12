@@ -111,7 +111,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
      if (!loading && !user) router.push('/login');
   }, [user, loading, router]);
 
-  const canSwitchRoles = userProfile?.role === 'superadmin';
+  const canSwitchRoles = userProfile?.role === 'superadmin' || userProfile?.role === 'admin';
 
   useEffect(() => {
     if (userProfile && !canSwitchRoles) {
