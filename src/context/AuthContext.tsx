@@ -133,12 +133,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setUser(user);
-        const profile = await getOrCreateUserProfile(user);
-        setUserProfile(profile);
-        const isAdminRole = profile.role === 'admin' || profile.role === 'superadmin';
-        setIsAdmin(isAdminRole);
-        setIsSuperAdmin(profile.role === 'superadmin');
-        
         // Cargar el perfil de la sesión real. Si se está suplantando, el perfil activo será otro.
         const unsubProfile = onSnapshot(doc(db, 'profiles', user.uid), (docSnap) => {
           if (docSnap.exists()) {
@@ -231,8 +225,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // --- CORRECCIÓN CRÍTICA ---
   // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del usuario real.
-  const activeUser = impersonatedUser ? { ...user, uid: impersonatedUser.uid, email: impersonatedUser.email } as User : user;
   const activeUserProfile = impersonatedUser || userProfile;
+  // Construye un objeto 'User' falso pero funcional para el usuario suplantado.
+  const activeUser = impersonatedUser 
+    ? { 
+        ...user, // Copia propiedades base como 'providerId' etc. del admin.
+        uid: impersonatedUser.uid, 
+        email: impersonatedUser.email, 
+        displayName: `${impersonatedUser.nombre} ${impersonatedUser.apellido}`.trim()
+      } as User
+    : user;
 
   const value = {
     user: activeUser,
