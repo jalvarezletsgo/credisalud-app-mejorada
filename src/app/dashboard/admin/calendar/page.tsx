@@ -188,6 +188,42 @@ export default function GlobalCalendarPage() {
   
   const [date, setDate] = useState(new Date());
 
+  const fetchGoogleEvents = useCallback(async (targetDate: Date) => {
+      setLoading(true);
+      setError(null);
+      const timeMin = startOfMonth(targetDate).toISOString();
+      const timeMax = endOfMonth(targetDate).toISOString();
+      
+      try {
+        const googleEventsResult = await getUserCalendarEvents({ timeMin, timeMax });
+      
+        if (googleEventsResult.success && googleEventsResult.events) {
+            const newGoogleEvents = googleEventsResult.events.map((gEvent: any) => {
+                const start = gEvent.start?.dateTime ? new Date(gEvent.start.dateTime) : gEvent.start?.date ? new Date(gEvent.start.date) : null;
+                const end = gEvent.end?.dateTime ? new Date(gEvent.end.dateTime) : gEvent.end?.date ? new Date(gEvent.end.date) : null;
+
+                if (!start || !end) return null;
+
+                return {
+                    title: `(G) ${gEvent.summary || 'Sin Título'}`,
+                    start,
+                    end,
+                    resource: { ...gEvent, type: 'google', summary: gEvent.summary || 'Sin Título' },
+                };
+            }).filter((e): e is CalendarEvent => e !== null);
+            setGoogleEvents(newGoogleEvents);
+        } else {
+            console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
+            setError(`Advertencia: ${googleEventsResult.error}`);
+        }
+      } catch (err: any) {
+         console.error("Error crítico al llamar a getUserCalendarEvents", err);
+         setError(`Error de red o servidor al obtener eventos de Google: ${err.message}`);
+      } finally {
+        setLoading(false);
+      }
+  }, []);
+
   const fetchFirestoreEvents = useCallback(async () => {
     let profilesMap: Map<string, UserProfile>;
      try {
@@ -234,43 +270,6 @@ export default function GlobalCalendarPage() {
     
     return unsubscribe;
   }, [toast]);
-
-
-  const fetchGoogleEvents = useCallback(async (targetDate: Date) => {
-      setLoading(true);
-      setError(null);
-      const timeMin = startOfMonth(targetDate).toISOString();
-      const timeMax = endOfMonth(targetDate).toISOString();
-      
-      try {
-        const googleEventsResult = await getUserCalendarEvents({ timeMin, timeMax });
-      
-        if (googleEventsResult.success && googleEventsResult.events) {
-            const newGoogleEvents = googleEventsResult.events.map((gEvent: any) => {
-                const start = gEvent.start?.dateTime ? new Date(gEvent.start.dateTime) : gEvent.start?.date ? new Date(gEvent.start.date) : null;
-                const end = gEvent.end?.dateTime ? new Date(gEvent.end.dateTime) : gEvent.end?.date ? new Date(gEvent.end.date) : null;
-
-                if (!start || !end) return null;
-
-                return {
-                    title: `(G) ${gEvent.summary || 'Sin Título'}`,
-                    start,
-                    end,
-                    resource: { ...gEvent, type: 'google', summary: gEvent.summary || 'Sin Título' },
-                };
-            }).filter((e): e is CalendarEvent => e !== null);
-            setGoogleEvents(newGoogleEvents);
-        } else {
-            console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
-            setError(`Advertencia: ${googleEventsResult.error}`);
-        }
-      } catch (err: any) {
-         console.error("Error crítico al llamar a getUserCalendarEvents", err);
-         setError(`Error de red o servidor al obtener eventos de Google: ${err.message}`);
-      } finally {
-        setLoading(false);
-      }
-  }, []);
 
   useEffect(() => {
     fetchGoogleEvents(date);
@@ -374,3 +373,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
