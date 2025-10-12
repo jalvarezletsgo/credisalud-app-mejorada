@@ -38,26 +38,6 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const CustomToolbar = ({ label, view, date, onView, onNavigate }: ToolbarProps) => {
-
-  return (
-    <div className="rbc-toolbar">
-      <span className="rbc-btn-group">
-        <button type="button" onClick={() => onNavigate('TODAY')}>Hoy</button>
-        <button type="button" onClick={() => onNavigate('PREV')}>Anterior</button>
-        <button type="button" onClick={() => onNavigate('NEXT')}>Siguiente</button>
-      </span>
-      <span className="rbc-toolbar-label">{label}</span>
-      <span className="rbc-btn-group">
-        <button type="button" className={view === 'month' ? 'rbc-active' : ''} onClick={() => onView('month')}>Mes</button>
-        <button type="button" className={view === 'week' ? 'rbc-active' : ''} onClick={() => onView('week')}>Semana</button>
-        <button type="button" className={view === 'day' ? 'rbc-active' : ''} onClick={() => onView('day')}>Día</button>
-        <button type="button" className={view === 'agenda' ? 'rbc-active' : ''} onClick={() => onView('agenda')}>Agenda</button>
-      </span>
-    </div>
-  );
-};
-
 
 // Convertimos la obtención de perfiles en una función que se pueda llamar una vez
 async function getProfilesMap(): Promise<Map<string, UserProfile>> {
@@ -237,7 +217,6 @@ export default function GlobalCalendarPage() {
           culture="es"
           messages={{ allDay: "Todo el día", previous: "Anterior", next: "Siguiente", today: "Hoy", month: "Mes", week: "Semana", day: "Día", agenda: "Agenda" }}
           eventPropGetter={eventStyleGetter}
-          components={{ toolbar: CustomToolbar }}
         />
       </div>
 
