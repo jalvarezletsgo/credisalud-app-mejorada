@@ -24,6 +24,7 @@ export const columns: ColumnDef<UserProfile>[] = [
         )
       },
     cell: ({ row }) => {
+        // CORRECCIÓN DEFINITIVA: Simplemente mostrar el valor de 'fullName'
         const fullName = row.getValue('fullName') as string;
         // Lógica de fallback si el nombre está vacío, usando el email.
         return fullName || row.original.email?.split('@')[0] || 'Usuario sin nombre';
