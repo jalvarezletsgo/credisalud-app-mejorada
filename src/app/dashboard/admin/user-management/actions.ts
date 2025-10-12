@@ -21,22 +21,24 @@ export async function getUserCalendarEvents() {
 
     try {
         // 2. Creación del cliente JWT para la autenticación
-        // Se vuelve a incluir el 'subject' para la delegación de dominio.
+        // CORRECCIÓN: Eliminamos el 'subject' porque estamos usando el método de "invitar al calendario",
+        // no el de "delegación de dominio". El cliente se autentica como sí mismo.
         const client = new JWT({
             email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
             key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'), // Formatear la clave privada
             scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
-            subject: 'credisaluve@gmail.com', // El usuario en cuyo nombre actuamos.
         });
 
-        const calendar = google.calendar({ version: 'v3' });
+        const calendar = google.calendar({ version: 'v3', auth: client });
 
         // 3. Petición a la API de Google Calendar
+        // El 'calendarId' debe ser el del calendario al que se invitó a la cuenta de servicio.
+        // Usar 'primary' funciona si la cuenta de servicio tiene su propio calendario o fue invitada al primario.
+        // Si se creó un calendario específico, aquí iría su ID.
         const response = await calendar.events.list({
-            auth: client, // Se pasa el cliente de autenticación en la llamada
-            calendarId: 'primary', // 'primary' se refiere al calendario principal del 'subject'
-            timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(), // 6 meses en el pasado
-            timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(), // 6 meses en el futuro
+            calendarId: 'primary', 
+            timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(),
+            timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(),
             maxResults: 250,
             singleEvents: true,
             orderBy: 'startTime',
