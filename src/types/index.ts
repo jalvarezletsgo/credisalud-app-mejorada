@@ -28,7 +28,6 @@ export interface Appointment {
   patientId: string; // Cambio de patientUid a patientId para consistencia
   paymentConfirmationNumber: string;
   selectedCity: string;
-  selectedDoctorId: string;
   specialty: string; // Cambio de selectedSpecialty a specialty
   status: AppointmentStatus | string;
 }

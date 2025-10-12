@@ -14,7 +14,7 @@ export default function SignUpPage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError = useState<string | null>(null);
   const { user, signUp } = useAuth();
   const router = useRouter();
 
