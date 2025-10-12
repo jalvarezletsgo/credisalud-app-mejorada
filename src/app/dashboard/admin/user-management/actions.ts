@@ -21,20 +21,20 @@ export async function getUserCalendarEvents() {
 
     try {
         // 2. Creación del cliente JWT para la autenticación
+        // CORRECCIÓN FINAL: Se elimina el 'subject'. La cuenta de servicio se autentica
+        // por sí misma y lee el calendario al que fue invitada directamente.
+        // Esto elimina la necesidad de la delegación de dominio de Workspace.
         const client = new JWT({
             email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
             key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'), // Formatear la clave privada
             scopes: ['https://www.googleapis.com/auth/calendar.readonly'], // Permiso de solo lectura
-            // El subject es CRÍTICO: le dice a la cuenta de servicio en nombre de quién actuar.
-            // Debe ser el email del calendario que se quiere leer.
-            subject: 'credisaluve@gmail.com',
         });
 
         const calendar = google.calendar({ version: 'v3', auth: client });
 
         // 3. Petición a la API de Google Calendar
         const response = await calendar.events.list({
-            calendarId: 'credisaluve@gmail.com', // CORRECCIÓN DEFINITIVA: Usar el email como ID del calendario
+            calendarId: 'credisaluve@gmail.com', // Leemos el calendario específico al que fue invitada la cuenta.
             timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(), // 6 meses en el pasado
             timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(), // 6 meses en el futuro
             maxResults: 250,
