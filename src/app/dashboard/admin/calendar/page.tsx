@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, getDocs, Timestamp, query, addDoc } from 'firebase/firestore';
+import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { getUserCalendarEvents } from '../user-management/actions';
@@ -16,8 +16,9 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2 } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -48,8 +49,16 @@ async function getProfilesMap(): Promise<Map<string, UserProfile>> {
   return profilesMap;
 }
 
-const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
+const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarEvent | null, onClose: () => void, onUpdate: () => void }) => {
     const router = useRouter();
+    const { toast } = useToast();
+    const [isEditing, setIsEditing] = useState(false);
+    const [editableResource, setEditableResource] = useState(event?.resource);
+
+    useEffect(() => {
+        setEditableResource(event?.resource);
+        setIsEditing(false);
+    }, [event]);
 
     if (!event || event.resource.type !== 'firestore') {
         return null;
@@ -68,28 +77,100 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 status: 'draft',
                 createdAt: Timestamp.now(),
             });
+            toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
         } catch (error) {
             console.error("Error al crear la propuesta:", error);
-            // Idealmente, mostrar un toast de error aquí
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
         }
+    };
+    
+    const handleUpdateAppointment = async () => {
+        if (!editableResource || editableResource.type !== 'firestore' || !editableResource.id) return;
+
+        const appointmentRef = doc(db, 'appointments', editableResource.id);
+        try {
+            await updateDoc(appointmentRef, {
+                patientName: (editableResource as any).patientName,
+                doctorName: editableResource.doctorName,
+                specialty: editableResource.specialty
+            });
+            toast({ title: "Cita Actualizada", description: "Los detalles de la cita se han guardado." });
+            setIsEditing(false);
+            onUpdate(); // Llama a la función para refrescar los eventos
+        } catch (error) {
+            console.error("Error al actualizar la cita:", error);
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar la cita." });
+        }
+    };
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
+        setEditableResource(prev => {
+            if (!prev) return prev;
+            return { ...prev, [name]: value };
+        });
     };
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
-            <h2 className="text-2xl font-bold mb-4">Detalles de la Cita</h2>
-            <div className="flex-grow space-y-4">
-                <p><strong>Paciente:</strong> {resource.patientName}</p>
-                <p><strong>Doctor:</strong> {resource.doctorName}</p>
-                <p><strong>Especialidad:</strong> {resource.specialty}</p>
-                <p><strong>Estado:</strong> {resource.status}</p>
-                 <p><strong>Fecha:</strong> {event.start ? format(event.start, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+            <div className="flex justify-between items-center mb-4">
+                <h2 className="text-2xl font-bold">Detalles de la Cita</h2>
+                {!isEditing ? (
+                    <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                        <Pencil className="h-4 w-4 mr-2" />
+                        Editar
+                    </Button>
+                ) : (
+                     <Button variant="default" size="sm" onClick={handleUpdateAppointment}>
+                        <Save className="h-4 w-4 mr-2" />
+                        Guardar Cambios
+                    </Button>
+                )}
             </div>
-            <div className="flex-shrink-0 space-y-2">
-                 <Button className="w-full" onClick={handleCreateProposal}>
+
+            <div className="flex-grow space-y-4">
+                <div className="space-y-1">
+                    <Label htmlFor="patientName">Paciente</Label>
+                    {isEditing ? (
+                        <Input id="patientName" name="patientName" value={(editableResource as any)?.patientName || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{resource.patientName}</p>
+                    )}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="doctorName">Doctor</Label>
+                    {isEditing ? (
+                        <Input id="doctorName" name="doctorName" value={editableResource?.doctorName || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{resource.doctorName}</p>
+                    )}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="specialty">Especialidad</Label>
+                     {isEditing ? (
+                        <Input id="specialty" name="specialty" value={editableResource?.specialty || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{resource.specialty || 'No especificada'}</p>
+                    )}
+                </div>
+                 <div className="space-y-1">
+                    <Label>Estado</Label>
+                    <p className="text-muted-foreground">{resource.status}</p>
+                </div>
+                <div className="space-y-1">
+                    <Label>Fecha</Label>
+                    <p className="text-muted-foreground">{event.start ? format(event.start, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+                </div>
+            </div>
+
+            <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
+                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing}>
                     Agregar Presupuesto
                 </Button>
-                <Button variant="outline" className="w-full" onClick={onClose}>Cerrar</Button>
+                <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
+                    {isEditing ? 'Cancelar Edición' : 'Cerrar'}
+                </Button>
             </div>
         </div>
     );
@@ -105,6 +186,55 @@ export default function GlobalCalendarPage() {
   const { toast } = useToast();
   
   const [date, setDate] = useState(new Date());
+
+  const fetchFirestoreEvents = useCallback(async () => {
+    let profilesMap: Map<string, UserProfile>;
+     try {
+        profilesMap = await getProfilesMap();
+    } catch (err: any) {
+        const profileError = `Error crítico al cargar perfiles: ${err.message}. No se pueden mostrar las citas.`;
+        setError(profileError);
+        toast({ variant: "destructive", title: "Error de Datos Fundamentales", description: profileError });
+        setLoading(false);
+        return () => {};
+    }
+        
+    const q = query(collection(db, 'appointments'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
+            const apt = doc.data() as FirestoreAppointment;
+            apt.id = doc.id;
+            
+            if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
+                return null;
+            }
+            const aptDate = apt.appointmentDate.toDate();
+            const patientProfile = profilesMap.get(apt.patientUid);
+            // CORRECCIÓN: Usa el patientName guardado en la cita, y si no, el del perfil.
+            const patientName = apt.patientName || (patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido');
+            
+            return {
+                title: patientName || 'Cita sin nombre',
+                start: aptDate,
+                end: new Date(aptDate.getTime() + 45 * 60000), 
+                resource: { ...apt, patientName: patientName, type: 'firestore' },
+            };
+        }).filter((event): event is CalendarEvent => event !== null);
+
+        setFirestoreEvents(appointmentEvents);
+        setError(null);
+        setLoading(false);
+    }, (err) => {
+        const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
+        setError(firestoreError);
+        toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+        setLoading(false);
+    });
+    
+    return unsubscribe;
+  }, [toast]);
+
 
   const fetchGoogleEvents = useCallback(async (targetDate: Date) => {
       setLoading(true);
@@ -144,70 +274,16 @@ export default function GlobalCalendarPage() {
 
   useEffect(() => {
     fetchGoogleEvents(date);
-  }, [date, fetchGoogleEvents]);
-
-  useEffect(() => {
-    setLoading(true);
-    
-    let profilesMap: Map<string, UserProfile>;
-
-    const fetchProfilesAndSubscribe = async () => {
-        try {
-            profilesMap = await getProfilesMap();
-        } catch (err: any) {
-            const profileError = `Error crítico al cargar perfiles: ${err.message}. No se pueden mostrar las citas.`;
-            setError(profileError);
-            toast({ variant: "destructive", title: "Error de Datos Fundamentales", description: profileError });
-            setLoading(false);
-            return () => {}; // Devuelve una función vacía si los perfiles fallan
-        }
-        
-        const q = query(collection(db, 'appointments'));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
-                const apt = doc.data() as FirestoreAppointment;
-                apt.id = doc.id;
-                
-                if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-                    console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
-                    return null;
-                }
-                const aptDate = apt.appointmentDate.toDate();
-                const patientProfile = profilesMap.get(apt.patientUid);
-                const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
-                
-                return {
-                    title: patientName || 'Cita sin nombre',
-                    start: aptDate,
-                    end: new Date(aptDate.getTime() + 45 * 60000), 
-                    resource: { ...apt, patientName: patientName, type: 'firestore' },
-                };
-            }).filter((event): event is CalendarEvent => event !== null);
-
-            setFirestoreEvents(appointmentEvents);
-            setError(null);
-            setLoading(false);
-        }, (err) => {
-            const firestoreError = "Error al cargar citas de Firestore: " + (err.message || "Fallo en la conexión.");
-            setError(firestoreError);
-            toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-            setLoading(false);
-        });
-        
-        return unsubscribe;
-    };
-
-    let unsubscribe: (() => void) | undefined;
-    fetchProfilesAndSubscribe().then(unsub => {
-        unsubscribe = unsub;
-    });
+    const promise = fetchFirestoreEvents();
+    let unsub: () => void;
+    promise.then(unsubFunc => { unsub = unsubFunc; });
 
     return () => {
-        if (unsubscribe) {
-            unsubscribe();
-        }
+      if (unsub) {
+        unsub();
+      }
     };
-}, [toast]);
+  }, [date, fetchGoogleEvents, fetchFirestoreEvents]);
 
   const handleNavigate = useCallback((newDate: Date) => {
       setDate(newDate);
@@ -235,6 +311,11 @@ export default function GlobalCalendarPage() {
     const status = (event.resource as any)?.status;
     const type = event.resource.type;
     return { style: { backgroundColor: getStatusColor(status, type), borderColor: 'transparent' } };
+  };
+
+  const handleUpdate = () => {
+    setSelectedEvent(null);
+    fetchFirestoreEvents();
   };
 
   return (
@@ -280,7 +361,9 @@ export default function GlobalCalendarPage() {
           date={date}
         />
       </div>
-      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
+      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} onUpdate={handleUpdate} />}
     </div>
   );
 }
+
+    
