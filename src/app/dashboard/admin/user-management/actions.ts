@@ -30,15 +30,17 @@ export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
 
     try {
         // 2. Creación del cliente de autenticación (CORRECCIÓN FINAL)
+        const auth = new google.auth.GoogleAuth({
+            credentials: {
+                client_email: serviceAccountEmail,
+                private_key: privateKey.replace(/\\n/g, '\n'), // Formatear la clave privada
+            },
+            scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
+        });
+
         const calendar = google.calendar({
             version: 'v3',
-            auth: new google.auth.GoogleAuth({
-                credentials: {
-                    client_email: serviceAccountEmail,
-                    private_key: privateKey.replace(/\\n/g, '\n'), // Formatear la clave privada
-                },
-                scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
-            }),
+            auth: auth,
         });
 
         // 3. Petición a la API de Google Calendar usando el rango de fechas dinámico
