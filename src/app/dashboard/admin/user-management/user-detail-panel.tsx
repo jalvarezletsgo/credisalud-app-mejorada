@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { updateUserRole, updateUserProfile, deleteUser } from './actions';
 import { toast, Toaster } from 'react-hot-toast';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, UserCheck } from 'lucide-react';
 
 // --- DEFINICIÓN DEL VIAJE DEL CLIENTE ---
 const customerJourneySteps = [
@@ -80,6 +80,12 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     });
   };
 
+  const handleImpersonate = () => {
+    // Lógica futura para suplantar al usuario
+    toast.success(`Iniciando sesión como ${user.nombre}. Serás redirigido...`);
+    // Aquí iría la llamada al AuthContext para iniciar la suplantación y la redirección
+  };
+
   const handleDelete = () => { /* ... */ };
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => setEditedUser(prev => ({ ...prev, [e.target.name]: e.target.value }));
 
@@ -107,6 +113,15 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                 
                 <TabsContent value="profile" className="mt-6 space-y-6">
                     <CustomerProgressCard currentUser={user} />
+                    
+                     <div className="p-6 border rounded-lg space-y-4">
+                        <h3 className="font-semibold">Acciones de Administrador</h3>
+                        <Button className="w-full" onClick={handleImpersonate}>
+                            <UserCheck className="mr-2 h-4 w-4" />
+                            Actuar como este Usuario
+                        </Button>
+                        <p className="text-xs text-muted-foreground text-center">Serás redirigido al panel del cliente para gestionar su cuenta.</p>
+                    </div>
                     
                     <div className="p-6 border rounded-lg">
                         <h3 className="font-semibold mb-4">Gestión de Rol</h3>
