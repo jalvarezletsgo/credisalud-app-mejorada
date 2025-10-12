@@ -56,6 +56,12 @@ const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
   const router = useRouter();
 
   useEffect(() => {
+    // CORRECCIÓN: Añadir guarda para prevenir consulta con UID indefinido
+    if (!user?.uid) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     const q = query(
       collection(db, 'appointments'),
@@ -74,7 +80,7 @@ const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
     });
 
     return () => unsubscribe();
-  }, [user.uid]);
+  }, [user?.uid]); // Depender de user.uid
 
   if (loading) {
     return <div className="flex items-center justify-center p-8"><HeartPulse className="h-6 w-6 animate-pulse text-primary" /><p className="ml-2 text-muted-foreground">Cargando citas...</p></div>;
@@ -118,8 +124,9 @@ const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
 
 interface UserDetailPanelProps { user: UserProfile | null; isOpen: boolean; onClose: () => void; }
 const getInitials = (name: string) => {
+  if (!name) return 'SB';
   const names = name.split(' ');
-  return names.length > 1 ? `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase() : name.substring(0, 2).toUpperCase() || 'SB';
+  return names.length > 1 ? `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase() : name.substring(0, 2).toUpperCase();
 };
 
 // --- COMPONENTE PRINCIPAL DEL PANEL ---
@@ -140,7 +147,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
 
   if (!user) return null;
 
-  const initials = getInitials(user.nombre || '');
+  const initials = getInitials(user.nombre || user.apellido || '');
   
   const handleSave = () => {
      startTransition(() => {
@@ -186,7 +193,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                 </TabsList>
                 
                 <TabsContent value="profile" className="mt-6 space-y-6">
-                    <CustomerProgressCard currentUser={user} />
+                    {user.role === 'patient' && <CustomerProgressCard currentUser={user} />}
                     
                      <div className="p-6 border rounded-lg space-y-4">
                         <h3 className="font-semibold">Acciones de Administrador</h3>
@@ -205,7 +212,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                                  <SelectItem value="superadmin">Super Admin</SelectItem>
                                  <SelectItem value="admin">Admin</SelectItem>
                                  <SelectItem value="patient">Paciente</SelectItem>
-                                 <SelectItem value="vendedor">Vendedor</SelectItem>
+                                 <SelectItem value="vendor">Vendedor</SelectItem>
                                  <SelectItem value="doctor">Doctor</SelectItem>
                             </SelectContent>
                         </Select>
