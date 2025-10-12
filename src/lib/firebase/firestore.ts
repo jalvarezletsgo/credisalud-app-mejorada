@@ -1,3 +1,4 @@
+
 import { db } from '@/lib/firebase/config';
 import {
   collection, 
@@ -95,25 +96,44 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
 }
 
 /**
- * Obtiene todas las citas de la base de datos (para un admin).
- * @returns Una lista de todas las citas.
+ * Obtiene todas las citas y las combina con los nombres de los pacientes.
+ * @returns Una lista de todas las citas con la información del paciente incrustada.
  */
 export const getAllAppointments = async () => {
     try {
+        // 1. Obtener todos los perfiles y crear un mapa para búsqueda rápida
+        const profilesSnapshot = await getDocs(collection(db, 'profiles'));
+        const profilesMap = new Map<string, UserProfile>();
+        profilesSnapshot.forEach(doc => {
+            profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
+        });
+
+        // 2. Obtener todas las citas
         const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
-        const querySnapshot = await getDocs(q);
-        const appointments = querySnapshot.docs.map(doc => {
+        const appointmentsSnapshot = await getDocs(q);
+
+        // 3. Combinar los datos
+        const appointmentsWithPatientInfo = appointmentsSnapshot.docs.map(doc => {
+            const appointmentData = doc.data() as Appointment;
+            const patientProfile = profilesMap.get(appointmentData.patientId);
+
+            // Se construye el nombre completo, manejando posibles valores nulos o indefinidos
+            const patientName = patientProfile 
+                ? `${patientProfile.firstName || ''} ${patientProfile.lastName || ''}`.trim() 
+                : 'Paciente Desconocido';
+            
             return {
                 id: doc.id,
-                ...doc.data(),
-            } as Appointment;
+                ...appointmentData,
+                patientName: patientName, // Añadimos el nombre completo
+                patientEmail: patientProfile?.email || 'N/A', // y el email
+            };
         });
-        return { success: true, data: appointments };
+
+        return { success: true, data: appointmentsWithPatientInfo };
     } catch (error) {
-        console.error("Error al obtener todas las citas:", error);
+        console.error("Error al obtener y combinar las citas:", error);
         const errorMessage = error instanceof Error ? error.message : 'Ocurrió un error desconocido.';
         return { success: false, error: `No se pudieron cargar las citas. Detalle: ${errorMessage}` };
     }
 };
-
-    

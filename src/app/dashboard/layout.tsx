@@ -1,3 +1,4 @@
+
 'use client';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
@@ -47,13 +48,13 @@ const SidebarLink = ({ href, icon, label, currentPath, notificationCount }: { hr
   );
 };
 
-// --- Navegación Principal del Admin (RUTAS ACTUALIZADAS) ---
+// --- Navegación Principal del Admin (CON GESTIÓN DE USUARIOS) ---
 const adminNavLinks = [
   { href: '/dashboard/financial-dashboard', icon: <TrendingUp className="mr-3 h-5 w-5" />, label: 'Dashboard Financiero' },
   { href: '/dashboard/operations-center', icon: <Briefcase className="mr-3 h-5 w-5" />, label: 'Centro de Operaciones' },
   { href: '/dashboard/formalization-review', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Revisión de Formalización', notificationCount: 0 },
   { href: '/dashboard/admin/calendar', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Calendario Global' },
-  { href: '/dashboard/admin/user-management', icon: <Users className="mr-3 h-5 w-5" />, label: 'Usuarios' },
+  { href: '/dashboard/admin/user-management', icon: <Users className="mr-3 h-5 w-5" />, label: 'Gestión de Usuarios' },
   { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
 ];
 
