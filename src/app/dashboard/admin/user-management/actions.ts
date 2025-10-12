@@ -34,7 +34,7 @@ export async function getUserCalendarEvents() {
 
         // 3. Petición a la API de Google Calendar
         const response = await calendar.events.list({
-            calendarId: 'primary', // 'primary' se refiere al calendario principal del 'subject'
+            calendarId: 'credisaluve@gmail.com', // CORRECCIÓN DEFINITIVA: Usar el email como ID del calendario
             timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(), // 6 meses en el pasado
             timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(), // 6 meses en el futuro
             maxResults: 250,
