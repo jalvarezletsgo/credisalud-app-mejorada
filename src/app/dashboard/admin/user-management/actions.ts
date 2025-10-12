@@ -1,49 +1,40 @@
 'use server';
 
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/config'; // CORRECCIÓN: Importar desde config
-import { revalidatePath } from 'next/cache';
 import { google } from 'googleapis';
+import { JWT } from 'google-auth-library';
 
 const ROLES = ['admin', 'paciente', 'coach', 'guest'];
 
-// ... (otras acciones como updateUserRole, updateUserProfile, deleteUser)
-
 // --- ACCIÓN PARA OBTENER EVENTOS DE GOOGLE CALENDAR ---
-export async function getUserCalendarEvents(userId: string) {
-    if (!userId) {
-        return { success: false, error: 'ID de usuario no proporcionado.' };
+// Esta función ahora usa autenticación de servidor a servidor (Service Account)
+export async function getUserCalendarEvents() {
+    
+    // 1. Verificación de las credenciales del servidor
+    if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !process.env.GOOGLE_PRIVATE_KEY) {
+        const errorMsg = 'Credenciales de la cuenta de servicio de Google no configuradas en el servidor.';
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
     }
 
     try {
-        const userDocRef = doc(db, 'users', userId);
-        const userDoc = await getDoc(userDocRef);
+        // 2. Creación del cliente JWT para la autenticación
+        const client = new JWT({
+            email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+            key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'), // Formatear la clave privada
+            scopes: ['https://www.googleapis.com/auth/calendar.readonly'], // Permiso de solo lectura
+            // El subject es CRÍTICO: le dice a la cuenta de servicio en nombre de quién actuar.
+            // Debe ser el email del calendario que se quiere leer.
+            subject: 'credisaluve@gmail.com',
+        });
 
-        if (!userDoc.exists()) {
-            return { success: false, error: 'Usuario no encontrado.' };
-        }
+        const calendar = google.calendar({ version: 'v3', auth: client });
 
-        const userData = userDoc.data();
-        const refreshToken = userData.refresh_token;
-
-        if (!refreshToken) {
-            return { success: false, error: 'El usuario no ha vinculado su Google Calendar.' };
-        }
-
-        const oauth2Client = new google.auth.OAuth2(
-            process.env.GOOGLE_CLIENT_ID,
-            process.env.GOOGLE_CLIENT_SECRET,
-            process.env.GOOGLE_REDIRECT_URI
-        );
-
-        oauth2Client.setCredentials({ refresh_token: refreshToken });
-
-        const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
-
+        // 3. Petición a la API de Google Calendar
         const response = await calendar.events.list({
-            calendarId: 'primary',
-            timeMin: new Date().toISOString(),
-            maxResults: 10,
+            calendarId: 'primary', // 'primary' se refiere al calendario principal del 'subject'
+            timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(), // 6 meses en el pasado
+            timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(), // 6 meses en el futuro
+            maxResults: 250,
             singleEvents: true,
             orderBy: 'startTime',
         });
@@ -51,9 +42,10 @@ export async function getUserCalendarEvents(userId: string) {
         const events = response.data.items;
         return { success: true, events: events };
 
-    } catch (error) {
-        console.error("Error al obtener eventos de Google Calendar:", error);
-        // Potencialmente, el refresh_token es inválido. Aquí se podría añadir lógica para desvincular la cuenta.
-        return { success: false, error: 'No se pudieron obtener los eventos del calendario. Es posible que el acceso haya sido revocado.' };
+    } catch (error: any) {
+        console.error("Error al obtener eventos de Google Calendar:", error.message);
+        // Devuelve un error más claro para el desarrollador/usuario
+        const detailedError = error.response?.data?.error?.message || error.message || 'Error desconocido.';
+        return { success: false, error: `No se pudieron obtener los eventos del calendario. Detalle: ${detailedError}` };
     }
 }
