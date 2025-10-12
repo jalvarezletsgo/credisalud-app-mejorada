@@ -13,7 +13,6 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 function UpcomingAppointmentCard({ appointment }: { appointment: Appointment }) {
-  // CORRECCIÓN: Usar 'appointmentDate'
   const appointmentDate = (appointment.appointmentDate as Timestamp).toDate();
   return (
      <div className="flex items-center p-4 rounded-lg border bg-card">
@@ -44,13 +43,12 @@ export default function DashboardPage() {
       };
 
       try {
-        // CORRECCIÓN: Usar 'appointmentDate' en where y orderBy
         const q = query(
           collection(db, 'appointments'), 
-          where('patientId', '==', user.uid),
+          where('patientUid', '==', user.uid), // CORREGIDO
           where('appointmentDate', '>=', Timestamp.now()),
           orderBy('appointmentDate', 'asc'),
-          limit(3) // Traemos solo las 3 más próximas
+          limit(3)
         );
         const querySnapshot = await getDocs(q);
         const userAppointments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));

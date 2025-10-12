@@ -134,7 +134,6 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     header: 'Doctor',
   },
   {
-    // CORRECCIÓN: Usar 'appointmentDate' para el accesor
     accessorKey: 'appointmentDate',
     header: ({ column }) => {
       return (
@@ -148,7 +147,6 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
       )
     },
     cell: ({ row }) => {
-      // CORRECCIÓN: Usar 'appointmentDate' para obtener el valor
       const timestamp = row.getValue('appointmentDate') as Timestamp
       if (!timestamp || typeof timestamp.toDate !== 'function') return <div className="text-left text-muted-foreground">Fecha inválida</div>;
       const date = timestamp.toDate()

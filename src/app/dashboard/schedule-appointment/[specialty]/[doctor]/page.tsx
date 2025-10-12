@@ -6,12 +6,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getDoctorById, getSpecialtyBySlug, SpecialtySlug } from '@/lib/doctors';
 import { useAuth } from '@/context/AuthContext';
-import { createAppointment, NewAppointmentData, getUserProfile } from '@/lib/firebase/firestore';
+import { createAppointment, NewAppointmentData } from '@/lib/firebase/firestore'; // se usa NewAppointmentData con patientUid
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { UserProfile } from '@/types';
 import { Building, Star, CheckCircle } from 'lucide-react';
+import { getUserProfile } from '@/lib/firebase/firestore';
+
 
 // Horarios actualizados según el nuevo diseño
 const availableTimes = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
@@ -33,7 +35,7 @@ export default function ScheduleAppointmentPage() {
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [error, setError = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
     useEffect(() => {
@@ -61,10 +63,10 @@ export default function ScheduleAppointmentPage() {
 
         const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod } = {
             patientUid: user.uid,
-            patientName: userProfile.firstName || 'No especificado',
-            patientLastName: userProfile.lastName || 'No especificado',
+            patientName: userProfile.nombre || 'No especificado',
+            patientLastName: userProfile.apellido || 'No especificado',
             patientEmail: user.email || 'No especificado',
-            patientPhone: userProfile.phone || 'No especificado',
+            patientPhone: userProfile.telefono || 'No especificado',
             selectedDoctorId: doctor.id,
             doctorName: doctor.name,
             selectedSpecialty: specialtyName,

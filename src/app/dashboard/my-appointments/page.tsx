@@ -41,17 +41,17 @@ const statusDetails: Record<
     icon: <CreditCard className="h-5 w-5" />,
     color: 'text-blue-600',
   },
-  confirmed: {
+  confirmada: { // Corregido el nombre del estado
     text: 'Confirmada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-green-600',
   },
-  cancelled: {
+  cancelada: { // Corregido el nombre del estado
     text: 'Cancelada',
     icon: <Ban className="h-5 w-5" />,
     color: 'text-red-600',
   },
-  completed: {
+  completada: { // Corregido el nombre del estado
     text: 'Completada',
     icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-gray-500',
@@ -64,6 +64,26 @@ const statusDetails: Record<
   refunded: {
     text: 'Reembolsada',
     icon: <RotateCcw className="h-5 w-5" />,
+    color: 'text-gray-500',
+  },
+  programada: { // Añadido estado
+    text: 'Programada',
+    icon: <CalendarClock className="h-5 w-5" />,
+    color: 'text-blue-600',
+  },
+  confirmed: { // Añadido alias de estado
+    text: 'Confirmada',
+    icon: <CheckCircle className="h-5 w-5" />,
+    color: 'text-green-600',
+  },
+  cancelled: { // Añadido alias de estado
+    text: 'Cancelada',
+    icon: <Ban className="h-5 w-5" />,
+    color: 'text-red-600',
+  },
+  completed: { // Añadido alias de estado
+    text: 'Completada',
+    icon: <CheckCircle className="h-5 w-5" />,
     color: 'text-gray-500',
   },
 };
@@ -82,7 +102,7 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
 
   // Traduce el 'slug' de la especialidad al nombre completo
   const specialtyName =
-    getSpecialtyBySlug(appointment.selectedSpecialty as any) || appointment.selectedSpecialty;
+    getSpecialtyBySlug(appointment.specialty as any) || appointment.specialty;
 
   return (
     <Card>
@@ -126,7 +146,7 @@ export default function MyAppointmentsPage() {
     const q = query(
       collection(db, 'appointments'),
       where('patientUid', '==', user.uid), // Campo correcto: patientUid
-      orderBy('appointmentDate', 'desc') // Campo correcto: appointmentDate
+      orderBy('appointmentDate', 'desc')
     );
 
     const unsubscribe = onSnapshot(

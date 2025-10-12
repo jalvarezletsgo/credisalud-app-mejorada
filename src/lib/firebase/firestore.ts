@@ -1,4 +1,3 @@
-
 import { db } from '@/lib/firebase/config';
 import {
   collection, 
@@ -11,11 +10,11 @@ import {
   getDocs, 
   orderBy 
 } from 'firebase/firestore';
-import type { Appointment, UserProfile } from '@/types';
+import type { Appointment, UserProfile, AppointmentWithPatient } from '@/types';
 
 // Interfaz para los datos de una nueva cita, basada en tu estructura de Firestore
 export interface NewAppointmentData {
-  appointmentDate: Timestamp; // Corregido
+  appointmentDate: Timestamp;
   consultationPrice: number;
   consultationType: string;
   doctorName: string;
@@ -23,7 +22,7 @@ export interface NewAppointmentData {
   patientLastName: string;
   patientName: string;
   patientPhone: string;
-  patientId: string;
+  patientUid: string; // CORREGIDO
   paymentConfirmationNumber: string;
   selectedCity: string;
   specialty: string;
@@ -58,8 +57,8 @@ export const getAppointmentsForUser = async (userId: string) => {
   try {
     const q = query(
       collection(db, 'appointments'),
-      where('patientId', '==', userId), 
-      orderBy('appointmentDate', 'desc') // Corregido
+      where('patientUid', '==', userId), // CORREGIDO
+      orderBy('appointmentDate', 'desc')
     );
     const querySnapshot = await getDocs(q);
     const appointments = querySnapshot.docs.map(doc => {
@@ -99,51 +98,32 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
  * Obtiene todas las citas y las combina con los nombres de los pacientes.
  * @returns Una lista de todas las citas con la información del paciente incrustada.
  */
-export const getAllAppointments = async () => {
+export const getAllAppointments = async (): Promise<{ success: boolean; data?: AppointmentWithPatient[]; error?: string; }> => {
     try {
-        // 1. Obtener todos los perfiles y crear un mapa para búsqueda rápida
         const profilesSnapshot = await getDocs(collection(db, 'profiles'));
         const profilesMap = new Map<string, UserProfile>();
         profilesSnapshot.forEach(doc => {
             profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
         });
 
-        // 2. Obtener todas las citas
-        const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc')); // Corregido
+        const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
         const appointmentsSnapshot = await getDocs(q);
 
-        // 3. Combinar los datos de forma defensiva
-        const appointmentsWithPatientInfo = appointmentsSnapshot.docs.map(doc => {
-            const appointmentData = doc.data();
-            const patientProfile = profilesMap.get(appointmentData.patientId);
+        const appointmentsWithPatientInfo: AppointmentWithPatient[] = appointmentsSnapshot.docs.map(doc => {
+            const appointmentData = doc.data() as Appointment;
+            const patientProfile = profilesMap.get(appointmentData.patientUid);
 
-            // Se construye el nombre completo, manejando posibles valores nulos o indefinidos
             const patientName = patientProfile 
                 ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() 
                 : 'Paciente Desconocido';
             
-            // Construir el objeto de cita final, asegurando que todos los campos requeridos estén presentes
-            // o tengan un valor por defecto seguro.
-            const finalAppointment: Appointment = {
+            return {
+                ...appointmentData,
                 id: doc.id,
-                appointmentDate: appointmentData.appointmentDate instanceof Timestamp ? appointmentData.appointmentDate : new Timestamp(0, 0), // Corregido
-                consultationPrice: appointmentData.consultationPrice || 0,
-                createdAt: appointmentData.createdAt instanceof Timestamp ? appointmentData.createdAt : new Timestamp(0, 0),
-                doctorName: appointmentData.doctorName || 'Doctor no asignado',
-                patientEmail: patientProfile?.email || 'N/A',
-                patientLastName: patientProfile?.apellido || '', // Corregido a apellido
                 patientName: patientName,
-                patientId: appointmentData.patientId,
-                specialty: appointmentData.specialty || 'Especialidad no definida',
-                status: appointmentData.status || 'desconocido',
-                selectedCity: appointmentData.selectedCity || 'Ciudad no definida',
-                // Copia otros campos opcionales de forma segura
-                consultationType: appointmentData.consultationType,
-                patientPhone: appointmentData.patientPhone,
-                paymentConfirmationNumber: appointmentData.paymentConfirmationNumber,
-                paymentImageUrl: appointmentData.paymentImageUrl
+                patientEmail: patientProfile?.email || 'N/A',
+                patientId: appointmentData.patientUid, // Mapear Uid a Id para compatibilidad de la tabla
             };
-            return finalAppointment;
         });
 
         return { success: true, data: appointmentsWithPatientInfo };

@@ -114,7 +114,7 @@ export default function GlobalCalendarPage() {
 
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
-        setError("No se pudieron procesar las citas. " + errorMessage);
+        setError("No se pudieron cargar las citas. " + errorMessage);
         toast({
           variant: "destructive",
           title: "Error Crítico al Cargar Citas",
@@ -182,7 +182,9 @@ export default function GlobalCalendarPage() {
     try {
       const { id, patientName, doctorName, specialty } = selectedEvent.resource;
       const newProposalRef = await addDoc(collection(db, "proposals"), {
-        appointmentId: id, patientName, doctorName, specialty: specialty,
+        appointmentId: id, 
+        patientUid: selectedEvent.resource.patientUid, // Guardar el UID del paciente
+        patientName, doctorName, specialty: specialty,
         status: 'draft', createdAt: serverTimestamp(),
       });
       router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);

@@ -25,7 +25,7 @@ export interface Appointment {
   patientLastName: string;
   patientName: string;
   patientPhone?: string;
-  patientUid: string; // CORREGIDO: El campo correcto es patientUid
+  patientUid: string; // CORRECCIÓN DEFINITIVA: El campo correcto es patientUid
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;
@@ -57,4 +57,5 @@ export interface UserProfile {
 export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
+  patientId: string; // Este campo se mantendrá por compatibilidad temporal en algunas partes de la UI
 }
