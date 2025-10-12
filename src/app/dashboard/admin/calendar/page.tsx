@@ -39,18 +39,13 @@ const getStatusColor = (status: string) => {
 };
 
 const CustomToolbar = ({ label, view, date, onView, onNavigate }: ToolbarProps) => {
-  const navigate = (action: 'PREV' | 'NEXT' | 'TODAY' | Date) => {
-    onNavigate(action);
-  };
 
   return (
     <div className="rbc-toolbar">
       <span className="rbc-btn-group">
-        <button type="button" onClick={() => navigate('TODAY')}>Hoy</button>
-        <button type="button" onClick={() => navigate(addMonths(date, -3))}>« 3M</button>
-        <button type="button" onClick={() => navigate('PREV')}>Anterior</button>
-        <button type="button" onClick={() => navigate('NEXT')}>Siguiente</button>
-        <button type="button" onClick={() => navigate(addMonths(date, 3))}>3M »</button>
+        <button type="button" onClick={() => onNavigate('TODAY')}>Hoy</button>
+        <button type="button" onClick={() => onNavigate('PREV')}>Anterior</button>
+        <button type="button" onClick={() => onNavigate('NEXT')}>Siguiente</button>
       </span>
       <span className="rbc-toolbar-label">{label}</span>
       <span className="rbc-btn-group">
@@ -106,7 +101,6 @@ export default function GlobalCalendarPage() {
 
           // Validamos que la cita tenga una fecha válida
           if (aptDate) {
-            // CORRECCIÓN CLAVE: Usar 'patientUid' en lugar de 'patientId'
             const patientProfile = profilesMap.get(apt.patientUid);
             const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
             
@@ -319,5 +313,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
