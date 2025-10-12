@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition, useEffect } from 'react';
-import { UserProfile } from '@/types';
+import { UserProfile, Appointment } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter, SheetClose } from '@/components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -10,9 +10,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/context/AuthContext'; // Importamos el hook de autenticación
+import { useAuth } from '@/context/AuthContext';
 import { toast, Toaster } from 'react-hot-toast';
-import { ArrowRight, UserCheck } from 'lucide-react';
+import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse } from 'lucide-react';
+import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
+
 
 // --- DEFINICIÓN DEL VIAJE DEL CLIENTE ---
 const customerJourneySteps = [
@@ -42,6 +49,73 @@ const CustomerProgressCard = ({ currentUser }: { currentUser: UserProfile }) => 
   );
 };
 
+// --- NUEVO: COMPONENTE PARA MOSTRAR LA LISTA DE CITAS ---
+const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    setLoading(true);
+    const q = query(
+      collection(db, 'appointments'),
+      where('patientUid', '==', user.uid),
+      orderBy('appointmentDate', 'desc')
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const userAppointments = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+      setAppointments(userAppointments);
+      setLoading(false);
+    }, (error) => {
+      console.error("Error fetching user appointments: ", error);
+      toast.error("No se pudieron cargar las citas.");
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [user.uid]);
+
+  if (loading) {
+    return <div className="flex items-center justify-center p-8"><HeartPulse className="h-6 w-6 animate-pulse text-primary" /><p className="ml-2 text-muted-foreground">Cargando citas...</p></div>;
+  }
+  
+  if (appointments.length === 0) {
+      return <p className="text-muted-foreground text-center p-8">Este usuario aún no tiene citas agendadas.</p>;
+  }
+
+  return (
+    <div className="space-y-4">
+      {appointments.map(app => {
+        const date = (app.appointmentDate as Timestamp).toDate();
+        const statusClasses = cn('font-medium rounded-full px-2 py-1 text-xs inline-block', {
+            'bg-blue-100 text-blue-800': app.status === 'programada',
+            'bg-green-100 text-green-800': app.status === 'confirmada' || app.status === 'completada',
+            'bg-red-100 text-red-800': app.status === 'cancelada',
+            'bg-yellow-100 text-yellow-800': app.status === 'clinic_payment_pending',
+        });
+        
+        return (
+            <div key={app.id} className="p-4 border rounded-lg flex items-center justify-between">
+                <div className="space-y-1">
+                    <p className="font-bold">{app.specialty}</p>
+                    <div className="flex items-center text-sm text-muted-foreground gap-4">
+                        <span className="flex items-center"><Calendar className="h-4 w-4 mr-1.5" />{format(date, "d MMM yyyy", { locale: es })}</span>
+                        <span className="flex items-center"><Clock className="h-4 w-4 mr-1.5" />{format(date, "h:mm a", { locale: es })}</span>
+                    </div>
+                    <span className={statusClasses}>{app.status}</span>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => router.push(`/dashboard/admin/appointments/${app.id}`)}>
+                   <MoreHorizontal className="h-4 w-4 mr-2" /> Gestionar
+                </Button>
+            </div>
+        )
+      })}
+    </div>
+  );
+};
+
+
 interface UserDetailPanelProps { user: UserProfile | null; isOpen: boolean; onClose: () => void; }
 const getInitials = (name: string) => {
   const names = name.split(' ');
@@ -50,7 +124,7 @@ const getInitials = (name: string) => {
 
 // --- COMPONENTE PRINCIPAL DEL PANEL ---
 export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps) {
-  const { impersonateUser } = useAuth(); // Usamos el hook de Auth
+  const { impersonateUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [selectedRole, setSelectedRole] = useState(user?.role || '');
   const [editedUser, setEditedUser] = useState({ nombre: '', apellido: '', telefono: '' });
@@ -70,9 +144,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
   
   const handleSave = () => {
      startTransition(() => {
-      // La lógica de guardado de perfil y rol (updateUserProfile, updateUserRole) se debe implementar
-      // utilizando server actions como se muestra en el ejemplo que te di.
-      // Por ahora, simulamos el éxito.
       const promise = new Promise((resolve) => setTimeout(() => {
           setIsEditing(false);
           resolve('Usuario actualizado con éxito');
@@ -84,8 +155,8 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
   const handleImpersonate = () => {
     if (user) {
         toast.success(`Iniciando sesión como ${user.nombre}. Serás redirigido...`);
-        impersonateUser(user); // Llamamos a la función del contexto
-        onClose(); // Cerramos el panel
+        impersonateUser(user);
+        onClose();
     }
   };
 
@@ -152,7 +223,9 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                 </TabsContent>
 
                 <TabsContent value="plans"><p>Planes y Pagos (próximamente)...</p></TabsContent>
-                <TabsContent value="appointments"><p>Citas (próximamente)...</p></TabsContent>
+                <TabsContent value="appointments" className="mt-6">
+                  {isOpen && <UserAppointmentsList user={user} />}
+                </TabsContent>
             </Tabs>
         </div>
 
@@ -179,3 +252,5 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     </Sheet>
   );
 }
+
+    
