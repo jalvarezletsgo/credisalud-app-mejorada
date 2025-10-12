@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react';
-import { collection, onSnapshot, query, orderBy, getDocs, DocumentData } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, getDocs, DocumentData, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, UserProfile, AppointmentWithPatient } from '@/types';
 import { columns } from './columns';
@@ -28,25 +28,31 @@ export default function AdminAppointmentsPage() {
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
     
-    // Usamos onSnapshot para escuchar cambios en tiempo real solo en las citas
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       setLoading(true);
       try {
         const profilesMap = await getProfilesMap();
         
-        const appointments: AppointmentWithPatient[] = appointmentSnapshot.docs.map(doc => {
+        const appointments: AppointmentWithPatient[] = [];
+        for (const doc of appointmentSnapshot.docs) {
           const appointmentData = doc.data() as Appointment;
+          
+          if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
+            console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
+            continue;
+          }
+
           const patientProfile = profilesMap.get(appointmentData.patientUid);
           const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
           
-          return {
+          appointments.push({
             ...appointmentData,
             id: doc.id,
             patientName: patientName,
             patientEmail: patientProfile?.email || 'N/A',
-            patientId: appointmentData.patientUid, // Asegurarnos que patientId (para la tabla) esté presente
-          };
-        });
+            patientId: appointmentData.patientUid,
+          });
+        }
 
         setData(appointments);
       } catch (error) {
@@ -69,7 +75,7 @@ export default function AdminAppointmentsPage() {
         setLoading(false);
     });
 
-    return () => unsubscribe(); // Limpiamos la suscripción al desmontar el componente
+    return () => unsubscribe();
   }, []);
 
   return (

@@ -70,24 +70,26 @@ export default function GlobalCalendarPage() {
         
         const appointmentEvents: CalendarEvent[] = [];
 
-        appointmentSnapshot.forEach(doc => {
+        for (const doc of appointmentSnapshot.docs) {
           const apt = doc.data() as FirestoreAppointment;
           apt.id = doc.id; 
           
-          const aptDate = apt.appointmentDate instanceof Timestamp ? apt.appointmentDate.toDate() : null;
-
-          if (aptDate) {
-            const patientProfile = profilesMap.get(apt.patientUid);
-            const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
-            
-            appointmentEvents.push({
-              title: patientName || 'Cita sin nombre',
-              start: aptDate,
-              end: new Date(aptDate.getTime() + 45 * 60000), 
-              resource: { ...apt, patientName: patientName },
-            });
+          if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+            console.warn(`Cita con ID ${apt.id} omitida por fecha inválida o ausente.`);
+            continue;
           }
-        });
+          const aptDate = apt.appointmentDate.toDate();
+
+          const patientProfile = profilesMap.get(apt.patientUid);
+          const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+          
+          appointmentEvents.push({
+            title: patientName || 'Cita sin nombre',
+            start: aptDate,
+            end: new Date(aptDate.getTime() + 45 * 60000), 
+            resource: { ...apt, patientName: patientName },
+          });
+        }
         
         setAllEvents(appointmentEvents);
         setError(null);

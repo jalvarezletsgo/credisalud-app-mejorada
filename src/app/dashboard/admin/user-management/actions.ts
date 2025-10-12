@@ -1,7 +1,7 @@
 'use server';
 
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/firestore';
+import { db } from '@/lib/firebase/config'; // CORRECCIÓN: Importar desde config
 import { revalidatePath } from 'next/cache';
 import { google } from 'googleapis';
 
