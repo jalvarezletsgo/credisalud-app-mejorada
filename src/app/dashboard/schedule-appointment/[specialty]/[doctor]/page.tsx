@@ -6,13 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button, buttonVariants } from '@/components/ui/button';
 import { getDoctorById, getSpecialtyBySlug, SpecialtySlug } from '@/lib/doctors';
 import { useAuth } from '@/context/AuthContext';
-import { createAppointment, NewAppointmentData } from '@/lib/firebase/firestore'; 
+import { createAppointment } from '@/lib/firebase/firestore'; 
+import type { NewAppointmentData } from '@/lib/firebase/firestore';
 import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { UserProfile } from '@/types';
-import { Hospital, CreditCard, CalendarIcon, Clock, Upload, Banknote, FileText } from 'lucide-react';
-import { getUserProfile } from '@/lib/firebase/firestore';
+import { Hospital, CreditCard, CalendarIcon, Clock, Upload, Banknote } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { es } from 'date-fns/locale';
 import { format } from 'date-fns';
@@ -28,7 +28,8 @@ type PaymentMethod = 'CrediSalud' | 'Consultorio';
 export default function ScheduleAppointmentPage() {
     const params = useParams();
     const router = useRouter();
-    const { user } = useAuth();
+    // CORRECCIÓN: Usamos user y userProfile del hook, que ahora manejan la suplantación
+    const { user, userProfile } = useAuth();
     const specialtySlug = params.specialty as SpecialtySlug;
     const doctorId = params.doctor as string;
 
@@ -42,17 +43,18 @@ export default function ScheduleAppointmentPage() {
     const [paymentImage, setPaymentImage] = useState<File | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-
-    useEffect(() => {
-        const fetchProfile = async () => {
-            if (user?.uid) {
-                const profile = await getUserProfile(user.uid);
-                setUserProfile(profile);
-            }
-        };
-        fetchProfile();
-    }, [user]);
+    
+    // YA NO NECESITAMOS ESTE BLOQUE, userProfile viene del contexto
+    // const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+    // useEffect(() => {
+    //     const fetchProfile = async () => {
+    //         if (user?.uid) {
+    //             const profile = await getUserProfile(user.uid);
+    //             setUserProfile(profile);
+    //         }
+    //     };
+    //     fetchProfile();
+    // }, [user]);
 
     const handleConfirmAppointment = async () => {
         if (!user || !userProfile || !date || !selectedTime || !doctor || !specialtyName || !paymentMethod) {
@@ -77,7 +79,7 @@ export default function ScheduleAppointmentPage() {
             appointmentStatus = "clinic_payment_pending";
         }
 
-
+        // CORRECCIÓN: Usamos el `userProfile` y `user` del contexto que ya está suplantado si es el caso
         const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod, paymentReference?: string } = {
             patientUid: user.uid,
             patientName: userProfile.nombre || 'No especificado',

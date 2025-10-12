@@ -125,18 +125,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const isAdminRole = profile.role === 'admin' || profile.role === 'superadmin';
         setIsAdmin(isAdminRole);
         setIsSuperAdmin(profile.role === 'superadmin');
-        setLoading(false);
-
-        const profileRef = doc(db, 'profiles', user.uid);
-        const unsubProfile = onSnapshot(profileRef, (docSnap) => {
+        
+        // Cargar el perfil de la sesión real. Si se está suplantando, el perfil activo será otro.
+        const unsubProfile = onSnapshot(doc(db, 'profiles', user.uid), (docSnap) => {
           if (docSnap.exists()) {
-            const updatedProfile = { id: docSnap.id, ...docSnap.data() } as UserProfile;
-            setUserProfile(updatedProfile);
-            const isAdminRole = updatedProfile.role === 'admin' || updatedProfile.role === 'superadmin';
+            const realProfile = { id: docSnap.id, ...docSnap.data() } as UserProfile;
+             if (!impersonatedUser) {
+                setUserProfile(realProfile);
+             }
+            const isAdminRole = realProfile.role === 'admin' || realProfile.role === 'superadmin';
             setIsAdmin(isAdminRole);
-            setIsSuperAdmin(updatedProfile.role === 'superadmin');
+            setIsSuperAdmin(realProfile.role === 'superadmin');
           }
         });
+
+        setLoading(false);
         return () => unsubProfile();
 
       } else {
@@ -149,7 +152,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [impersonatedUser]);
 
   const signUp = async (email: string, pass: string, nombre: string, apellido: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
@@ -209,24 +212,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     router.push('/login');
   };
 
-  // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del admin.
-  const activeUser = impersonatedUser ? { uid: impersonatedUser.uid, email: impersonatedUser.email } as User : user;
+  // --- CORRECCIÓN CRÍTICA ---
+  // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del usuario real.
+  const activeUser = impersonatedUser ? { ...user, uid: impersonatedUser.uid, email: impersonatedUser.email } as User : user;
   const activeUserProfile = impersonatedUser || userProfile;
 
   const value = {
-    user: activeUser, // Devuelve el usuario suplantado si existe
-    userProfile: activeUserProfile, // Devuelve el perfil suplantado si existe
+    user: activeUser,
+    userProfile: activeUserProfile,
     loading,
-    isAdmin: !impersonatedUser && isAdmin, // Solo es admin si NO está suplantando
-    isSuperAdmin: !impersonatedUser && isSuperAdmin, // Solo es superadmin si NO está suplantando
-    impersonatedUser, // Exportamos el estado de suplantación
+    isAdmin: !impersonatedUser && isAdmin,
+    isSuperAdmin: !impersonatedUser && isSuperAdmin,
+    impersonatedUser,
     signUp,
     signIn,
     signInWithGoogle,
     signInWithEmail,
     logOut,
-    impersonateUser, // Exportamos la función para iniciar
-    stopImpersonating, // Exportamos la función para detener
+    impersonateUser,
+    stopImpersonating,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
