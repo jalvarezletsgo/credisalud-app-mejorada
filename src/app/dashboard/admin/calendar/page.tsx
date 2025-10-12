@@ -2,10 +2,10 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps, Timestamp } from 'react-big-calendar';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 
@@ -92,10 +92,11 @@ export default function GlobalCalendarPage() {
           const apt = doc.data() as FirestoreAppointment;
           apt.id = doc.id; // Asignar el ID del documento
           
-          const aptDate = apt.appointmentTimestamp?.toDate();
+          // CORRECCIÓN: Usar 'appointmentDate' en lugar de 'appointmentTimestamp'
+          const aptDate = apt.appointmentDate instanceof Timestamp ? apt.appointmentDate.toDate() : null;
 
           // Validamos que la cita tenga una fecha válida
-          if (aptDate && apt.appointmentTimestamp) {
+          if (aptDate) {
             const patientProfile = profilesMap.get(apt.patientId);
             const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
             
@@ -109,14 +110,15 @@ export default function GlobalCalendarPage() {
         });
         
         setAllEvents(appointmentEvents);
+        setError(null); // Limpiamos cualquier error previo si los datos cargan
 
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : "Ocurrió un error desconocido.";
-        setError(errorMessage);
+        setError("No se pudieron procesar las citas. " + errorMessage);
         toast({
           variant: "destructive",
           title: "Error Crítico al Cargar Citas",
-          description: errorMessage,
+          description: "No se pudieron procesar las citas. " + errorMessage,
         });
       } finally {
         setLoading(false);
@@ -200,9 +202,9 @@ export default function GlobalCalendarPage() {
   
   if (error) return (
     <div className="p-8 text-center text-red-500 bg-red-50 border border-red-200 rounded-lg">
-        <h3 className="font-bold text-lg">Error al Cargar Calendario</h3>
+        <h3 className="font-bold text-lg">No se pudieron cargar las citas</h3>
         <p className="text-sm mt-2">{error}</p>
-        <p className="text-xs mt-4 text-gray-500">Intenta recargar la página. Si el problema persiste, contacta a soporte.</p>
+        <p className="text-xs mt-4 text-gray-500">Verifica la consola de desarrollador para más detalles. Puede ser un problema con los datos en Firestore.</p>
     </div>
   );
 

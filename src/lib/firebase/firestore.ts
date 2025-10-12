@@ -15,7 +15,7 @@ import type { Appointment, UserProfile } from '@/types';
 
 // Interfaz para los datos de una nueva cita, basada en tu estructura de Firestore
 export interface NewAppointmentData {
-  appointmentTimestamp: Timestamp;
+  appointmentDate: Timestamp; // Corregido
   consultationPrice: number;
   consultationType: string;
   doctorName: string;
@@ -59,7 +59,7 @@ export const getAppointmentsForUser = async (userId: string) => {
     const q = query(
       collection(db, 'appointments'),
       where('patientId', '==', userId), 
-      orderBy('appointmentTimestamp', 'desc')
+      orderBy('appointmentDate', 'desc') // Corregido
     );
     const querySnapshot = await getDocs(q);
     const appointments = querySnapshot.docs.map(doc => {
@@ -109,7 +109,7 @@ export const getAllAppointments = async () => {
         });
 
         // 2. Obtener todas las citas
-        const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
+        const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc')); // Corregido
         const appointmentsSnapshot = await getDocs(q);
 
         // 3. Combinar los datos de forma defensiva
@@ -119,19 +119,19 @@ export const getAllAppointments = async () => {
 
             // Se construye el nombre completo, manejando posibles valores nulos o indefinidos
             const patientName = patientProfile 
-                ? `${patientProfile.firstName || ''} ${patientProfile.lastName || ''}`.trim() 
+                ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() 
                 : 'Paciente Desconocido';
             
             // Construir el objeto de cita final, asegurando que todos los campos requeridos estén presentes
             // o tengan un valor por defecto seguro.
             const finalAppointment: Appointment = {
                 id: doc.id,
-                appointmentTimestamp: appointmentData.appointmentTimestamp instanceof Timestamp ? appointmentData.appointmentTimestamp : new Timestamp(0, 0),
+                appointmentDate: appointmentData.appointmentDate instanceof Timestamp ? appointmentData.appointmentDate : new Timestamp(0, 0), // Corregido
                 consultationPrice: appointmentData.consultationPrice || 0,
                 createdAt: appointmentData.createdAt instanceof Timestamp ? appointmentData.createdAt : new Timestamp(0, 0),
                 doctorName: appointmentData.doctorName || 'Doctor no asignado',
                 patientEmail: patientProfile?.email || 'N/A',
-                patientLastName: patientProfile?.lastName || '',
+                patientLastName: patientProfile?.apellido || '', // Corregido a apellido
                 patientName: patientName,
                 patientId: appointmentData.patientId,
                 specialty: appointmentData.specialty || 'Especialidad no definida',

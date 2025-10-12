@@ -16,7 +16,7 @@ export type AppointmentStatus =
  */
 export interface Appointment {
   id: string; // ID del documento de Firestore
-  appointmentTimestamp: Timestamp;
+  appointmentDate: Timestamp; // CORREGIDO
   consultationPrice: number;
   consultationType?: string;
   createdAt: Timestamp;
@@ -41,9 +41,9 @@ export interface UserProfile {
   id: string; // ID del documento (es el mismo que el uid de Auth)
   uid: string;
   email: string;
-  nombre?: string; // Corregido de firstName
-  apellido?: string; // Corregido de lastName
-  telefono?: string; // Corregido de phone
+  nombre?: string;
+  apellido?: string;
+  telefono?: string;
   role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest';
   crediPulse: number;
   createdAt: Timestamp;

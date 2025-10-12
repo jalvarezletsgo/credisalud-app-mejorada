@@ -13,7 +13,8 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 function UpcomingAppointmentCard({ appointment }: { appointment: Appointment }) {
-  const appointmentDate = (appointment.appointmentTimestamp as Timestamp).toDate();
+  // CORRECCIÓN: Usar 'appointmentDate'
+  const appointmentDate = (appointment.appointmentDate as Timestamp).toDate();
   return (
      <div className="flex items-center p-4 rounded-lg border bg-card">
       <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
@@ -43,11 +44,12 @@ export default function DashboardPage() {
       };
 
       try {
+        // CORRECCIÓN: Usar 'appointmentDate' en where y orderBy
         const q = query(
           collection(db, 'appointments'), 
           where('patientId', '==', user.uid),
-          where('appointmentTimestamp', '>=', Timestamp.now()),
-          orderBy('appointmentTimestamp', 'asc'),
+          where('appointmentDate', '>=', Timestamp.now()),
+          orderBy('appointmentDate', 'asc'),
           limit(3) // Traemos solo las 3 más próximas
         );
         const querySnapshot = await getDocs(q);
@@ -69,7 +71,7 @@ export default function DashboardPage() {
 
   if (!user || !userProfile) return null;
 
-  const userName = userProfile.firstName || user.email?.split('@')[0] || 'Usuario';
+  const userName = userProfile.nombre || user.email?.split('@')[0] || 'Usuario';
   const crediPulse = userProfile.crediPulse ?? 0;
   
   let crediPulseLevel = 'Nuevo Amigo ⚪️';

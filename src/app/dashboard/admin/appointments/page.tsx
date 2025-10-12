@@ -26,7 +26,8 @@ export default function AdminAppointmentsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
+    // CORRECCIÓN: Ordenar por 'appointmentDate'
+    const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
     
     // Usamos onSnapshot para escuchar cambios en tiempo real solo en las citas
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
@@ -37,7 +38,7 @@ export default function AdminAppointmentsPage() {
         const appointments: AppointmentWithPatient[] = appointmentSnapshot.docs.map(doc => {
           const appointmentData = doc.data() as Appointment;
           const patientProfile = profilesMap.get(appointmentData.patientId);
-          const patientName = patientProfile ? `${patientProfile.firstName || ''} ${patientProfile.lastName || ''}`.trim() : 'Paciente Desconocido';
+          const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
           
           return {
             ...appointmentData,
