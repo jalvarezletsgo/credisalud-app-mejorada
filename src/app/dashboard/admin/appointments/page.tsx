@@ -1,38 +1,23 @@
 'use client'
 
-import { useEffect, useState } from 'react';
-import { collection, getDocs, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { useEffect, useState, useMemo } from 'react';
+import { collection, onSnapshot, query, orderBy, getDocs, DocumentData } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
+import type { Appointment, UserProfile, AppointmentWithPatient } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
 import { HeartPulse } from 'lucide-react';
+import { toast } from '@/components/ui/use-toast';
 
-async function getAppointments(): Promise<AppointmentWithPatient[]> {
-  const appointmentsCol = collection(db, 'appointments');
+// Convertimos la obtención de perfiles en una función que se pueda llamar una vez
+async function getProfilesMap(): Promise<Map<string, UserProfile>> {
   const profilesCol = collection(db, 'profiles');
-
-  const [appointmentSnapshot, profilesSnapshot] = await Promise.all([
-    getDocs(query(appointmentsCol, orderBy('appointmentTimestamp', 'desc'))),
-    getDocs(profilesCol)
-  ]);
-  
-  const profilesMap = new Map<string, UserProfile>(profilesSnapshot.docs.map(doc => [doc.id, doc.data() as UserProfile]));
-
-  const appointments = appointmentSnapshot.docs.map(doc => {
-    const data = doc.data() as Appointment;
-    const patientProfile = profilesMap.get(data.patientId);
-    const patientName = patientProfile ? `${patientProfile.firstName} ${patientProfile.lastName}`.trim() : 'Desconocido';
-
-    return {
-      ...data,
-      id: doc.id,
-      patientName: patientName,
-      patientEmail: patientProfile?.email || 'N/A',
-    };
+  const profilesSnapshot = await getDocs(profilesCol);
+  const profilesMap = new Map<string, UserProfile>();
+  profilesSnapshot.forEach(doc => {
+    profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
   });
-
-  return appointments;
+  return profilesMap;
 }
 
 
@@ -43,12 +28,45 @@ export default function AdminAppointmentsPage() {
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
     
-    // Usamos onSnapshot para escuchar cambios en tiempo real
-    const unsubscribe = onSnapshot(q, async () => {
+    // Usamos onSnapshot para escuchar cambios en tiempo real solo en las citas
+    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       setLoading(true);
-      const appointments = await getAppointments();
-      setData(appointments);
-      setLoading(false);
+      try {
+        const profilesMap = await getProfilesMap();
+        
+        const appointments: AppointmentWithPatient[] = appointmentSnapshot.docs.map(doc => {
+          const appointmentData = doc.data() as Appointment;
+          const patientProfile = profilesMap.get(appointmentData.patientId);
+          const patientName = patientProfile ? `${patientProfile.firstName || ''} ${patientProfile.lastName || ''}`.trim() : 'Paciente Desconocido';
+          
+          return {
+            ...appointmentData,
+            id: doc.id,
+            patientName: patientName,
+            patientEmail: patientProfile?.email || 'N/A',
+            patientId: appointmentData.patientId, // Asegurarnos que patientId esté presente
+          };
+        });
+
+        setData(appointments);
+      } catch (error) {
+          console.error("Error procesando las citas:", error);
+          toast({
+            variant: "destructive",
+            title: "Error al cargar datos",
+            description: "No se pudieron combinar los perfiles y las citas.",
+          });
+      } finally {
+        setLoading(false);
+      }
+    }, (error) => {
+        console.error("Error en la suscripción de Firestore:", error);
+        toast({
+            variant: "destructive",
+            title: "Error de Conexión",
+            description: "No se pudo conectar a la base de datos para obtener las citas.",
+        });
+        setLoading(false);
     });
 
     return () => unsubscribe(); // Limpiamos la suscripción al desmontar el componente

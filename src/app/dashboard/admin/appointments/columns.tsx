@@ -1,7 +1,7 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import type { AppointmentWithPatient, UserProfile } from '@/types'
+import type { AppointmentWithPatient } from '@/types'
 import { Timestamp, doc, runTransaction } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
@@ -18,8 +18,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { toast } from '@/components/ui/use-toast';
 
 const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada') => {
+  if (!appointment.patientId) {
+    console.error("Error: patientId no está definido en la cita.");
+    toast({
+        variant: "destructive",
+        title: "Error de Datos",
+        description: "No se pudo encontrar el ID del paciente para esta cita.",
+    });
+    return;
+  }
+  
   const appointmentRef = doc(db, 'appointments', appointment.id);
   const profileRef = doc(db, 'profiles', appointment.patientId);
 
@@ -27,7 +38,7 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
     await runTransaction(db, async (transaction) => {
       const profileDoc = await transaction.get(profileRef);
       if (!profileDoc.exists()) {
-        throw "El perfil del paciente no fue encontrado.";
+        throw new Error("El perfil del paciente no fue encontrado.");
       }
 
       const currentStatus = appointment.status;
@@ -39,16 +50,34 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
 
       // 2. Ajusta CrediPulse basado en el cambio de estado
       if (status === 'cancelada' && currentStatus !== 'cancelada') {
-        const newPulse = Math.max(0, currentPulse - 50); // Penalización
+        const newPulse = Math.max(0, currentPulse - 50); // Penalización por inasistencia/cancelación
         transaction.update(profileRef, { crediPulse: newPulse });
+        toast({
+            title: "Cita Cancelada y Credi-Pulso Actualizado",
+            description: `Se han restado 50 puntos al paciente. Nuevo pulso: ${newPulse}`,
+        });
       } else if (status === 'completada' && currentStatus !== 'completada') {
-        const newPulse = currentPulse + 20; // Premio por asistencia
+        const newPulse = currentPulse + 30; // Premio por asistencia confirmada
         transaction.update(profileRef, { crediPulse: newPulse });
+         toast({
+            title: "Cita Completada",
+            description: `Se han sumado 30 puntos al paciente. Nuevo pulso: ${newPulse}`,
+        });
+      } else if (status === 'confirmada') {
+         toast({
+            title: "Cita Confirmada",
+            description: `El estado de la cita ha sido actualizado.`,
+        });
       }
     });
 
-  } catch (error) {
-    console.error("Error updating appointment status: ", error);
+  } catch (error: any) {
+    console.error("Error al actualizar el estado de la cita: ", error);
+    toast({
+        variant: "destructive",
+        title: "Error en la transacción",
+        description: error.message || "No se pudo completar la operación.",
+    });
   }
 };
 
@@ -102,6 +131,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     },
     cell: ({ row }) => {
       const timestamp = row.getValue('appointmentTimestamp') as Timestamp
+      if (!timestamp) return <div className="text-left text-muted-foreground">Fecha inválida</div>;
       const date = timestamp.toDate()
       return <div className="text-left">{format(date, "d MMM yyyy, h:mm a", { locale: es })}</div>
     },
@@ -125,7 +155,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
         'bg-blue-100 text-blue-800': status === 'programada',
         'bg-green-100 text-green-800': status === 'confirmada',
         'bg-red-100 text-red-800': status === 'cancelada',
-        'bg-gray-100 text-gray-800': status === 'completada',
+        'bg-purple-100 text-purple-800': status === 'completada', // Color cambiado para diferenciar
         'bg-yellow-100 text-yellow-800': status === 'clinic_payment_pending',
       });
       
@@ -172,7 +202,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
             </DropdownMenuItem>
              <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'cancelada')}
-              className="text-destructive"
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               disabled={['cancelada', 'completada'].includes(appointment.status)}
             >
               Cancelar Cita
