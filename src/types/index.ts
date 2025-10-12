@@ -16,7 +16,7 @@ export type AppointmentStatus =
  */
 export interface Appointment {
   id: string; // ID del documento de Firestore
-  appointmentDate: Timestamp; // CORREGIDO
+  appointmentDate: Timestamp; 
   consultationPrice: number;
   consultationType?: string;
   createdAt: Timestamp;
@@ -25,7 +25,7 @@ export interface Appointment {
   patientLastName: string;
   patientName: string;
   patientPhone?: string;
-  patientId: string;
+  patientUid: string; // CORREGIDO: El campo correcto es patientUid
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;

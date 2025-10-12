@@ -92,12 +92,12 @@ export default function GlobalCalendarPage() {
           const apt = doc.data() as FirestoreAppointment;
           apt.id = doc.id; // Asignar el ID del documento
           
-          // CORRECCIÓN: Usar 'appointmentDate' en lugar de 'appointmentTimestamp'
           const aptDate = apt.appointmentDate instanceof Timestamp ? apt.appointmentDate.toDate() : null;
 
           // Validamos que la cita tenga una fecha válida
           if (aptDate) {
-            const patientProfile = profilesMap.get(apt.patientId);
+            // CORRECCIÓN CLAVE: Usar 'patientUid' en lugar de 'patientId'
+            const patientProfile = profilesMap.get(apt.patientUid);
             const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
             
             appointmentEvents.push({
