@@ -18,18 +18,20 @@ export interface Appointment {
   id: string; // ID del documento de Firestore
   appointmentTimestamp: Timestamp;
   consultationPrice: number;
-  consultationType: string;
+  consultationType?: string;
   createdAt: Timestamp;
   doctorName: string;
   patientEmail: string;
   patientLastName: string;
   patientName: string;
-  patientPhone: string;
-  patientId: string; // Cambio de patientUid a patientId para consistencia
-  paymentConfirmationNumber: string;
+  patientPhone?: string;
+  patientId: string;
+  paymentConfirmationNumber?: string;
   selectedCity: string;
-  specialty: string; // Cambio de selectedSpecialty a specialty
+  specialty: string;
   status: AppointmentStatus | string;
+  // Campos que pueden no estar en todos los documentos
+  paymentImageUrl?: string; 
 }
 
 /**
@@ -45,6 +47,7 @@ export interface UserProfile {
   role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest';
   crediPulse: number;
   createdAt: Timestamp;
+  referrerId?: string; // ID de quien reifirió a este usuario
 }
 
 /**
@@ -54,3 +57,5 @@ export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
 }
+
+    

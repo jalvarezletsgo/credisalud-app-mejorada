@@ -14,7 +14,7 @@ import type { Appointment, UserProfile } from '@/types';
 
 // Interfaz para los datos de una nueva cita, basada en tu estructura de Firestore
 export interface NewAppointmentData {
-  appointmentDate: Timestamp;
+  appointmentTimestamp: Timestamp;
   consultationPrice: number;
   consultationType: string;
   doctorName: string;
@@ -22,11 +22,10 @@ export interface NewAppointmentData {
   patientLastName: string;
   patientName: string;
   patientPhone: string;
-  patientUid: string;
+  patientId: string;
   paymentConfirmationNumber: string;
   selectedCity: string;
-  selectedDoctorId: string;
-  selectedSpecialty: string;
+  specialty: string;
   status: string;
 }
 
@@ -58,22 +57,12 @@ export const getAppointmentsForUser = async (userId: string) => {
   try {
     const q = query(
       collection(db, 'appointments'),
-      where('patientUid', '==', userId), // Corregido a 'patientUid'
-      orderBy('appointmentDate', 'desc') // Corregido a 'appointmentDate'
+      where('patientId', '==', userId), 
+      orderBy('appointmentTimestamp', 'desc')
     );
     const querySnapshot = await getDocs(q);
     const appointments = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        // Convierte Timestamps a un formato serializable para Next.js
-        const appointmentDate = data.appointmentDate instanceof Timestamp ? data.appointmentDate.toDate().toISOString() : null;
-        const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : null;
-        
-        return { 
-            id: doc.id, 
-            ...data,
-            appointmentDate,
-            createdAt,
-        } as Appointment; // Usamos el tipo Appointment que seguramente tienes en @/types
+        return { id: doc.id, ...doc.data() } as Appointment;
     });
     return { success: true, data: appointments };
   } catch (error) {
@@ -94,7 +83,7 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
         const docSnap = await getDoc(profileRef);
 
         if (docSnap.exists()) {
-            return { uid: docSnap.id, ...docSnap.data() } as UserProfile;
+            return { id: docSnap.id, ...docSnap.data() } as UserProfile;
         } else {
             console.log("No se encontró el perfil para el usuario:", userId);
             return null;
@@ -111,18 +100,12 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
  */
 export const getAllAppointments = async () => {
     try {
-        const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc')); // Corregido a 'appointmentDate'
+        const q = query(collection(db, 'appointments'), orderBy('appointmentTimestamp', 'desc'));
         const querySnapshot = await getDocs(q);
         const appointments = querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            const appointmentDate = data.appointmentDate instanceof Timestamp ? data.appointmentDate.toDate().toISOString() : null;
-            const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : null;
-
             return {
                 id: doc.id,
-                ...data,
-                appointmentDate,
-                createdAt,
+                ...doc.data(),
             } as Appointment;
         });
         return { success: true, data: appointments };
@@ -132,3 +115,5 @@ export const getAllAppointments = async () => {
         return { success: false, error: `No se pudieron cargar las citas. Detalle: ${errorMessage}` };
     }
 };
+
+    

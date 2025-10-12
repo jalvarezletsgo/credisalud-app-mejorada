@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, parseISO } from 'date-fns';
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
+import { Search } from 'lucide-react';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -29,10 +30,11 @@ interface CalendarEvent extends BigCalendarEvent {
 
 const getStatusColor = (status: string) => {
   switch (status) {
-    case 'Confirmado': return '#10b981';
-    case 'Pago en Clínica (Pendiente)': return '#f97316';
-    case 'Cancelado': return '#ef4444';
-    default: return '#6b7280';
+    case 'confirmada': return '#10b981'; // Verde
+    case 'clinic_payment_pending': return '#f97316'; // Naranja
+    case 'cancelada': return '#ef4444'; // Rojo
+    case 'completada': return '#8b5cf6'; // Púrpura
+    default: return '#6b7280'; // Gris
   }
 };
 
@@ -54,13 +56,14 @@ const CustomToolbar = ({ label, view, onView, onNavigate }: ToolbarProps) => (
 );
 
 export default function GlobalCalendarPage() {
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState<Partial<FirestoreAppointment>>({});
+  const [searchTerm, setSearchTerm] = useState('');
   const router = useRouter();
 
   const fetchAndSetAppointments = useCallback(async () => {
@@ -68,12 +71,21 @@ export default function GlobalCalendarPage() {
     try {
       const result = await getAllAppointments();
       if (!result.success || !result.data) throw new Error(result.error || "No se pudieron cargar las citas.");
-      const appointmentEvents = result.data.map(apt => {
-        if (!apt.appointmentDate || typeof apt.appointmentDate !== 'string') return null;
-        const startDate = parseISO(apt.appointmentDate);
-        return { title: apt.patientName, start: startDate, end: new Date(startDate.getTime() + 45 * 60000), resource: apt };
+      
+      const appointmentEvents: CalendarEvent[] = result.data.map(apt => {
+        // Corrección: el campo es appointmentTimestamp
+        const aptDate = apt.appointmentTimestamp?.toDate();
+        if (!aptDate) return null;
+        
+        return {
+          title: apt.patientName,
+          start: aptDate,
+          end: new Date(aptDate.getTime() + 45 * 60000), // Asume 45 min de duración
+          resource: apt,
+        };
       }).filter((event): event is CalendarEvent => event !== null);
-      setEvents(appointmentEvents);
+      
+      setAllEvents(appointmentEvents);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error desconocido.");
     } finally {
@@ -82,6 +94,16 @@ export default function GlobalCalendarPage() {
   }, []);
 
   useEffect(() => { fetchAndSetAppointments(); }, [fetchAndSetAppointments]);
+
+  const filteredEvents = useMemo(() => {
+    if (!searchTerm) {
+      return allEvents;
+    }
+    return allEvents.filter(event => 
+      event.resource.patientName?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [allEvents, searchTerm]);
+
 
   const handleSelectEvent = (event: CalendarEvent) => {
     setSelectedEvent(event);
@@ -112,9 +134,9 @@ export default function GlobalCalendarPage() {
   const handleCreateProposal = async () => {
     if (!selectedEvent?.resource) return;
     try {
-      const { id, patientName, doctorName, selectedSpecialty } = selectedEvent.resource;
+      const { id, patientName, doctorName, specialty } = selectedEvent.resource;
       const newProposalRef = await addDoc(collection(db, "proposals"), {
-        appointmentId: id, patientName, doctorName, specialty: selectedSpecialty,
+        appointmentId: id, patientName, doctorName, specialty: specialty,
         status: 'draft', createdAt: serverTimestamp(),
       });
       router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
@@ -130,10 +152,21 @@ export default function GlobalCalendarPage() {
 
   return (
     <div className="p-4 md:p-8 bg-white rounded-lg shadow-md h-full flex flex-col">
+      <div className="mb-4 relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+        <Input
+          type="search"
+          placeholder="Buscar por nombre de paciente..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full max-w-sm pl-10"
+        />
+      </div>
+
       <div className="flex-grow" style={{ minHeight: '80vh' }}>
         <Calendar
           localizer={localizer}
-          events={events}
+          events={filteredEvents}
           onSelectEvent={handleSelectEvent}
           startAccessor="start"
           endAccessor="end"
@@ -155,10 +188,9 @@ export default function GlobalCalendarPage() {
                 </SheetHeader>
                 <div className="py-4 space-y-4">
                   <div><Label>Tipo de Consulta</Label><Select value={formData.consultationType} onValueChange={(v) => handleFormChange('consultationType', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Presencial">Presencial</SelectItem><SelectItem value="Online">Online</SelectItem></SelectContent></Select></div>
-                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="Pago en Clínica (Pendiente)">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="Confirmado">Confirmado</SelectItem><SelectItem value="Cancelado">Cancelado</SelectItem></SelectContent></Select></div>
+                  <div><Label>Estado de la Cita</Label><Select value={formData.status} onValueChange={(v) => handleFormChange('status', v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="clinic_payment_pending">Pago en Clínica (Pendiente)</SelectItem><SelectItem value="confirmed">Confirmado</SelectItem><SelectItem value="cancelled">Cancelado</SelectItem></SelectContent></Select></div>
                   <div><Label>Ciudad</Label><Input value={formData.selectedCity} onChange={e => handleFormChange('selectedCity', e.target.value)} /></div>
                   
-                  {/* --- INICIO: SECCIÓN DE PAGO CREDISALUD -- */}
                   <div className="pt-4 mt-4 border-t">
                     <h4 className="font-semibold mb-2">Detalles del Pago (CrediSalud)</h4>
                     <p className="text-sm text-gray-600 mb-3">Datos: Pago Móvil Banesco, CI 15763269, Tel 04125509276</p>
@@ -166,15 +198,14 @@ export default function GlobalCalendarPage() {
                       <div><Label htmlFor="paymentConfirmationNumber">Nro. de Confirmación</Label><Input id="paymentConfirmationNumber" value={formData.paymentConfirmationNumber || ''} onChange={e => handleFormChange('paymentConfirmationNumber', e.target.value)} /></div>
                       <div>
                         <Label>Comprobante de Pago</Label>
-                        {formData.paymentImageUrl ? (
-                          <a href={formData.paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline block mt-1">Ver imagen del comprobante</a>
+                        {(formData as any).paymentImageUrl ? (
+                          <a href={(formData as any).paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline block mt-1">Ver imagen del comprobante</a>
                         ) : (
                           <p className="text-sm text-gray-500 mt-1">No se ha subido comprobante.</p>
                         )}
                       </div>
                     </div>
                   </div>
-                  {/* --- FIN: SECCIÓN DE PAGO CREDISALUD -- */}
 
                 </div>
                 <SheetFooter className="mt-6">
@@ -191,20 +222,18 @@ export default function GlobalCalendarPage() {
                 <div className="py-4 space-y-3">
                   <p><strong>Fecha y Hora:</strong> {selectedEvent.start ? format(selectedEvent.start, "EEEE, d 'de' MMMM, h:mm a", { locale: es }) : "N/A"}</p>
                   <p><strong>Doctor:</strong> {selectedEvent.resource.doctorName}</p>
-                  <p><strong>Especialidad:</strong> {selectedEvent.resource.selectedSpecialty}</p>
+                  <p><strong>Especialidad:</strong> {selectedEvent.resource.specialty}</p>
                   <p><strong>Tipo de Consulta:</strong> {selectedEvent.resource.consultationType}</p>
                   <p><strong>Ciudad:</strong> {selectedEvent.resource.selectedCity}</p>
                   <p><strong>Estado:</strong> <span className="font-mono bg-gray-100 px-2 py-1 rounded">{selectedEvent.resource.status}</span></p>
                   
-                  {/* --- INICIO: VISTA DE DETALLES DE PAGO -- */}
                   <div className="pt-4 mt-4 border-t">
                     <h4 className="font-semibold mb-2">Información de Pago</h4>
                     <p><strong>Nro. Confirmación:</strong> {selectedEvent.resource.paymentConfirmationNumber || 'No disponible'}</p>
-                    {selectedEvent.resource.paymentImageUrl && (
-                      <a href={selectedEvent.resource.paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline mt-1 inline-block">Ver comprobante</a>
+                    {(selectedEvent.resource as any).paymentImageUrl && (
+                      <a href={(selectedEvent.resource as any).paymentImageUrl} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline mt-1 inline-block">Ver comprobante</a>
                     )}
                   </div>
-                  {/* --- FIN: VISTA DE DETALLES DE PAGO -- */}
 
                 </div>
                 <SheetFooter className="mt-6 flex flex-col sm:flex-row sm:justify-end sm:space-x-2">
@@ -220,3 +249,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
