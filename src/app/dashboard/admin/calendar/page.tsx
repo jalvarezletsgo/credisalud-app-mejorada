@@ -51,7 +51,7 @@ async function getProfilesMap(): Promise<Map<string, UserProfile>> {
   return profilesMap;
 }
 
-const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarEvent | null, onClose: () => void, onUpdate: () => void }) => {
+const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
@@ -59,7 +59,7 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
 
     useEffect(() => {
         setEditableResource(event?.resource);
-        setIsEditing(false);
+        setIsEditing(false); // Siempre resetea a no-edición cuando el evento cambia
     }, [event]);
 
     if (!event || event.resource.type !== 'firestore') {
@@ -99,7 +99,7 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
             });
             toast({ title: "Cita Actualizada", description: "Los detalles de la cita se han guardado." });
             setIsEditing(false);
-            onUpdate(); // Llama a la función para refrescar los eventos
+            onClose(); // Cierra el panel, la actualización en tiempo real hará el resto.
         } catch (error) {
             console.error("Error al actualizar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar la cita." });
@@ -115,8 +115,7 @@ const AppointmentDetailPanel = ({ event, onClose, onUpdate }: { event: CalendarE
                 title: "Cita Eliminada",
                 description: "La cita ha sido eliminada permanentemente.",
             });
-            onClose(); // Cierra el panel
-            onUpdate(); // Refresca los eventos en el calendario
+            onClose(); // Cierra el panel, la actualización en tiempo real hará el resto.
         } catch (error) {
             console.error("Error al eliminar la cita:", error);
             toast({
@@ -277,75 +276,77 @@ export default function GlobalCalendarPage() {
       }
   }, [toast]);
 
-  const fetchFirestoreEvents = useCallback(async () => {
-    let profilesMap: Map<string, UserProfile>;
-     try {
-        profilesMap = await getProfilesMap();
-    } catch (err: any) {
-        const profileError = `Error crítico al cargar perfiles: ${err.message}. No se pueden mostrar las citas.`;
-        setError(profileError);
-        toast({ variant: "destructive", title: "Error de Datos Fundamentales", description: profileError });
-        setLoading(false);
-        return () => {};
-    }
-        
-    const q = query(collection(db, 'appointments'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        const appointmentEvents = snapshot.docs.map(doc => {
-            const apt = doc.data() as FirestoreAppointment;
-            apt.id = doc.id;
-            
-            if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-                console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
-                return null;
-            }
-            const aptDate = apt.appointmentDate.toDate();
-            
-            if (!isValid(aptDate)) {
-                 console.warn(`Cita de Firestore con ID ${apt.id} omitida por conversión de fecha inválida.`);
-                 return null;
-            }
-            
-            const patientProfile = profilesMap.get(apt.patientUid);
-            const patientName = apt.patientName || (patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido');
-            
-            return {
-                title: patientName || 'Cita sin nombre',
-                start: aptDate,
-                end: new Date(aptDate.getTime() + 45 * 60000), 
-                resource: { ...apt, patientName: patientName, type: 'firestore' },
-            };
-        }).filter(Boolean) as CalendarEvent[];
-
-        setFirestoreEvents(appointmentEvents);
-        setError(null);
-        setLoading(false);
-    }, (err) => {
-        const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
-        setError(firestoreError);
-        toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-        setLoading(false);
-    });
-    
-    return unsubscribe;
-  }, [toast]);
-
+  // Hook para la suscripción a Firestore
   useEffect(() => {
-    fetchGoogleEvents(date);
-    const promise = fetchFirestoreEvents();
-    let unsub: (() => void) | undefined;
-    promise.then(unsubFunc => { 
-        if (unsubFunc) {
-            unsub = unsubFunc 
+    setLoading(true);
+    let profilesMap: Map<string, UserProfile>;
+
+    const setupSubscription = async () => {
+        try {
+            profilesMap = await getProfilesMap();
+        } catch (err: any) {
+            const profileError = `Error crítico al cargar perfiles: ${err.message}. No se pueden mostrar las citas.`;
+            setError(profileError);
+            toast({ variant: "destructive", title: "Error de Datos Fundamentales", description: profileError });
+            setLoading(false);
+            return () => {}; // Retorna una función vacía si falla
         }
+
+        const q = query(collection(db, 'appointments'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const appointmentEvents = snapshot.docs.map(doc => {
+                const apt = doc.data() as FirestoreAppointment;
+                apt.id = doc.id;
+                
+                if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                    console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
+                    return null;
+                }
+                const aptDate = apt.appointmentDate.toDate();
+                
+                if (!isValid(aptDate)) {
+                    console.warn(`Cita de Firestore con ID ${apt.id} omitida por conversión de fecha inválida.`);
+                    return null;
+                }
+                
+                const patientProfile = profilesMap.get(apt.patientUid);
+                const patientName = apt.patientName || (patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido');
+                
+                return {
+                    title: patientName || 'Cita sin nombre',
+                    start: aptDate,
+                    end: new Date(aptDate.getTime() + 45 * 60000), 
+                    resource: { ...apt, patientName: patientName, type: 'firestore' },
+                };
+            }).filter(Boolean) as CalendarEvent[];
+
+            setFirestoreEvents(appointmentEvents);
+            setError(null); // Limpia errores previos si la carga es exitosa
+            setLoading(false);
+        }, (err) => {
+            const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
+            setError(firestoreError);
+            toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+            setLoading(false);
+        });
+        
+        return unsubscribe;
+    };
+
+    let unsubscribe: () => void;
+    setupSubscription().then(unsub => {
+        if (unsub) unsubscribe = unsub;
     });
 
     return () => {
-      if (unsub) {
-        unsub();
-      }
+        if (unsubscribe) unsubscribe();
     };
-  }, [date, fetchGoogleEvents, fetchFirestoreEvents]);
+  }, [toast]);
+  
+  // Hook para los eventos de Google, se dispara solo cuando cambia el mes/vista
+  useEffect(() => {
+    fetchGoogleEvents(date);
+  }, [date, fetchGoogleEvents]);
 
   const handleNavigate = useCallback((newDate: Date) => {
       setDate(newDate);
@@ -379,11 +380,6 @@ export default function GlobalCalendarPage() {
     const status = (event.resource as any)?.status;
     const type = event.resource.type;
     return { style: { backgroundColor: getStatusColor(status, type), borderColor: 'transparent' } };
-  };
-
-  const handleUpdate = () => {
-    const promise = fetchFirestoreEvents();
-    promise.then(unsub => unsub && unsub());
   };
 
   return (
@@ -431,8 +427,7 @@ export default function GlobalCalendarPage() {
           date={date}
         />
       </div>
-      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} onUpdate={handleUpdate} />}
+      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
     </div>
   );
 }
-
