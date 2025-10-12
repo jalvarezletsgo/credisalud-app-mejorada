@@ -70,12 +70,12 @@ export default function ScheduleAppointmentPage() {
             patientPhone: userProfile.telefono || 'No especificado',
             selectedDoctorId: doctor.id,
             doctorName: doctor.name,
-            selectedSpecialty: specialtyName,
+            specialty: specialtyName, // Corregido para guardar el nombre en vez del slug
             selectedCity: doctor.city,
             appointmentDate: Timestamp.fromDate(appointmentDate),
             consultationPrice: doctor.consultationPrice,
             consultationType: "presencial",
-            status: "clinic_payment_pending",
+            status: "programada", // Estado inicial más lógico
             paymentConfirmationNumber: paymentMethod === 'Consultorio' ? "Pago en Consultorio" : "Pendiente CrediSalud",
             paymentMethod: paymentMethod, // Nuevo campo
         };
@@ -101,6 +101,8 @@ export default function ScheduleAppointmentPage() {
             </div>
         );
     }
+    
+    const currentYear = new Date().getFullYear();
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto p-4">
@@ -164,6 +166,10 @@ export default function ScheduleAppointmentPage() {
                                 onSelect={setDate}
                                 className="rounded-md border p-0"
                                 locale={es}
+                                fromYear={currentYear - 1}
+                                toYear={currentYear + 1}
+                                captionLayout="dropdown-buttons"
+                                defaultMonth={date}
                             />
                         </Card>
                     </div>
