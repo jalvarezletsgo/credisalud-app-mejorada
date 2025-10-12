@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, ToolbarProps } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
+import { format, parse, startOfWeek, getDay, addMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -37,22 +38,31 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const CustomToolbar = ({ label, view, onView, onNavigate }: ToolbarProps) => (
-  <div className="rbc-toolbar">
-    <span className="rbc-btn-group">
-      <button type="button" onClick={() => onNavigate('TODAY')}>Hoy</button>
-      <button type="button" onClick={() => onNavigate('PREV')}>Anterior</button>
-      <button type="button" onClick={() => onNavigate('NEXT')}>Siguiente</button>
-    </span>
-    <span className="rbc-toolbar-label">{label}</span>
-    <span className="rbc-btn-group">
-      <button type="button" className={view === 'month' ? 'rbc-active' : ''} onClick={() => onView('month')}>Mes</button>
-      <button type="button" className={view === 'week' ? 'rbc-active' : ''} onClick={() => onView('week')}>Semana</button>
-      <button type="button" className={view === 'day' ? 'rbc-active' : ''} onClick={() => onView('day')}>Día</button>
-      <button type="button" className={view === 'agenda' ? 'rbc-active' : ''} onClick={() => onView('agenda')}>Agenda</button>
-    </span>
-  </div>
-);
+const CustomToolbar = ({ label, view, date, onView, onNavigate }: ToolbarProps) => {
+  const navigate = (action: 'PREV' | 'NEXT' | 'TODAY' | Date) => {
+    onNavigate(action);
+  };
+
+  return (
+    <div className="rbc-toolbar">
+      <span className="rbc-btn-group">
+        <button type="button" onClick={() => navigate('TODAY')}>Hoy</button>
+        <button type="button" onClick={() => navigate(addMonths(date, -3))}>« 3M</button>
+        <button type="button" onClick={() => navigate('PREV')}>Anterior</button>
+        <button type="button" onClick={() => navigate('NEXT')}>Siguiente</button>
+        <button type="button" onClick={() => navigate(addMonths(date, 3))}>3M »</button>
+      </span>
+      <span className="rbc-toolbar-label">{label}</span>
+      <span className="rbc-btn-group">
+        <button type="button" className={view === 'month' ? 'rbc-active' : ''} onClick={() => onView('month')}>Mes</button>
+        <button type="button" className={view === 'week' ? 'rbc-active' : ''} onClick={() => onView('week')}>Semana</button>
+        <button type="button" className={view === 'day' ? 'rbc-active' : ''} onClick={() => onView('day')}>Día</button>
+        <button type="button" className={view === 'agenda' ? 'rbc-active' : ''} onClick={() => onView('agenda')}>Agenda</button>
+      </span>
+    </div>
+  );
+};
+
 
 // Convertimos la obtención de perfiles en una función que se pueda llamar una vez
 async function getProfilesMap(): Promise<Map<string, UserProfile>> {
@@ -309,3 +319,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
