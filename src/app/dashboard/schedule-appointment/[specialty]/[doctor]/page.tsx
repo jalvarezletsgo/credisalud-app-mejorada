@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { getDoctorById, getSpecialtyBySlug, SpecialtySlug } from '@/lib/doctors';
 import { useAuth } from '@/context/AuthContext';
 import { createAppointment, NewAppointmentData } from '@/lib/firebase/firestore'; 
@@ -301,5 +301,3 @@ export default function ScheduleAppointmentPage() {
         </div>
     );
 }
-
-    
