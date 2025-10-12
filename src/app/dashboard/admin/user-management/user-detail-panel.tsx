@@ -93,7 +93,14 @@ const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
   return (
     <div className="space-y-4">
       {appointments.map(app => {
-        const date = (app.appointmentDate as Timestamp).toDate();
+        // Validación robusta de la fecha
+        const date = app.appointmentDate && (app.appointmentDate as Timestamp).toDate ? (app.appointmentDate as Timestamp).toDate() : null;
+        
+        if (!date) {
+            console.warn(`Cita con ID ${app.id} omitida por fecha inválida.`);
+            return null; // Omitir renderizado si la fecha es inválida
+        }
+
         const statusClasses = cn('font-medium rounded-full px-2 py-1 text-xs inline-block', {
             'bg-blue-100 text-blue-800': app.status === 'programada',
             'bg-green-100 text-green-800': app.status === 'confirmada' || app.status === 'completada',
@@ -231,7 +238,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
 
                 <TabsContent value="plans"><p>Planes y Pagos (próximamente)...</p></TabsContent>
                 <TabsContent value="appointments" className="mt-6">
-                  {isOpen && <UserAppointmentsList user={user} />}
+                  {isOpen && user && <UserAppointmentsList user={user} />}
                 </TabsContent>
             </Tabs>
         </div>
@@ -259,3 +266,5 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     </Sheet>
   );
 }
+
+    
