@@ -9,12 +9,12 @@ export async function getUserCalendarEvents() {
     
     // 1. Verificación robusta de las credenciales del servidor
     if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) {
-        const errorMsg = 'No se encontró la variable de entorno GOOGLE_SERVICE_ACCOUNT_EMAIL.';
+        const errorMsg = 'El email de la cuenta de servicio de Google no está configurado en el servidor (GOOGLE_SERVICE_ACCOUNT_EMAIL).';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }
     if (!process.env.GOOGLE_PRIVATE_KEY) {
-        const errorMsg = 'No se encontró la variable de entorno GOOGLE_PRIVATE_KEY.';
+        const errorMsg = 'La clave privada de la cuenta de servicio de Google no está configurada en el servidor (GOOGLE_PRIVATE_KEY).';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }
