@@ -13,6 +13,8 @@ import Image from 'next/image';
 import type { UserProfile } from '@/types';
 import { Building, Star, CheckCircle } from 'lucide-react';
 import { getUserProfile } from '@/lib/firebase/firestore';
+import { Calendar } from '@/components/ui/calendar'; // Importamos el calendario
+import { es } from 'date-fns/locale'; // Importamos el locale en español
 
 
 // Horarios actualizados según el nuevo diseño
@@ -30,8 +32,7 @@ export default function ScheduleAppointmentPage() {
     const doctor = getDoctorById(doctorId);
     const specialtyName = getSpecialtyBySlug(specialtySlug);
 
-    // El calendario está en mantenimiento, se asigna la fecha actual por defecto
-    const [date] = useState<Date>(new Date());
+    const [date, setDate] = useState<Date | undefined>(new Date());
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -50,7 +51,7 @@ export default function ScheduleAppointmentPage() {
 
     const handleConfirmAppointment = async () => {
         if (!user || !userProfile || !date || !selectedTime || !doctor || !specialtyName || !paymentMethod) {
-            setError('Por favor, completa todos los campos: hora y forma de pago.');
+            setError('Por favor, completa todos los campos: fecha, hora y forma de pago.');
             return;
         }
 
@@ -155,10 +156,16 @@ export default function ScheduleAppointmentPage() {
 
                 <div className="space-y-6">
                     <div>
-                        <h3 className="text-lg font-semibold mb-2">1. Elige una fecha (Lunes a Viernes)</h3>
-                        <Card className="p-6 text-center bg-gray-50">
-                            <p className="font-semibold">Calendario en mantenimiento</p>
-                            <p className="text-sm text-muted-foreground">La selección de fecha se asignará al día de hoy.</p>
+                        <h3 className="text-lg font-semibold mb-2">1. Elige una fecha</h3>
+                         <Card>
+                            <Calendar
+                                mode="single"
+                                selected={date}
+                                onSelect={setDate}
+                                className="rounded-md border p-0"
+                                locale={es}
+                                fromDate={new Date()} // Deshabilita fechas pasadas
+                            />
                         </Card>
                     </div>
 
@@ -171,6 +178,7 @@ export default function ScheduleAppointmentPage() {
                                     variant={selectedTime === time ? "default" : "outline"}
                                     onClick={() => setSelectedTime(time)}
                                     className="py-6 text-base"
+                                    disabled={!date} // Deshabilitado si no hay fecha
                                 >
                                     {time}
                                 </Button>
@@ -206,7 +214,7 @@ export default function ScheduleAppointmentPage() {
                     <Button 
                         size="lg" 
                         onClick={handleConfirmAppointment}
-                        disabled={!selectedTime || !paymentMethod || isLoading || !userProfile}
+                        disabled={!date || !selectedTime || !paymentMethod || isLoading || !userProfile}
                         className="w-full max-w-xs py-6 text-lg"
                     >
                         {isLoading ? 'Confirmando Cita...' : 'Confirmar Cita'}
