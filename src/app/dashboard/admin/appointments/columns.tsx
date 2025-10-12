@@ -20,6 +20,7 @@ import {
 import { cn } from '@/lib/utils'
 import { toast } from '@/components/ui/use-toast';
 
+// Lógica de actualización de estado de cita y Credi-Pulso
 const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada') => {
   if (!appointment.patientId) {
     console.error("Error: patientId no está definido en la cita.");
@@ -44,6 +45,7 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
       const currentStatus = appointment.status;
       const profileData = profileDoc.data();
       const currentPulse = (profileData.crediPulse || 0) as number;
+      const referrerId = profileData.referrerId; // Obtenemos el ID del "padrino"
 
       // 1. Actualiza el estado de la cita
       transaction.update(appointmentRef, { status });
@@ -53,20 +55,35 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
         const newPulse = Math.max(0, currentPulse - 50); // Penalización por inasistencia/cancelación
         transaction.update(profileRef, { crediPulse: newPulse });
         toast({
-            title: "Cita Cancelada y Credi-Pulso Actualizado",
+            title: "Cita Cancelada",
             description: `Se han restado 50 puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
+        // Lógica futura para el referido
+        if (referrerId) {
+             toast({
+                variant: "destructive",
+                title: "Impacto al Referido (Simulación)",
+                description: `Se restarían 10 puntos al padrino (${referrerId}) por la cancelación.`,
+            });
+        }
       } else if (status === 'completada' && currentStatus !== 'completada') {
         const newPulse = currentPulse + 30; // Premio por asistencia confirmada
         transaction.update(profileRef, { crediPulse: newPulse });
          toast({
-            title: "Cita Completada",
+            title: "Cita Completada y Credi-Pulso Actualizado",
             description: `Se han sumado 30 puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
+         // Lógica futura para el referido
+        if (referrerId) {
+             toast({
+                title: "Impacto al Referido (Simulación)",
+                description: `Se sumarían puntos al padrino (${referrerId}) por la asistencia del referido.`,
+            });
+        }
       } else if (status === 'confirmada') {
          toast({
             title: "Cita Confirmada",
-            description: `El estado de la cita ha sido actualizado.`,
+            description: `El estado de la cita ha sido actualizado a 'Confirmada'.`,
         });
       }
     });
@@ -131,7 +148,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
     },
     cell: ({ row }) => {
       const timestamp = row.getValue('appointmentTimestamp') as Timestamp
-      if (!timestamp) return <div className="text-left text-muted-foreground">Fecha inválida</div>;
+      if (!timestamp || typeof timestamp.toDate !== 'function') return <div className="text-left text-muted-foreground">Fecha inválida</div>;
       const date = timestamp.toDate()
       return <div className="text-left">{format(date, "d MMM yyyy, h:mm a", { locale: es })}</div>
     },
@@ -190,7 +207,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
             <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'confirmada')}
-              disabled={appointment.status !== 'programada'}
+              disabled={appointment.status !== 'programada' && appointment.status !== 'clinic_payment_pending'}
             >
               Confirmar Cita
             </DropdownMenuItem>
