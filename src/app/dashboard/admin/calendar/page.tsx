@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, serverTimestamp, addDoc, collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, getDocs, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
+import { getUserCalendarEvents } from '../user-management/actions'; // Importamos la acción
 
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import './calendar.css';
 
-import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/use-toast";
 import { Search, HeartPulse } from 'lucide-react';
@@ -21,19 +21,20 @@ const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
 
 interface CalendarEvent extends BigCalendarEvent {
-    resource: FirestoreAppointment & { patientName: string };
+    resource: (FirestoreAppointment & { patientName: string }) | { type: 'google', summary: string, [key: string]: any };
 }
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string | undefined) => {
+  if (!status) return '#6b7280'; // Gris por defecto
   switch (status) {
     case 'confirmada': return '#10b981'; // Verde
     case 'clinic_payment_pending': return '#f97316'; // Naranja
     case 'cancelada': return '#ef4444'; // Rojo
     case 'completada': return '#8b5cf6'; // Púrpura
+    case 'google_event': return '#3b82f6'; // Azul para eventos de Google
     default: return '#6b7280'; // Gris
   }
 };
-
 
 async function getProfilesMap(): Promise<Map<string, UserProfile>> {
   const profilesCol = collection(db, 'profiles');
@@ -56,19 +57,19 @@ export default function GlobalCalendarPage() {
     setLoading(true);
     setError(null);
 
+    // 1. Suscripción a los eventos de Firestore
     const q = collection(db, 'appointments');
-    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
+    const unsubscribeFirestore = onSnapshot(q, async (appointmentSnapshot) => {
       try {
         const profilesMap = await getProfilesMap();
-        
         const appointmentEvents: CalendarEvent[] = [];
 
         for (const doc of appointmentSnapshot.docs) {
           const apt = doc.data() as FirestoreAppointment;
-          apt.id = doc.id; 
+          apt.id = doc.id;
           
           if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-            console.warn(`Cita con ID ${apt.id} omitida por fecha inválida o ausente.`);
+            console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
             continue;
           }
           const aptDate = apt.appointmentDate.toDate();
@@ -84,7 +85,34 @@ export default function GlobalCalendarPage() {
           });
         }
         
-        setAllEvents(appointmentEvents);
+        // 2. Obtener eventos de Google Calendar (solo una vez al cargar)
+        // Usamos un ID de usuario "ficticio" o predefinido para la cuenta central
+        const centralAccountId = 'central-credisalud-google-account'; 
+        const googleEventsResult = await getUserCalendarEvents(centralAccountId);
+        const googleCalendarEvents: CalendarEvent[] = [];
+
+        if (googleEventsResult.success && googleEventsResult.events) {
+            googleEventsResult.events.forEach((gEvent: any) => {
+                if (gEvent.start?.dateTime && gEvent.end?.dateTime) {
+                    googleCalendarEvents.push({
+                        title: `(G) ${gEvent.summary}`,
+                        start: new Date(gEvent.start.dateTime),
+                        end: new Date(gEvent.end.dateTime),
+                        resource: { ...gEvent, type: 'google', status: 'google_event', summary: gEvent.summary },
+                    });
+                }
+            });
+        } else if (!googleEventsResult.success) {
+            console.warn("No se pudieron cargar los eventos de Google Calendar:", googleEventsResult.error);
+            toast({
+                variant: "destructive",
+                title: "Error con Google Calendar",
+                description: "No se pudo sincronizar con el calendario principal. " + googleEventsResult.error,
+            });
+        }
+
+        // 3. Combinar ambos listados de eventos
+        setAllEvents([...appointmentEvents, ...googleCalendarEvents]);
         setError(null);
 
       } catch (err) {
@@ -109,32 +137,35 @@ export default function GlobalCalendarPage() {
         setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => unsubscribeFirestore();
   }, []);
 
   const filteredEvents = useMemo(() => {
     if (!searchTerm) {
       return allEvents;
     }
-    return allEvents.filter(event => 
-      event.resource.patientName?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    return allEvents.filter(event => {
+        const title = (event.title || '').toLowerCase();
+        return title.includes(searchTerm.toLowerCase());
+    });
   }, [allEvents, searchTerm]);
 
 
   const handleSelectEvent = (event: CalendarEvent) => {
-    if (event.resource?.id) {
+    if (event.resource?.id && event.resource.type !== 'google') {
       router.push(`/dashboard/admin/appointments/${event.resource.id}`);
     } else {
       toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Esta cita no tiene un ID válido para poder verla en detalle.",
+        title: "Evento de Google Calendar",
+        description: event.resource.summary || "Este es un evento sincronizado desde Google y no se puede gestionar aquí.",
       });
     }
   };
 
-  const eventStyleGetter = (event: CalendarEvent) => ({ style: { backgroundColor: getStatusColor(event.resource.status), borderColor: 'transparent' } });
+  const eventStyleGetter = (event: CalendarEvent) => {
+      const status = (event.resource as any)?.status;
+      return { style: { backgroundColor: getStatusColor(status), borderColor: 'transparent' } };
+  };
 
   if (loading) return (
     <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
@@ -181,3 +212,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
