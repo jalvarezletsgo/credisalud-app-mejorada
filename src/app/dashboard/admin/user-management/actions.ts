@@ -34,14 +34,19 @@ export async function getUserCalendarEvents() {
                 scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
             }),
         });
+        
+        const now = new Date();
+        const timeMin = new Date(now.getFullYear() - 5, now.getMonth(), 1).toISOString(); // 5 años en el pasado
+        const timeMax = new Date(now.getFullYear() + 5, now.getMonth() + 1, 0).toISOString(); // 5 años en el futuro
+
 
         // 3. Petición a la API de Google Calendar
         // El 'calendarId' es 'primary' porque la cuenta de servicio fue invitada al calendario.
         const response = await calendar.events.list({
             calendarId: 'primary', 
-            timeMin: new Date(new Date().setMonth(new Date().getMonth() - 6)).toISOString(),
-            timeMax: new Date(new Date().setMonth(new Date().getMonth() + 6)).toISOString(),
-            maxResults: 250,
+            timeMin: timeMin,
+            timeMax: timeMax,
+            maxResults: 2500,
             singleEvents: true,
             orderBy: 'startTime',
         });
