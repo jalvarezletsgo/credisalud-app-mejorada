@@ -1,25 +1,14 @@
+
 'use client'
 
 import { useEffect, useState, useMemo } from 'react';
 import { collection, onSnapshot, query, orderBy, getDocs, DocumentData, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, UserProfile, AppointmentWithPatient } from '@/types';
+import type { Appointment, AppointmentWithPatient } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
 import { HeartPulse } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
-
-// Convertimos la obtención de perfiles en una función que se pueda llamar una vez
-async function getProfilesMap(): Promise<Map<string, UserProfile>> {
-  const profilesCol = collection(db, 'profiles');
-  const profilesSnapshot = await getDocs(profilesCol);
-  const profilesMap = new Map<string, UserProfile>();
-  profilesSnapshot.forEach(doc => {
-    profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
-  });
-  return profilesMap;
-}
-
 
 export default function AdminAppointmentsPage() {
   const [data, setData] = useState<AppointmentWithPatient[]>([]);
@@ -31,8 +20,6 @@ export default function AdminAppointmentsPage() {
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       setLoading(true);
       try {
-        const profilesMap = await getProfilesMap();
-        
         const appointments: AppointmentWithPatient[] = [];
         for (const doc of appointmentSnapshot.docs) {
           const appointmentData = doc.data() as Appointment;
@@ -42,14 +29,14 @@ export default function AdminAppointmentsPage() {
             continue; // DEFENSA: Omitir citas con fecha corrupta
           }
 
-          const patientProfile = profilesMap.get(appointmentData.patientUid);
-          const patientName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : 'Paciente Desconocido';
+          // CORRECCIÓN: Usar el patientName directamente de la cita.
+          const patientName = appointmentData.patientName || 'Paciente Desconocido';
           
           appointments.push({
             ...appointmentData,
             id: doc.id,
             patientName: patientName,
-            patientEmail: patientProfile?.email || 'N/A',
+            patientEmail: appointmentData.patientEmail || 'N/A', // Usar el email guardado en la cita
             patientId: appointmentData.patientUid,
           });
         }
@@ -60,7 +47,7 @@ export default function AdminAppointmentsPage() {
           toast({
             variant: "destructive",
             title: "Error al cargar datos",
-            description: "No se pudieron combinar los perfiles y las citas.",
+            description: "No se pudieron procesar las citas.",
           });
       } finally {
         setLoading(false);
@@ -95,3 +82,5 @@ export default function AdminAppointmentsPage() {
     </div>
   )
 }
+
+    

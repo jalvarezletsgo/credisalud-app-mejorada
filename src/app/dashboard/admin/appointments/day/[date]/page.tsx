@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
@@ -17,20 +18,37 @@ interface AppointmentWithPatient extends Appointment {
   patientProfile?: UserProfile;
 }
 
-// Función pura para obtener el mapa de perfiles
-const getProfilesMap = async (): Promise<Map<string, UserProfile>> => {
-  const profilesSnapshot = await getDocs(collection(db, 'profiles'));
-  const map = new Map<string, UserProfile>();
-  profilesSnapshot.forEach(doc => map.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile));
-  return map;
-};
-
 const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatient }) => {
   const router = useRouter();
+  const { toast } = useToast();
   // Defensa contra Timestamps inválidos
   const date = (appointment.appointmentDate instanceof Timestamp) ? appointment.appointmentDate.toDate() : null;
   
   if (!date || !isValid(date)) return null;
+
+  const handleCreateProposal = async () => {
+        if (!appointment.id) {
+             toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
+             return;
+        }
+
+        try {
+            const newProposalRef = await collection(db, "proposals").add({
+                appointmentId: appointment.id,
+                patientName: appointment.patientName,
+                patientUid: appointment.patientUid, // Guardamos el UID del paciente
+                doctorName: appointment.doctorName,
+                specialty: appointment.specialty,
+                status: 'draft',
+                createdAt: Timestamp.now(),
+            });
+            toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
+            router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
+        } catch (error) {
+            console.error("Error al crear la propuesta:", error);
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
+        }
+    };
 
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow">
@@ -58,8 +76,8 @@ const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatie
         <div className="space-y-2 md:text-right">
             <h3 className="font-semibold text-lg border-b pb-2">Acciones</h3>
             <div className="flex flex-col items-stretch space-y-2">
-                <Button size="sm" onClick={() => router.push(`/dashboard/admin/proposals/new?appointmentId=${appointment.id}`)}>
-                    <FileText className="w-4 h-4 mr-2" /> Enviar Presupuesto
+                <Button size="sm" onClick={handleCreateProposal}>
+                    <FileText className="w-4 h-4 mr-2" /> Agregar Presupuesto
                 </Button>
                 <Button variant="outline" size="sm">
                     <Edit className="w-4 h-4 mr-2" /> Editar Cita
@@ -107,30 +125,24 @@ export default function DayAppointmentsPage() {
         orderBy('appointmentDate', 'asc')
       );
 
-      // Obtenemos citas y perfiles en paralelo para más eficiencia
-      const [appointmentSnapshot, profilesMap] = await Promise.all([
-          getDocs(q), 
-          getProfilesMap()
-      ]);
+      const appointmentSnapshot = await getDocs(q);
 
       const appointmentsData: AppointmentWithPatient[] = appointmentSnapshot.docs
         .map(doc => {
           const appData = doc.data() as Appointment;
           
-          // Defensa contra datos corruptos
           if (!appData.appointmentDate || !(appData.appointmentDate instanceof Timestamp)) {
             console.warn(`Cita ${doc.id} omitida por fecha inválida.`);
             return null;
           }
 
-          const patientProfile = profilesMap.get(appData.patientUid);
           return {
             ...appData,
             id: doc.id,
-            patientProfile: patientProfile
+            // Ya no es necesario buscar el perfil, el nombre viene en la cita
           };
         })
-        .filter((app): app is AppointmentWithPatient => app !== null); // Filtramos los nulos
+        .filter((app): app is AppointmentWithPatient => app !== null); 
 
       setAppointments(appointmentsData);
     } catch (err: any) {
@@ -145,11 +157,11 @@ export default function DayAppointmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, toast]); // Dependencias estables
+  }, [selectedDate, toast]); 
 
   useEffect(() => {
     fetchAppointments();
-  }, [fetchAppointments]); // useEffect depende de la función memoizada
+  }, [fetchAppointments]);
 
   return (
     <div className="p-4 md:p-8">
@@ -186,3 +198,5 @@ export default function DayAppointmentsPage() {
     </div>
   );
 }
+
+    

@@ -8,7 +8,7 @@ import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid }
 import { es } from 'date-fns/locale';
 import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
+import type { Appointment as FirestoreAppointment } from '@/types';
 import { getUserCalendarEvents } from '../user-management/actions';
 
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -61,10 +61,16 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     const resource = event.resource as FirestoreAppointment & { type: 'firestore' };
 
     const handleCreateProposal = async () => {
+        if (!resource.id) {
+             toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
+             return;
+        }
+
         try {
             const newProposalRef = await addDoc(collection(db, "proposals"), {
                 appointmentId: resource.id,
                 patientName: resource.patientName,
+                patientUid: resource.patientUid, // Guardamos el UID del paciente
                 doctorName: resource.doctorName,
                 specialty: resource.specialty,
                 status: 'draft',
@@ -127,7 +133,8 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
         });
     };
 
-    const patientFullName = `${resource.patientName || ''} ${resource.patientLastName || ''}`.trim();
+    // CORRECCIÓN: Usar el patientName directamente del recurso
+    const patientFullName = resource.patientName || 'No disponible';
 
 
     return (
@@ -153,7 +160,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     {isEditing ? (
                         <Input id="patientName" name="patientName" value={ (editableResource as FirestoreAppointment)?.patientName || ''} onChange={handleInputChange} />
                     ) : (
-                        <p className="text-muted-foreground">{patientFullName || 'No disponible'}</p>
+                        <p className="text-muted-foreground">{patientFullName}</p>
                     )}
                 </div>
                 <div className="space-y-1">
@@ -294,14 +301,14 @@ export default function GlobalCalendarPage() {
             }
             
             // *** LA CORRECCIÓN CLAVE ***
-            // Construir el nombre completo a partir de los campos del documento de la cita.
-            const patientName = `${apt.patientName || ''} ${apt.patientLastName || ''}`.trim();
+            // Usar el nombre directamente del documento de la cita.
+            const patientName = apt.patientName || 'Cita sin nombre';
             
             return {
-                title: patientName || 'Cita sin nombre',
+                title: patientName,
                 start: aptDate,
                 end: new Date(aptDate.getTime() + 45 * 60000), 
-                resource: { ...apt, type: 'firestore' }, // No necesitamos añadir el nombre aquí, ya está en `apt`.
+                resource: { ...apt, type: 'firestore' },
             };
         }).filter(Boolean) as CalendarEvent[];
 
@@ -406,3 +413,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
