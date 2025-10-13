@@ -74,7 +74,7 @@ export default function ScheduleAppointmentPage() {
         // El `user.uid` ahora es el del usuario suplantado, no el del admin.
         const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod, paymentReference?: string } = {
             patientUid: user.uid, // ¡ESTA ES LA CORRECCIÓN CLAVE!
-            patientName: userProfile.nombre || 'No especificado',
+            patientName: `${userProfile.nombre || ''} ${userProfile.apellido || ''}`.trim(),
             patientLastName: userProfile.apellido || 'No especificado',
             patientEmail: user.email || 'No especificado',
             patientPhone: userProfile.telefono || 'No especificado',
