@@ -1,21 +1,23 @@
-
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, UserProfile } from '@/types';
-import { format, parseISO, startOfDay, endOfDay } from 'date-fns';
+import { format, parseISO, startOfDay, endOfDay, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Calendar, User, Phone, Clock, MapPin, Tag, Edit, Trash2, FileText, ChevronLeft } from 'lucide-react';
+import { Calendar, User, Phone, Clock, MapPin, Tag, Edit, Trash2, FileText, ChevronLeft, HeartPulse } from 'lucide-react';
+import { useToast } from "@/components/ui/use-toast";
+
 
 interface AppointmentWithPatient extends Appointment {
   patientProfile?: UserProfile;
 }
 
+// Función pura para obtener el mapa de perfiles
 const getProfilesMap = async (): Promise<Map<string, UserProfile>> => {
   const profilesSnapshot = await getDocs(collection(db, 'profiles'));
   const map = new Map<string, UserProfile>();
@@ -25,9 +27,10 @@ const getProfilesMap = async (): Promise<Map<string, UserProfile>> => {
 
 const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatient }) => {
   const router = useRouter();
-  const date = (appointment.appointmentDate as Timestamp)?.toDate();
+  // Defensa contra Timestamps inválidos
+  const date = (appointment.appointmentDate instanceof Timestamp) ? appointment.appointmentDate.toDate() : null;
   
-  if (!date) return null;
+  if (!date || !isValid(date)) return null;
 
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow">
@@ -55,7 +58,7 @@ const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatie
         <div className="space-y-2 md:text-right">
             <h3 className="font-semibold text-lg border-b pb-2">Acciones</h3>
             <div className="flex flex-col items-stretch space-y-2">
-                <Button size="sm">
+                <Button size="sm" onClick={() => router.push(`/dashboard/admin/proposals/new?appointmentId=${appointment.id}`)}>
                     <FileText className="w-4 h-4 mr-2" /> Enviar Presupuesto
                 </Button>
                 <Button variant="outline" size="sm">
@@ -79,54 +82,79 @@ export default function DayAppointmentsPage() {
   
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
+
   const dateString = params.date as string;
+  
+  // Usamos useMemo para evitar que estas variables se recalculen en cada render
+  const selectedDate = useMemo(() => dateString ? parseISO(dateString) : null, [dateString]);
+  const formattedDate = useMemo(() => selectedDate ? format(selectedDate, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es }) : '', [selectedDate]);
 
-  const selectedDate = parseISO(dateString);
-  const formattedDate = format(selectedDate, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es });
+  const fetchAppointments = useCallback(async () => {
+    if (!selectedDate) return;
+    
+    setLoading(true);
+    setError(null);
 
-  useEffect(() => {
-    const fetchAppointments = async () => {
-      if (!dateString) return;
-      try {
-        setLoading(true);
-        const dayStart = startOfDay(selectedDate);
-        const dayEnd = endOfDay(selectedDate);
+    try {
+      const dayStart = startOfDay(selectedDate);
+      const dayEnd = endOfDay(selectedDate);
 
-        const q = query(
-          collection(db, 'appointments'),
-          where('appointmentDate', '>=', Timestamp.fromDate(dayStart)),
-          where('appointmentDate', '<=', Timestamp.fromDate(dayEnd)),
-          orderBy('appointmentDate', 'asc')
-        );
+      const q = query(
+        collection(db, 'appointments'),
+        where('appointmentDate', '>=', Timestamp.fromDate(dayStart)),
+        where('appointmentDate', '<=', Timestamp.fromDate(dayEnd)),
+        orderBy('appointmentDate', 'asc')
+      );
 
-        const [appointmentSnapshot, profilesMap] = await Promise.all([getDocs(q), getProfilesMap()]);
+      // Obtenemos citas y perfiles en paralelo para más eficiencia
+      const [appointmentSnapshot, profilesMap] = await Promise.all([
+          getDocs(q), 
+          getProfilesMap()
+      ]);
 
-        const appointmentsData: AppointmentWithPatient[] = appointmentSnapshot.docs.map(doc => {
+      const appointmentsData: AppointmentWithPatient[] = appointmentSnapshot.docs
+        .map(doc => {
           const appData = doc.data() as Appointment;
+          
+          // Defensa contra datos corruptos
+          if (!appData.appointmentDate || !(appData.appointmentDate instanceof Timestamp)) {
+            console.warn(`Cita ${doc.id} omitida por fecha inválida.`);
+            return null;
+          }
+
           const patientProfile = profilesMap.get(appData.patientUid);
           return {
             ...appData,
             id: doc.id,
             patientProfile: patientProfile
           };
-        });
+        })
+        .filter((app): app is AppointmentWithPatient => app !== null); // Filtramos los nulos
 
-        setAppointments(appointmentsData);
-      } catch (err) {
-        console.error("Error fetching day's appointments:", err);
-        setError('No se pudieron cargar las citas para este día.');
-      } finally {
-        setLoading(false);
-      }
-    };
+      setAppointments(appointmentsData);
+    } catch (err: any) {
+      console.error("Error fetching day's appointments:", err);
+      const errorMessage = 'No se pudieron cargar las citas para este día.';
+      setError(errorMessage);
+      toast({
+        variant: "destructive",
+        title: "Error de Carga",
+        description: err.message || errorMessage,
+      })
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedDate, toast]); // Dependencias estables
 
+  useEffect(() => {
     fetchAppointments();
-  }, [dateString, selectedDate]);
+  }, [fetchAppointments]); // useEffect depende de la función memoizada
 
   return (
     <div className="p-4 md:p-8">
       <div className="flex items-center mb-6">
-        <Button variant="outline" size="icon" onClick={() => router.back()} className="mr-4">
+        <Button variant="outline" size="icon" onClick={() => router.push('/dashboard/admin/calendar')} className="mr-4">
             <ChevronLeft className="h-4 w-4" />
         </Button>
         <div>
@@ -135,8 +163,14 @@ export default function DayAppointmentsPage() {
         </div>
       </div>
       
-      {loading && <p>Cargando citas...</p>}
-      {error && <p className="text-destructive">{error}</p>}
+      {loading && (
+        <div className="flex flex-col items-center justify-center text-center p-12 border rounded-lg bg-card">
+            <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
+            <p className="text-muted-foreground mt-4">Cargando citas...</p>
+        </div>
+      )}
+      
+      {error && <p className="text-destructive text-center p-8">{error}</p>}
 
       {!loading && !error && (
         appointments.length > 0 ? (
@@ -146,7 +180,7 @@ export default function DayAppointmentsPage() {
             ))}
           </div>
         ) : (
-          <p>No hay citas programadas para este día.</p>
+          <p className="text-center text-muted-foreground p-8">No hay citas programadas para este día.</p>
         )
       )}
     </div>
