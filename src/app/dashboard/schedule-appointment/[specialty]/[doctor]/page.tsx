@@ -43,18 +43,6 @@ export default function ScheduleAppointmentPage() {
     const [paymentImage, setPaymentImage] = useState<File | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    
-    // YA NO NECESITAMOS ESTE BLOQUE, userProfile viene del contexto
-    // const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-    // useEffect(() => {
-    //     const fetchProfile = async () => {
-    //         if (user?.uid) {
-    //             const profile = await getUserProfile(user.uid);
-    //             setUserProfile(profile);
-    //         }
-    //     };
-    //     fetchProfile();
-    // }, [user]);
 
     const handleConfirmAppointment = async () => {
         if (!user || !userProfile || !date || !selectedTime || !doctor || !specialtyName || !paymentMethod) {
@@ -77,7 +65,10 @@ export default function ScheduleAppointmentPage() {
         let appointmentStatus = "programada";
         if (paymentMethod === 'CrediSalud') {
             appointmentStatus = "clinic_payment_pending";
+        } else if (paymentMethod === 'Consultorio') {
+            appointmentStatus = "programada";
         }
+
 
         // CORRECCIÓN: Usamos el `userProfile` y `user` del contexto que ya está suplantado si es el caso
         const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod, paymentReference?: string } = {
