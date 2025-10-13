@@ -133,6 +133,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
         setUser(authUser);
+        // Usamos la función centralizada para obtener/crear el perfil
+        const profile = await getOrCreateUserProfile(authUser);
+        
         const unsubProfile = onSnapshot(doc(db, 'profiles', authUser.uid), (docSnap) => {
           if (docSnap.exists()) {
             const realProfile = { id: docSnap.id, ...docSnap.data() } as UserProfile;
@@ -194,7 +197,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signInWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      // Después de iniciar sesión, asegúrate de que el perfil exista.
+      await getOrCreateUserProfile(result.user);
       router.push('/dashboard');
     } catch (error) {
       console.error("Error during Google Sign-In: ", error);
@@ -204,7 +209,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signInWithEmail = async (email: string) => {
     const actionCodeSettings = {
-      url: `${window.location.origin}/login`,
+      url: `${window.location.origin}/dashboard`, // Redirigir al dashboard tras confirmar
       handleCodeInApp: true,
     };
     try {

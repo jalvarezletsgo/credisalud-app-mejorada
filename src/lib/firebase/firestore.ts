@@ -85,28 +85,6 @@ export const getAppointmentsForUser = async (userId: string) => {
 };
 
 /**
- * Obtiene el perfil de un usuario desde la colección 'profiles'.
- * @param userId - El UID del usuario.
- * @returns El perfil del usuario o null si no se encuentra.
- */
-export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
-    try {
-        const profileRef = doc(db, 'profiles', userId);
-        const docSnap = await getDoc(profileRef);
-
-        if (docSnap.exists()) {
-            return { id: docSnap.id, ...(docSnap.data() as Omit<UserProfile, 'id'>) };
-        } else {
-            console.log("No se encontró el perfil para el usuario:", userId);
-            return null;
-        }
-    } catch (error) {
-        console.error("Error al obtener el perfil del usuario:", error);
-        return null;
-    }
-}
-
-/**
  * Obtiene todas las citas y las combina con los nombres de los pacientes.
  * @returns Una lista de todas las citas con la información del paciente incrustada.
  */
