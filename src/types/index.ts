@@ -25,11 +25,12 @@ export interface Appointment {
   patientLastName: string;
   patientName: string;
   patientPhone?: string;
-  patientUid: string; // CORRECCIÓN DEFINITIVA: El campo correcto es patientUid
+  patientUid: string; 
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;
   status: AppointmentStatus | string;
+  googleEventId?: string; // ID del evento de Google Calendar
   // Campos que pueden no estar en todos los documentos
   paymentImageUrl?: string; 
 }
@@ -49,7 +50,13 @@ export interface UserProfile {
   createdAt: Timestamp;
   referrerId?: string; // ID de quien reifirió a este usuario
   progressStep?: number;
-  referralCode?: string; // --- AÑADIDO: Código de referido del usuario ---
+  referralCode?: string;
+  // Campos adicionales para el perfil del vendedor/usuario
+  maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
+  numberOfChildren?: number;
+  address?: string;
+  city?: string;
+  country?: string;
 }
 
 /**
@@ -58,5 +65,5 @@ export interface UserProfile {
 export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
-  patientId: string; // Este campo se mantendrá por compatibilidad temporal en algunas partes de la UI
+  patientId: string;
 }

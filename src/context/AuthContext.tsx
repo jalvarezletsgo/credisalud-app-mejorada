@@ -18,17 +18,17 @@ import { useRouter } from 'next/navigation';
 import { doc, setDoc, getDoc, onSnapshot, Timestamp } from 'firebase/firestore';
 import type { UserProfile } from '@/types';
 
-// El email del Super Administrador.
 const SUPER_ADMIN_EMAIL = 'presidencialetsgo@gmail.com';
 
-// --- INICIO: Generador de Código de Referido ---
-const generateReferralCode = (firstName: string, lastName: string): string => {
-  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+const generateReferralCode = (nombre: string): string => {
+  const nameParts = nombre.trim().split(/\s+/);
+  const initials = (nameParts.length > 1
+      ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`
+      : nombre.substring(0, 2)
+  ).toUpperCase();
   const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
   return `${initials}${randomPart}`;
 };
-// --- FIN: Generador de Código de Referido ---
-
 
 interface AuthContextType {
   user: User | null;
@@ -36,19 +36,18 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
-  impersonatedUser: UserProfile | null; // Estado para el usuario suplantado
-  signUp: (email: string, pass: string, firstName: string, lastName: string) => Promise<any>;
+  impersonatedUser: UserProfile | null;
+  signUp: (email: string, pass: string, nombre: string) => Promise<any>;
   signIn: (email: string, pass: string) => Promise<any>;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string) => Promise<void>;
   logOut: () => Promise<void>;
-  impersonateUser: (userToImpersonate: UserProfile) => void; // Función para iniciar suplantación
-  stopImpersonating: () => void; // Función para detener suplantación
+  impersonateUser: (userToImpersonate: UserProfile) => void;
+  stopImpersonating: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Función centralizada para obtener o crear un perfil de usuario.
 const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
   const profileRef = doc(db, 'profiles', user.uid);
   const docSnap = await getDoc(profileRef);
@@ -56,26 +55,19 @@ const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
   if (docSnap.exists()) {
     return { id: docSnap.id, ...docSnap.data() } as UserProfile;
   } else {
-    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
-    const lastName = lastNameParts.join(' ');
-    
-    // --- INICIO: Usar el generador al crear perfil ---
-    const referralCode = generateReferralCode(firstName, lastName);
-    const newUserProfile: UserProfile = {
-      id: user.uid,
+    const nombre = user.displayName || user.email?.split('@')[0] || 'Usuario Anónimo';
+    const referralCode = generateReferralCode(nombre);
+    const newUserProfile: Omit<UserProfile, 'id'> = {
       uid: user.uid,
       email: user.email!,
-      nombre: firstName || '',
-      apellido: lastName || '',
+      nombre: nombre,
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
       crediPulse: 10,
-      referralCode: referralCode, // Código generado añadido
+      referralCode: referralCode,
     };
-    // --- FIN: Usar el generador al crear perfil ---
-
     await setDoc(profileRef, newUserProfile);
-    return newUserProfile;
+    return { ...newUserProfile, id: user.uid };
   }
 };
 
@@ -88,7 +80,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null);
   const router = useRouter();
 
-  // --- LÓGICA DE SUPLANTACIÓN ---
   const impersonateUser = (userToImpersonate: UserProfile) => {
     if (isAdmin || isSuperAdmin) {
       setImpersonatedUser(userToImpersonate);
@@ -102,7 +93,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setImpersonatedUser(null);
     router.push('/dashboard/admin/user-management');
   };
-  // --- FIN LÓGICA DE SUPLANTACIÓN ---
 
   useEffect(() => {
     const handleMagicLinkSignIn = async () => {
@@ -133,7 +123,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
         setUser(authUser);
-        // Usamos la función centralizada para obtener/crear el perfil
         const profile = await getOrCreateUserProfile(authUser);
         
         const unsubProfile = onSnapshot(doc(db, 'profiles', authUser.uid), (docSnap) => {
@@ -156,35 +145,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUserProfile(null);
         setIsAdmin(false);
         setIsSuperAdmin(false);
-        setImpersonatedUser(null); // Limpiar suplantación al cerrar sesión
+        setImpersonatedUser(null);
         setLoading(false);
       }
     });
     return () => unsubscribe();
   }, [impersonatedUser]);
 
-  const signUp = async (email: string, pass: string, nombre: string, apellido: string) => {
+  const signUp = async (email: string, pass: string, nombre: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const user = userCredential.user;
     const profileRef = doc(db, "profiles", user.uid);
     
-    // --- INICIO: Usar el generador en el registro ---
-    const referralCode = generateReferralCode(nombre, apellido);
-    const newUserProfile: UserProfile = {
-      id: user.uid,
+    const referralCode = generateReferralCode(nombre);
+    const newUserProfile: Omit<UserProfile, 'id'> = {
       uid: user.uid,
       email: user.email!,
       nombre,
-      apellido,
       role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
       createdAt: Timestamp.now(),
       crediPulse: 25,
-      referralCode, // Código generado añadido
+      referralCode,
     };
-    // --- FIN: Usar el generador en el registro ---
 
     await setDoc(profileRef, newUserProfile);
-    setUserProfile(newUserProfile);
+    setUserProfile({ ...newUserProfile, id: user.uid });
     setIsAdmin(newUserProfile.role === 'admin' || newUserProfile.role === 'superadmin');
     setIsSuperAdmin(newUserProfile.role === 'superadmin');
     return userCredential;
@@ -198,7 +183,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const provider = new GoogleAuthProvider();
     try {
       const result = await signInWithPopup(auth, provider);
-      // Después de iniciar sesión, asegúrate de que el perfil exista.
       await getOrCreateUserProfile(result.user);
       router.push('/dashboard');
     } catch (error) {
@@ -209,7 +193,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signInWithEmail = async (email: string) => {
     const actionCodeSettings = {
-      url: `${window.location.origin}/dashboard`, // Redirigir al dashboard tras confirmar
+      url: `${window.location.origin}/dashboard`, 
       handleCodeInApp: true,
     };
     try {
@@ -223,32 +207,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logOut = async () => {
     await signOut(auth);
-    setImpersonatedUser(null); // Asegurarse de limpiar la suplantación
+    setImpersonatedUser(null); 
     router.push('/login');
   };
 
-  // --- INICIO CORRECCIÓN ESTRUCTURAL DE SUPLANTACIÓN ---
   const activeUserProfile = impersonatedUser || userProfile;
   
   const activeUser = impersonatedUser
     ? {
-        ...({} as User), // Empezar con un objeto User vacío para no heredar nada del admin
-        uid: impersonatedUser.uid, // UID del suplantado
+        ...({} as User),
+        uid: impersonatedUser.uid, 
         email: impersonatedUser.email,
-        displayName: `${impersonatedUser.nombre || ''} ${impersonatedUser.apellido || ''}`.trim(),
-        // Simular otras propiedades de User si son necesarias en otras partes de la app
-        providerId: 'password', // Simular un provider
+        displayName: impersonatedUser.nombre || '',
+        providerId: 'password', 
         photoURL: null,
         emailVerified: true,
       } as User
     : user;
-  // --- FIN CORRECCIÓN ESTRUCTURAL DE SUPLANTACIÓN ---
 
   const value = {
-    user: activeUser, // Devuelve el usuario activo (real o suplantado)
-    userProfile: activeUserProfile, // Devuelve el perfil activo
+    user: activeUser, 
+    userProfile: activeUserProfile, 
     loading,
-    isAdmin: !impersonatedUser && isAdmin, // Admin solo si no está suplantando
+    isAdmin: !impersonatedUser && isAdmin, 
     isSuperAdmin: !impersonatedUser && isSuperAdmin,
     impersonatedUser,
     signUp,

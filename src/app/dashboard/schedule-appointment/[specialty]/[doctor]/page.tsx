@@ -19,7 +19,7 @@ import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-
+import { syncGoogleCalendarEvent } from '@/app/dashboard/admin/user-management/actions';
 
 const availableTimes = ['15:00', '15:30', '16:00', '16:30', '17:00', '17:30'];
 
@@ -28,7 +28,6 @@ type PaymentMethod = 'CrediSalud' | 'Consultorio';
 export default function ScheduleAppointmentPage() {
     const params = useParams();
     const router = useRouter();
-    // CORRECCIÓN: Usamos user y userProfile del hook, que ahora manejan la suplantación
     const { user, userProfile } = useAuth();
     const specialtySlug = params.specialty as SpecialtySlug;
     const doctorId = params.doctor as string;
@@ -69,16 +68,11 @@ export default function ScheduleAppointmentPage() {
             appointmentStatus = "programada";
         }
 
-
-        // CORRECCIÓN DEFINITIVA: Usamos el `userProfile` y `user` del contexto que ya está suplantado si es el caso
-        // El `user.uid` ahora es el del usuario suplantado, no el del admin.
-        const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod, paymentReference?: string } = {
-            patientUid: user.uid, // ¡ESTA ES LA CORRECCIÓN CLAVE!
-            patientName: `${userProfile.nombre || ''} ${userProfile.apellido || ''}`.trim(),
-            patientLastName: userProfile.apellido || 'No especificado',
+        const appointmentData: NewAppointmentData & { paymentMethod: PaymentMethod; paymentReference?: string; } = {
+            patientUid: user.uid,
+            patientName: userProfile.nombre || 'Usuario Anónimo',
             patientEmail: user.email || 'No especificado',
             patientPhone: userProfile.telefono || 'No especificado',
-            selectedDoctorId: doctor.id,
             doctorName: doctor.name,
             specialty: specialtyName,
             selectedCity: doctor.city,
@@ -87,11 +81,23 @@ export default function ScheduleAppointmentPage() {
             consultationType: "presencial",
             status: appointmentStatus,
             paymentConfirmationNumber: paymentReference || "Pago en Consultorio",
+            paymentMethod: paymentMethod,
         };
 
         const result = await createAppointment(appointmentData, paymentImage);
 
-        if (result.success) {
+        if (result.success && result.id) {
+            const googleCalendarAppointment = {
+                id: result.id,
+                patientName: appointmentData.patientName,
+                doctorName: appointmentData.doctorName,
+                specialty: appointmentData.specialty,
+                appointmentDate: appointmentData.appointmentDate,
+            };
+            const googleEventResult = await syncGoogleCalendarEvent(googleCalendarAppointment);
+            if (!googleEventResult.success) {
+                console.error("Failed to sync appointment with Google Calendar:", googleEventResult.error);
+            }
             router.push('/dashboard/my-appointments');
         } else {
             setError(result.error || 'Ocurrió un error al crear la cita.');
@@ -115,7 +121,6 @@ export default function ScheduleAppointmentPage() {
 
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-7xl mx-auto p-4">
-            {/* Columna Izquierda: Resumen y Perfil */}
             <div className="lg:col-span-1 space-y-8">
                  <Card className="overflow-hidden shadow-lg">
                     <CardHeader>
@@ -157,7 +162,6 @@ export default function ScheduleAppointmentPage() {
                 </Card>
             </div>
 
-            {/* Columna Derecha: Agendamiento */}
             <div className="lg:col-span-2">
                 <h1 className="text-3xl font-bold">Agendar Consulta de Evaluación</h1>
                 <p className="text-muted-foreground mt-1 mb-6">Completa los siguientes pasos para confirmar tu cita.</p>

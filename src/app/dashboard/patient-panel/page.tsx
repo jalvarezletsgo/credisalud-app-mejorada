@@ -138,9 +138,9 @@ const ServiceMarketplace = () => (
 );
 
 export default function PatientPanelPage() {
-    const { user } = useAuth();
+    const { userProfile } = useAuth();
     
-    const progressStep = user?.progressStep ?? 1;
+    const progressStep = userProfile?.progressStep ?? 1;
 
     if (progressStep > 1) {
         return <CustomerProgressPanel currentStep={progressStep} />;

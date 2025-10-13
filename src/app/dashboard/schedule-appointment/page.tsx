@@ -2,7 +2,7 @@
 
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 // Importamos los iconos que usaremos para las especialidades reales
-import { Scissors, Stethoscope, Ear, Sparkles, Activity, HeartPulse } from 'lucide-react';
+import { Scissors, Stethoscope, Ear, Sparkles, Activity, HeartPulse, Bone } from 'lucide-react';
 import Link from 'next/link';
 // Importamos nuestra nueva función y el tipo para los slugs
 import { getAllSpecialties, SpecialtySlug } from '@/lib/doctors';
@@ -11,11 +11,15 @@ import React from 'react';
 // Creamos un mapa para asignar un icono a cada especialidad real
 const iconMap: Record<SpecialtySlug, React.JSX.Element> = {
   'cirugia-plastica': <Scissors className="h-8 w-8 text-primary" />,
-  'ginecologia-y-obstetricia': <HeartPulse className="h-8 w-8 text-primary" />, // Icono representativo
+  'ginecologia-y-obstetricia': <HeartPulse className="h-8 w-8 text-primary" />,
   'dermatologia': <Sparkles className="h-8 w-8 text-primary" />,
   'medicina-interna': <Activity className="h-8 w-8 text-primary" />,
   'pediatria': <Stethoscope className="h-8 w-8 text-primary" />,
   'otorrinolaringologia': <Ear className="h-8 w-8 text-primary" />,
+  'odontologia': <Stethoscope className="h-8 w-8 text-primary" />,
+  'urologia': <Stethoscope className="h-8 w-8 text-primary" />,
+  'traumatologia': <Bone className="h-8 w-8 text-primary" />,
+
 };
 
 export default function ScheduleAppointmentPage() {

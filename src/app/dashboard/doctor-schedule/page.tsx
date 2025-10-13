@@ -1,6 +1,6 @@
 'use client';
 
-import { useDashboard } from '../layout';
+import { useDashboard } from '@/context/DashboardContext';
 
 export default function DoctorSchedulePage() {
   const { viewRole } = useDashboard();

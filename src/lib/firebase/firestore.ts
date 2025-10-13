@@ -20,10 +20,10 @@ export interface NewAppointmentData {
   consultationType: string;
   doctorName: string;
   patientEmail: string;
-  patientLastName: string;
+  patientLastName?: string; // CAMPO Opcional para mantener consistencia
   patientName: string;
   patientPhone: string;
-  patientUid: string; // CORREGIDO: El campo correcto es patientUid
+  patientUid: string; 
   paymentConfirmationNumber: string;
   selectedCity: string;
   specialty: string;
@@ -39,7 +39,6 @@ export interface NewAppointmentData {
 export const createAppointment = async (appointmentData: any, paymentImageFile: File | null) => {
   try {
     let imageUrl = '';
-    // Si se proporciona una imagen, súbela a Firebase Storage
     if (paymentImageFile) {
       const storage = getStorage();
       const imageRef = ref(storage, `payment-proofs/${appointmentData.patientUid}/${Date.now()}_${paymentImageFile.name}`);
@@ -49,7 +48,7 @@ export const createAppointment = async (appointmentData: any, paymentImageFile: 
     
     const docRef = await addDoc(collection(db, 'appointments'), {
       ...appointmentData,
-      paymentImageUrl: imageUrl, // Guarda la URL de la imagen en Firestore
+      paymentImageUrl: imageUrl,
       createdAt: Timestamp.now(),
     });
     return { success: true, id: docRef.id };
@@ -69,7 +68,7 @@ export const getAppointmentsForUser = async (userId: string) => {
   try {
     const q = query(
       collection(db, 'appointments'),
-      where('patientUid', '==', userId), // CORREGIDO
+      where('patientUid', '==', userId), 
       orderBy('appointmentDate', 'desc')
     );
     const querySnapshot = await getDocs(q);
@@ -104,7 +103,7 @@ export const getAllAppointments = async (): Promise<{ success: boolean; data?: A
             const patientProfile = profilesMap.get(appointmentData.patientUid);
 
             const patientName = patientProfile 
-                ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() 
+                ? `${patientProfile.nombre || ''}`.trim() 
                 : 'Paciente Desconocido';
             
             return {
@@ -112,7 +111,7 @@ export const getAllAppointments = async (): Promise<{ success: boolean; data?: A
                 id: doc.id,
                 patientName: patientName,
                 patientEmail: patientProfile?.email || 'N/A',
-                patientId: appointmentData.patientUid, // Mapear Uid a Id para compatibilidad de la tabla
+                patientId: appointmentData.patientUid, 
             };
         });
 
@@ -123,5 +122,3 @@ export const getAllAppointments = async (): Promise<{ success: boolean; data?: A
         return { success: false, error: `No se pudieron cargar las citas. Detalle: ${errorMessage}` };
     }
 };
-
-    

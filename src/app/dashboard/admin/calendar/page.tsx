@@ -1,43 +1,42 @@
-
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views, NavigateAction } from 'react-big-calendar';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment } from '@/types';
-import { getUserCalendarEvents } from '../user-management/actions';
+import { syncGoogleCalendarEvent, getUserCalendarEvents } from '../user-management/actions';
 
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2 } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 
 const locales = { 'es': es };
-const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
+const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
 
 interface CalendarEvent extends BigCalendarEvent {
     resource: (FirestoreAppointment & { type: 'firestore' }) | { type: 'google', summary: string, [key: string]: any };
 }
 
 const getStatusColor = (status: string | undefined, type: 'firestore' | 'google') => {
-  if (type === 'google') return '#3b82f6'; // Azul para eventos de Google
-  if (!status) return '#6b7280'; // Gris por defecto
+  if (type === 'google') return '#3b82f6';
+  if (!status) return '#6b7280';
   switch (status) {
-    case 'confirmada': return '#10b981'; // Verde
-    case 'clinic_payment_pending': return '#f97316'; // Naranja
-    case 'cancelada': return '#ef4444'; // Rojo
-    case 'completada': return '#8b5cf6'; // Púrpura
-    default: return '#6b7280'; // Gris
+    case 'confirmada': return '#10b981';
+    case 'clinic_payment_pending': return '#f97316';
+    case 'cancelada': return '#ef4444';
+    case 'completada': return '#8b5cf6';
+    default: return '#6b7280';
   }
 };
 
@@ -45,32 +44,65 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     const router = useRouter();
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
 
     useEffect(() => {
         setEditableResource(event?.resource);
-        setIsEditing(false); // Siempre resetea a no-edición cuando el evento cambia
+        setIsEditing(false);
     }, [event]);
 
-    // **DEFENSA**: No renderizar nada si no es un evento de Firestore
     if (!event || !event.resource || event.resource.type !== 'firestore') {
         return null;
     }
     
-    // Ahora podemos castear con seguridad
     const resource = event.resource as FirestoreAppointment & { type: 'firestore' };
+
+    const handleSyncCalendar = async () => {
+        if (!resource?.id || !event?.start) {
+            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede sincronizar sin un ID de cita y una fecha." });
+            return;
+        }
+
+        setIsSyncing(true);
+
+        const appointmentToSync = {
+            id: resource.id,
+            patientName: resource.patientName,
+            doctorName: resource.doctorName,
+            specialty: resource.specialty,
+            appointmentDate: event.start,
+            googleEventId: resource.googleEventId,
+        };
+
+        const result = await syncGoogleCalendarEvent(appointmentToSync as any);
+
+        if (result.success && result.googleEventId) {
+            toast({
+                title: "Sincronización Exitosa",
+                description: `La cita ha sido ${resource.googleEventId ? 'actualizada' : 'creada'} en Google Calendar.`,
+            });
+            onClose();
+        } else {
+            toast({
+                variant: 'destructive',
+                title: "Error de Sincronización",
+                description: result.error || "Ocurrió un error inesperado.",
+            });
+        }
+        setIsSyncing(false);
+    };
 
     const handleCreateProposal = async () => {
         if (!resource.id) {
              toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
              return;
         }
-
         try {
             const newProposalRef = await addDoc(collection(db, "proposals"), {
                 appointmentId: resource.id,
                 patientName: resource.patientName,
-                patientUid: resource.patientUid, // Guardamos el UID del paciente
+                patientUid: resource.patientUid,
                 doctorName: resource.doctorName,
                 specialty: resource.specialty,
                 status: 'draft',
@@ -87,8 +119,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     const handleUpdateAppointment = async () => {
         if (!editableResource || editableResource.type !== 'firestore' || !editableResource.id) return;
         const editableFirestoreResource = editableResource as FirestoreAppointment;
-
-
         const appointmentRef = doc(db, 'appointments', editableFirestoreResource.id);
         try {
             await updateDoc(appointmentRef, {
@@ -98,7 +128,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             });
             toast({ title: "Cita Actualizada", description: "Los detalles de la cita se han guardado." });
             setIsEditing(false);
-            onClose(); // Cierra el panel, la actualización en tiempo real hará el resto.
+            onClose();
         } catch (error) {
             console.error("Error al actualizar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar la cita." });
@@ -107,21 +137,13 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
 
     const handleDeleteAppointment = async () => {
         if (!resource.id) return;
-        
         try {
             await deleteDoc(doc(db, 'appointments', resource.id));
-            toast({
-                title: "Cita Eliminada",
-                description: "La cita ha sido eliminada permanentemente.",
-            });
-            onClose(); // Cierra el panel, la actualización en tiempo real hará el resto.
+            toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
+            onClose();
         } catch (error) {
             console.error("Error al eliminar la cita:", error);
-            toast({
-                variant: 'destructive',
-                title: "Error",
-                description: "No se pudo eliminar la cita."
-            });
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
     };
 
@@ -133,9 +155,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
         });
     };
 
-    // CORRECCIÓN: Usar el patientName directamente del recurso
     const patientFullName = resource.patientName || 'No disponible';
-
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
@@ -155,7 +175,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             </div>
 
             <div className="flex-grow space-y-4 overflow-y-auto pr-2">
-                <div className="space-y-1">
+                 <div className="space-y-1">
                     <Label htmlFor="patientName">Paciente</Label>
                     {isEditing ? (
                         <Input id="patientName" name="patientName" value={ (editableResource as FirestoreAppointment)?.patientName || ''} onChange={handleInputChange} />
@@ -190,7 +210,11 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing}>
+                 <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || isSyncing}>
+                    <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                    {isSyncing ? 'Sincronizando...' : (resource.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
+                </Button>
+                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
                     Agregar Presupuesto
                 </Button>
                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
@@ -198,7 +222,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 </Button>
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
-                         <Button variant="destructive" className="w-full" disabled={isEditing}>
+                         <Button variant="destructive" className="w-full" disabled={isEditing || isSyncing}>
                             <Trash2 className="h-4 w-4 mr-2" />
                             Eliminar Cita
                         </Button>
@@ -279,7 +303,6 @@ export default function GlobalCalendarPage() {
       }
   }, [toast]);
 
-  // Hook para la suscripción a Firestore
   useEffect(() => {
     setLoading(true);
     
@@ -290,18 +313,14 @@ export default function GlobalCalendarPage() {
             apt.id = doc.id;
             
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-                console.warn(`Cita de Firestore con ID ${apt.id} omitida por fecha inválida.`);
                 return null;
             }
             const aptDate = apt.appointmentDate.toDate();
             
             if (!isValid(aptDate)) {
-                console.warn(`Cita de Firestore con ID ${apt.id} omitida por conversión de fecha inválida.`);
                 return null;
             }
             
-            // *** LA CORRECCIÓN CLAVE ***
-            // Usar el nombre directamente del documento de la cita.
             const patientName = apt.patientName || 'Cita sin nombre';
             
             return {
@@ -313,7 +332,7 @@ export default function GlobalCalendarPage() {
         }).filter(Boolean) as CalendarEvent[];
 
         setFirestoreEvents(appointmentEvents);
-        setError(null); // Limpia errores previos si la carga es exitosa
+        setError(null);
         setLoading(false);
     }, (err) => {
         const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
@@ -325,7 +344,6 @@ export default function GlobalCalendarPage() {
     return () => unsubscribe();
   }, [toast]);
   
-  // Hook para los eventos de Google, se dispara solo cuando cambia el mes/vista
   useEffect(() => {
     fetchGoogleEvents(date);
   }, [date, fetchGoogleEvents]);
@@ -338,7 +356,7 @@ export default function GlobalCalendarPage() {
   
   const filteredEvents = useMemo(() => {
     if (!searchTerm) return allEvents;
-    return allEvents.filter(event => (event.title || '').toLowerCase().includes(searchTerm.toLowerCase()));
+    return allEvents.filter(event => String(event.title || '').toLowerCase().includes(searchTerm.toLowerCase()));
   }, [allEvents, searchTerm]);
 
   const handleSelectEvent = (event: CalendarEvent) => {
@@ -353,12 +371,10 @@ export default function GlobalCalendarPage() {
   };
 
   const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; action: 'select' | 'click' | 'doubleClick' }) => {
-    // ** LA SOLUCIÓN DEFINITIVA **
-    // Si la acción es un 'click' en una celda de día (no en una cita), redirige y detiene todo lo demás.
     if (slotInfo.action === 'click') {
         const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
         router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
-        return; // Detiene la ejecución para prevenir que onNavigate se dispare.
+        return;
     }
   }, [router]);
 
@@ -418,5 +434,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    

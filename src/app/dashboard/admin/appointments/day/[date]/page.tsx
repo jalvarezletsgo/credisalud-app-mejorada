@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp, orderBy, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, UserProfile } from '@/types';
 import { format, parseISO, startOfDay, endOfDay, isValid } from 'date-fns';
@@ -33,7 +33,8 @@ const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatie
         }
 
         try {
-            const newProposalRef = await collection(db, "proposals").add({
+            const proposalsCollection = collection(db, "proposals");
+            const newProposalRef = await addDoc(proposalsCollection, {
                 appointmentId: appointment.id,
                 patientName: appointment.patientName,
                 patientUid: appointment.patientUid, // Guardamos el UID del paciente

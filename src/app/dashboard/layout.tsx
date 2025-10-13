@@ -2,30 +2,15 @@
 'use client';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect, ReactNode, useState, createContext, useContext } from 'react';
+import { useEffect, ReactNode, useState } from 'react';
 import Link from 'next/link';
 import {
   HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-
-// --- Contexto y Hooks ---
-type Role = 'patient' | 'admin' | 'vendor' | 'doctor' | 'superadmin';
-const roleRootPaths: Record<Role, string> = {
-    admin: '/dashboard/financial-dashboard',
-    superadmin: '/dashboard/financial-dashboard',
-    patient: '/dashboard/patient-panel',
-    vendor: '/dashboard/vendor-panel',
-    doctor: '/dashboard/doctor-panel',
-};
-interface DashboardContextType { viewRole: Role; setViewRole: (role: Role) => void; }
-const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
-export const useDashboard = () => {
-  const context = useContext(DashboardContext);
-  if (!context) throw new Error('useDashboard must be used within a DashboardProvider');
-  return context;
-};
+import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
+import type { UserProfile } from '@/types';
 
 // --- Barra de Suplantación ---
 const ImpersonationBar = ({ adminName, stopImpersonating }: { adminName: string, stopImpersonating: () => void }) => (
@@ -84,8 +69,11 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
     { href: '/dashboard/my-plan', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Mi Plan de Pago' },
     { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
   ],
-  vendor: [{ href: '/dashboard/vendor-panel', icon: <Store className="mr-3 h-5 w-5" />, label: 'Panel de Vendedor' }],
-  doctor: [{ href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' }],
+  vendor: [
+    { href: '/dashboard/vendor-panel', icon: <Store className="mr-3 h-5 w-5" />, label: 'Panel de Vendedor' },
+    { href: '/dashboard/seller-profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' } 
+  ],
+  doctor: [{ href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' }]
 };
 
 
@@ -154,7 +142,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   const userName = userProfile.nombre || user.email?.split('@')[0] || 'Usuario';
-  let userRoleDisplay = userProfile.role;
+  let userRoleDisplay: string = userProfile.role;
   if (impersonatedUser) {
     userRoleDisplay = `Cliente (Suplantado)`;
   } else if (adminProfile?.role === 'superadmin') {

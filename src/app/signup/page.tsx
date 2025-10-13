@@ -10,11 +10,10 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Link from 'next/link';
 
 export default function SignUpPage() {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const { user, signUp } = useAuth();
   const router = useRouter();
 
@@ -32,9 +31,12 @@ export default function SignUpPage() {
       setError('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
+    if (!nombre.trim()) {
+      setError('Por favor, ingresa tu nombre completo.');
+      return;
+    }
     try {
-      await signUp(email, password, firstName, lastName);
-      // The useEffect will handle the redirection
+      await signUp(email, password, nombre);
     } catch (err: any) {
        let errorMessage = 'Error al crear la cuenta. Inténtalo de nuevo.';
       if (err.code === 'auth/email-already-in-use') {
@@ -56,29 +58,16 @@ export default function SignUpPage() {
         </CardHeader>
         <form onSubmit={handleSignUp}>
           <CardContent className="space-y-4">
-            <div className='grid grid-cols-2 gap-4'>
-                <div className="space-y-2">
-                <Label htmlFor="firstName">Nombre</Label>
-                <Input
-                    id="firstName"
-                    type="text"
-                    placeholder="Juan"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    required
-                />
-                </div>
-                 <div className="space-y-2">
-                <Label htmlFor="lastName">Apellido</Label>
-                <Input
-                    id="lastName"
-                    type="text"
-                    placeholder="Pérez"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    required
-                />
-                </div>
+            <div className="space-y-2">
+              <Label htmlFor="nombre">Nombre Completo</Label>
+              <Input
+                id="nombre"
+                type="text"
+                placeholder="Juan Pérez"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                required
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Correo Electrónico</Label>

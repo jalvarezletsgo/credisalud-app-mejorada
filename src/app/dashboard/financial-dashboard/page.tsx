@@ -1,6 +1,6 @@
 'use client';
 
-import { useDashboard } from '../layout'; // Asumiendo que el layout provee este hook
+import { useDashboard } from '@/context/DashboardContext'; // Asumiendo que el layout provee este hook
 
 export default function FinancialDashboardPage() {
   const { viewRole } = useDashboard(); // Obtener el rol actual de la vista

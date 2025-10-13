@@ -15,16 +15,12 @@ export default function ProfilePage() {
         <Card>
         <CardHeader className="text-center">
             <UserIcon className="mx-auto h-16 w-16 mb-4 p-3 rounded-full bg-primary/10 text-primary" />
-            <CardTitle>{userProfile.firstName} {userProfile.lastName}</CardTitle>
+            <CardTitle>{userProfile.nombre}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
             <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">Nombre</p>
-            <p className="font-semibold">{userProfile.firstName}</p>
-            </div>
-            <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">Apellido</p>
-            <p className="font-semibold">{userProfile.lastName}</p>
+            <p className="text-sm font-medium text-muted-foreground">Nombre Completo</p>
+            <p className="font-semibold">{userProfile.nombre}</p>
             </div>
             <div className="space-y-1">
             <p className="text-sm font-medium text-muted-foreground">Correo Electrónico</p>
