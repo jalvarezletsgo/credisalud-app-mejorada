@@ -82,3 +82,10 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* CORRECCIÓN PARA OCULTAR ETIQUETAS "mes" y "año" EN EL CALENDARIO */
+@layer components {
+  .rdp-caption_dropdowns .rdp-vhidden {
+    @apply hidden;
+  }
+}
