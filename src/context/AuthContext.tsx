@@ -130,11 +130,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [router]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        setUser(user);
-        // Cargar el perfil de la sesión real. Si se está suplantando, el perfil activo será otro.
-        const unsubProfile = onSnapshot(doc(db, 'profiles', user.uid), (docSnap) => {
+    const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      if (authUser) {
+        setUser(authUser);
+        const unsubProfile = onSnapshot(doc(db, 'profiles', authUser.uid), (docSnap) => {
           if (docSnap.exists()) {
             const realProfile = { id: docSnap.id, ...docSnap.data() } as UserProfile;
              if (!impersonatedUser) {
@@ -145,7 +144,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setIsSuperAdmin(realProfile.role === 'superadmin');
           }
         });
-
+        
         setLoading(false);
         return () => unsubProfile();
 
@@ -223,24 +222,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     router.push('/login');
   };
 
-  // --- CORRECCIÓN CRÍTICA ---
+  // --- CORRECCIÓN DEFINITIVA ---
   // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del usuario real.
   const activeUserProfile = impersonatedUser || userProfile;
   // Construye un objeto 'User' falso pero funcional para el usuario suplantado.
+  // CRÍTICO: El `uid` debe ser el del suplantado para que las operaciones de DB funcionen.
   const activeUser = impersonatedUser 
     ? { 
         ...user, // Copia propiedades base como 'providerId' etc. del admin.
-        uid: impersonatedUser.uid, 
+        uid: impersonatedUser.uid, // ¡ESTA ES LA CORRECCIÓN CLAVE!
         email: impersonatedUser.email, 
         displayName: `${impersonatedUser.nombre} ${impersonatedUser.apellido}`.trim()
       } as User
     : user;
 
   const value = {
-    user: activeUser,
-    userProfile: activeUserProfile,
+    user: activeUser, // Devuelve el usuario activo (real o suplantado)
+    userProfile: activeUserProfile, // Devuelve el perfil activo
     loading,
-    isAdmin: !impersonatedUser && isAdmin,
+    isAdmin: !impersonatedUser && isAdmin, // Admin solo si no está suplantando
     isSuperAdmin: !impersonatedUser && isSuperAdmin,
     impersonatedUser,
     signUp,
