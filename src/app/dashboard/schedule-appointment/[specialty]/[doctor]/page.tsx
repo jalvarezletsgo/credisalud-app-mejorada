@@ -12,7 +12,7 @@ import { Timestamp } from 'firebase/firestore';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { UserProfile } from '@/types';
-import { Hospital, CreditCard, CalendarIcon, Clock, Upload, Banknote } from 'lucide-react';
+import { Hospital, CreditCard, Calendar as CalendarIcon, Clock, Upload, Banknote } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { es } from 'date-fns/locale';
 import { format } from 'date-fns';
@@ -165,7 +165,7 @@ export default function ScheduleAppointmentPage() {
                 <div className="space-y-8">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Paso 1: Elige una fecha</CardTitle>
+                            <CardTitle>Paso 2: Elige una fecha</CardTitle>
                         </CardHeader>
                         <CardContent>
                              <Calendar
@@ -184,7 +184,7 @@ export default function ScheduleAppointmentPage() {
 
                     <Card>
                          <CardHeader>
-                            <CardTitle>Paso 2: Elige una hora</CardTitle>
+                            <CardTitle>Paso 3: Elige una hora</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
@@ -205,7 +205,7 @@ export default function ScheduleAppointmentPage() {
                     
                     <Card>
                         <CardHeader>
-                            <CardTitle>Paso 3: Elige tu forma de pago</CardTitle>
+                            <CardTitle>Paso 4: Elige tu forma de pago</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
