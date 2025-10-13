@@ -227,19 +227,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     router.push('/login');
   };
 
-  // --- CORRECCIÓN DEFINITIVA ---
-  // Si hay un usuario suplantado, el contexto devuelve sus datos. Si no, los del usuario real.
+  // --- INICIO CORRECCIÓN ESTRUCTURAL DE SUPLANTACIÓN ---
   const activeUserProfile = impersonatedUser || userProfile;
-  // Construye un objeto 'User' falso pero funcional para el usuario suplantado.
-  // CRÍTICO: El `uid` debe ser el del suplantado para que las operaciones de DB funcionen.
-  const activeUser = impersonatedUser 
-    ? { 
-        ...user, // Copia propiedades base como 'providerId' etc. del admin.
-        uid: impersonatedUser.uid, // ¡ESTA ES LA CORRECCIÓN CLAVE!
-        email: impersonatedUser.email, 
-        displayName: `${impersonatedUser.nombre} ${impersonatedUser.apellido}`.trim()
+  
+  const activeUser = impersonatedUser
+    ? {
+        ...({} as User), // Empezar con un objeto User vacío para no heredar nada del admin
+        uid: impersonatedUser.uid, // UID del suplantado
+        email: impersonatedUser.email,
+        displayName: `${impersonatedUser.nombre || ''} ${impersonatedUser.apellido || ''}`.trim(),
+        // Simular otras propiedades de User si son necesarias en otras partes de la app
+        providerId: 'password', // Simular un provider
+        photoURL: null,
+        emailVerified: true,
       } as User
     : user;
+  // --- FIN CORRECCIÓN ESTRUCTURAL DE SUPLANTACIÓN ---
 
   const value = {
     user: activeUser, // Devuelve el usuario activo (real o suplantado)
