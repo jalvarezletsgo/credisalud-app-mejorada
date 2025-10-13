@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
+import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views, NavigateAction } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { collection, onSnapshot, getDocs, Timestamp, query, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -352,9 +352,14 @@ export default function GlobalCalendarPage() {
     }
   };
 
-  const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; }) => {
-    const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
-    router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
+  const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; action: 'select' | 'click' | 'doubleClick' }) => {
+    // ** LA SOLUCIÓN DEFINITIVA **
+    // Si la acción es un 'click' en una celda de día (no en una cita), redirige y detiene todo lo demás.
+    if (slotInfo.action === 'click') {
+        const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
+        router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
+        return; // Detiene la ejecución para prevenir que onNavigate se dispare.
+    }
   }, [router]);
 
 
