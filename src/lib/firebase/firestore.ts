@@ -23,7 +23,7 @@ export interface NewAppointmentData {
   patientLastName: string;
   patientName: string;
   patientPhone: string;
-  patientUid: string; // CORREGIDO
+  patientUid: string; // CORREGIDO: El campo correcto es patientUid
   paymentConfirmationNumber: string;
   selectedCity: string;
   specialty: string;

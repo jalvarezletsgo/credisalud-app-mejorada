@@ -87,7 +87,6 @@ export default function ScheduleAppointmentPage() {
             consultationType: "presencial",
             status: appointmentStatus,
             paymentConfirmationNumber: paymentReference || "Pago en Consultorio",
-            paymentMethod: paymentMethod,
         };
 
         const result = await createAppointment(appointmentData, paymentImage);
