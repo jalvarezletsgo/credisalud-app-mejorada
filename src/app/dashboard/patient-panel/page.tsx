@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import CustomerProgressPanel from './customer-progress-panel';
 import Link from 'next/link';
+import Image from "next/image"; // Importar el componente Image de Next.js
 
 // --- INICIO: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
 const services = [
@@ -55,7 +56,7 @@ const services = [
         title: "Quirófanos",
         price: "Según procedimiento",
         description: "Acceso a instalaciones quirúrgicas de primer nivel.",
-        imageUrl: "/img/services/quirofano.jpg",
+        imageUrl: "/img/services/quirofanos.jpg", 
         slug: "quirofanos", 
     },
     {
@@ -82,14 +83,18 @@ const services = [
 ];
 // --- FIN: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
 
+// --- INICIO: ServiceCard CORREGIDO con next/image ---
 const ServiceCard = ({ service }: { service: typeof services[0] }) => (
     <Link href={`/dashboard/schedule-appointment/${service.slug}`}>
-        <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300 cursor-pointer h-full">
+        <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300 cursor-pointer h-full group">
             <div className="relative h-40 w-full">
-                <div
-                    className="absolute inset-0 bg-cover bg-center"
-                    style={{ backgroundImage: `url(${service.imageUrl})`, backgroundColor: '#e0e0e0' }}
-                ></div>
+                <Image
+                    src={service.imageUrl}
+                    alt={service.title}
+                    fill
+                    style={{ objectFit: 'cover' }}
+                    className="transition-transform duration-300 group-hover:scale-105"
+                />
             </div>
             <CardContent className="p-4">
                 <h3 className="text-lg font-semibold text-foreground">{service.title}</h3>
@@ -99,6 +104,7 @@ const ServiceCard = ({ service }: { service: typeof services[0] }) => (
         </Card>
     </Link>
 );
+// --- FIN: ServiceCard CORREGIDO con next/image ---
 
 const ServiceMarketplace = () => (
     <div className="w-full">
