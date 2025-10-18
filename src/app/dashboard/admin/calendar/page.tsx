@@ -150,7 +150,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             await deleteDoc(doc(db, 'appointments', resource.id));
             toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
             onClose();
-        } catch (error) => {
+        } catch (error) {
             console.error("Error al eliminar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
@@ -164,7 +164,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
         });
     };
 
-    // CORRECCIÓN: Usar el `patientName` del recurso, que ya es correcto.
     const patientFullName = resource.patientName || 'No disponible';
     const translatedStatus = statusTranslations[resource.status] || resource.status;
 
@@ -218,7 +217,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     <Label>Fecha</Label>
                     <p className="text-muted-foreground">{event.start ? format(event.start, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
                 </div>
-                {/* --- INICIO: NUEVOS CAMPOS --- */}
                 <div className="space-y-1">
                     <Label>Tipo de Consulta</Label>
                     <div className="flex items-center text-muted-foreground">
@@ -233,7 +231,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                         <p className="font-mono text-xs">{resource.id}</p>
                     </div>
                 </div>
-                {/* --- FIN: NUEVOS CAMPOS --- */}
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
@@ -350,7 +347,6 @@ export default function GlobalCalendarPage() {
             return null;
           }
 
-          // CORRECCIÓN: Usar directamente el patientName guardado en la cita.
           return {
             title: apt.patientName || 'Cita sin nombre',
             start: startDate,
@@ -468,5 +464,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
