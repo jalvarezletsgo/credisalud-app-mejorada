@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -108,7 +109,7 @@ export default function PatientPanelPage() {
     return (
         <div className="space-y-8">
             <div>
-                <h1 className="text-3xl font-bold">Bienvenido a tu Panel, {userName}</h1>
+                <h1 className="text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
                 <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
             </div>
 
