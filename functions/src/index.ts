@@ -8,29 +8,16 @@ admin.initializeApp();
 
 // --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
 // Se utilizan las credenciales proporcionadas para el entorno de desarrollo.
+// ADVERTENCIA: No uses credenciales hardcoded en producción. Usa Firebase secrets.
 const hardcodedEmailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
-    secure: true, // true para puerto 465
-    user: "citas@credisaludve.com",
-    pass: "Clinica*25",
+    secure: true, // true para puerto 465, false para otros
+    auth: {
+        user: "citas@credisaludve.com",
+        pass: "Clinica*25",
+    },
 };
-
-let transporter: nodemailer.Transporter;
-// Se verifica que la configuración no sea la de ejemplo antes de crear el transportador.
-if (hardcodedEmailConfig && hardcodedEmailConfig.host !== "smtp.example.com") {
-    transporter = nodemailer.createTransport({
-        host: hardcodedEmailConfig.host,
-        port: hardcodedEmailConfig.port,
-        secure: hardcodedEmailConfig.secure,
-        auth: {
-            user: hardcodedEmailConfig.user, 
-            pass: hardcodedEmailConfig.pass, 
-        },
-    });
-} else {
-    console.warn('La configuración de Nodemailer (SMTP) no está completa o sigue usando valores de ejemplo. Los correos no se enviarán. Por favor, edita functions/src/index.ts');
-}
 
 /**
  *  Esta es la Cloud Function que se activa cuando se crea una nueva cita.
@@ -39,8 +26,12 @@ if (hardcodedEmailConfig && hardcodedEmailConfig.host !== "smtp.example.com") {
 export const sendAppointmentConfirmationEmail = functions.firestore
   .document('appointments/{appointmentId}')
   .onCreate(async (snap, context) => {
+    
+    // 1. Crea el transportador de Nodemailer DENTRO de la función.
+    // Esto es más robusto que tener una variable global.
+    const transporter = nodemailer.createTransport(hardcodedEmailConfig);
 
-    // 1. Obtiene los datos de la cita recién creada.
+    // 2. Obtiene los datos de la cita recién creada.
     const appointmentData = snap.data();
     if (!appointmentData) {
       console.error('No se encontraron datos en la cita creada.');
@@ -53,13 +44,13 @@ export const sendAppointmentConfirmationEmail = functions.firestore
         return;
     }
 
-    // 2. Formatea los datos para que sean fáciles de leer en el correo.
+    // 3. Formatea los datos para que sean fáciles de leer en el correo.
     // CORRECCIÓN: La conversión de Timestamp en Cloud Functions es directa.
     const appointmentDate = appointmentData.appointmentDate.toDate();
     const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-    // 3. Construye el correo con la gamificación del CrediPulso.
+    // 4. Construye el correo con la gamificación del CrediPulso.
     const mailOptions = {
       from: { 
           name: 'CrediSalud', 
@@ -100,12 +91,8 @@ export const sendAppointmentConfirmationEmail = functions.firestore
       `,
     };
 
-    // 4. Envía el correo usando Nodemailer.
+    // 5. Envía el correo usando Nodemailer.
     try {
-        if (!transporter) {
-            console.error('Error: El transportador de Nodemailer no está configurado. El correo no puede ser enviado. Revisa las credenciales en functions/src/index.ts');
-            return;
-        }
         await transporter.sendMail(mailOptions);
         console.log(`Correo de confirmación de cita enviado exitosamente a ${patientEmail}`);
     } catch (error) {
