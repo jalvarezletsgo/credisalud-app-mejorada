@@ -127,6 +127,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
           "doctorInfo.consultationPrice": Number(editedUser.doctorInfo?.consultationPrice || 0),
           "doctorInfo.consultationStartHour": Number(editedUser.doctorInfo?.consultationStartHour || 8),
           "doctorInfo.consultationEndHour": Number(editedUser.doctorInfo?.consultationEndHour || 17),
+          "numberOfChildren": Number(editedUser.numberOfChildren || 0),
       });
 
       toast.promise(promise, {
@@ -151,6 +152,9 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
 
   const initials = getInitials(user.nombre || '', user.apellido || '');
   const isDoctor = editedUser.role === 'doctor';
+  const isPatient = editedUser.role === 'patient';
+  const isVendor = editedUser.role === 'vendor';
+
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
@@ -188,6 +192,50 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                     </div>
                 </CardContent>
             </Card>
+
+            {/* --- SECCIÓN DE PACIENTE O VENDEDOR --- */}
+            {(isPatient || isVendor) && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Información Personal Adicional</CardTitle>
+                  <CardDescription>Estos datos ayudan a completar el perfil del usuario.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <div className="space-y-1">
+                        <Label htmlFor="telefono">Teléfono</Label>
+                        <Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                   <div className="space-y-1">
+                        <Label htmlFor="address">Dirección</Label>
+                        <Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="city">Ciudad</Label>
+                        <Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="country">País</Label>
+                        <Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="maritalStatus">Estado Civil</Label>
+                        <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
+                            <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="soltero">Soltero/a</SelectItem>
+                                <SelectItem value="casado">Casado/a</SelectItem>
+                                <SelectItem value="divorciado">Divorciado/a</SelectItem>
+                                <SelectItem value="viudo">Viudo/a</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="numberOfChildren">Número de Hijos</Label>
+                        <Input type="number" id="numberOfChildren" name="numberOfChildren" value={editedUser.numberOfChildren || 0} onChange={handleInputChange} disabled={!isEditing || isPending} min="0"/>
+                    </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* --- SECCIÓN DE DOCTOR (CONDICIONAL) --- */}
             {isDoctor && (
@@ -247,7 +295,19 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
         <SheetFooter className="p-4 bg-background border-t flex justify-between items-center gap-2">
             <AlertDialog>
                 <AlertDialogTrigger asChild><Button variant="destructive" disabled={isEditing || isPending}>Eliminar Usuario</Button></AlertDialogTrigger>
-                <AlertDialogContent>{/* ... Delete Dialog Content ... */}</AlertDialogContent>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Esta acción no se puede deshacer. Esto eliminará permanentemente al
+                      usuario y todos sus datos asociados.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction>Sí, eliminar</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
             </AlertDialog>
             <div className="flex space-x-2">
                 {isEditing ? (
@@ -263,3 +323,5 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     </Sheet>
   );
 }
+
+    

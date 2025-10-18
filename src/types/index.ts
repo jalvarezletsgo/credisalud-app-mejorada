@@ -72,13 +72,20 @@ export interface UserProfile {
   progressStep?: number;
   referralCode?: string;
   imageUrl?: string | null; // Puede ser una URL o null
-  // Campos adicionales para el perfil del vendedor/usuario
+  
+  // --- Campos Adicionales para Paciente/Vendedor ---
+  address?: string;
+  city?: string;
+  country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
-  address?: string;
-  city?: string; // Ciudad de residencia del usuario en general
-  country?: string;
-  // Información específica del doctor
+  
+  // --- Campos Específicos de Paciente ---
+  edad?: string;
+  estatura?: string;
+  peso?: string;
+  
+  // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;
 }
 
@@ -91,3 +98,5 @@ export interface AppointmentWithPatient extends Appointment {
   patientEmail: string;
   patientId: string;
 }
+
+    
