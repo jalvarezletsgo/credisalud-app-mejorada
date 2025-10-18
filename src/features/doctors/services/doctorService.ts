@@ -7,20 +7,29 @@ import {
 } from '@/features/specialties/services/specialtyService';
 
 // --- Tipos de Datos (Reflejo de Firestore) ---
-
+// Estructura actualizada para coincidir con la info que me diste
 export interface DoctorProfile {
   id: string; // UID del documento
   nombre: string;
   apellido: string;
   email: string;
   role: 'doctor';
-  specialty: string; // Ej: "Urología"
+  specialty?: string; // Nombre completo, puede ser redundante con doctorInfo pero lo mantenemos por si acaso
   doctorInfo: {
     specialty: string;
     medicalLicense: string;
     consultationPrice: number;
     clinicAddress: string;
+    city: string; // Campo clave para la búsqueda por ciudad
     isActive: boolean;
+    consultationDays: string[];
+    consultationStartHour: number;
+    consultationEndHour: number;
+  };
+  googleCalendarEmail?: string;
+  socialMedia?: {
+    instagram?: string;
+    tiktok?: string;
   };
   imageUrl?: string;
 }
@@ -69,9 +78,8 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         apellido: data.apellido,
         email: data.email,
         role: 'doctor',
-        specialty: data.specialty,
         doctorInfo: data.doctorInfo,
-        imageUrl: data.imageUrl || '/logo.png',
+        imageUrl: data.imageUrl || '/logo.png', // Fallback a imagen por defecto
       } as DoctorProfile;
     });
 

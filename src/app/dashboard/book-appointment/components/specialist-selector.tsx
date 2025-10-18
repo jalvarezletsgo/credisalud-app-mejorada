@@ -62,12 +62,11 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       // The service function expects a specific string literal type, we cast it
       const { doctors } = await getDoctorsBySpecialty(specialtySlug as SpecialtySlug);
       
-      // 4. Extract unique city names from the list of doctors
-      // CORRECCIÓN: Usar 'clinicAddress' como si fuera solo la ciudad.
+      // 4. Extract unique city names from the list of doctors using doctorInfo.city
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfile) => {
-        if (doctor.doctorInfo?.clinicAddress) {
-          citySet.add(doctor.doctorInfo.clinicAddress);
+        if (doctor.doctorInfo?.city) { // CORRECCIÓN: Usar doctorInfo.city
+          citySet.add(doctor.doctorInfo.city);
         }
       });
 

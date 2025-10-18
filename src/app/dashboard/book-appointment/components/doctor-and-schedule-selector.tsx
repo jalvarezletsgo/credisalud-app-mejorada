@@ -8,7 +8,9 @@ import { format, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
-import { Clock, Loader2, User } from 'lucide-react';
+import { Clock, Loader2, User, Star } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
 
 // REAL DATA SERVICES
 import { getDoctorsBySpecialty, type DoctorProfile } from '@/features/doctors/services/doctorService';
@@ -24,7 +26,7 @@ interface DoctorAndScheduleSelectorProps {
 export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelect }: DoctorAndScheduleSelectorProps) => {
   // State for data and loading
   const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
-  const [isLoadingDoctors, setIsLoadingDoctors] = useState(false); // Inicia en false
+  const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
   const [doctorSchedule, setDoctorSchedule] = useState<DailySchedule[] | null>(null);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   
@@ -36,7 +38,6 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // 1. Fetch and filter doctors based on specialty and city
   useEffect(() => {
-    // Solo se ejecuta si specialtyId y cityId tienen valores
     if (!specialtyId || !cityId) {
         setDoctors([]);
         return;
@@ -45,7 +46,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       try {
         setIsLoadingDoctors(true);
         const { doctors: allDoctors } = await getDoctorsBySpecialty(specialtyId as SpecialtySlug);
-        const filtered = allDoctors.filter(doc => doc.doctorInfo.clinicAddress === cityId);
+        // CORRECCIÓN: Filtrar por el campo `doctorInfo.city`
+        const filtered = allDoctors.filter(doc => doc.doctorInfo.city === cityId);
         setDoctors(filtered);
       } catch (error) {
         console.error("Failed to fetch or filter doctors:", error);
@@ -103,13 +105,11 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // --- RENDER LOGIC ---
 
-  // Days the doctor is NOT available, for disabling them in the calendar
   const disabledDays: Matcher[] = doctorSchedule ? [
       { before: new Date() }, // Días pasados
       (day: Date) => {
           const dayStart = startOfDay(day);
           const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
-          // Deshabilita si no hay agenda para el día O si todos los slots están ocupados
           return !scheduleForDay || scheduleForDay.slots.every(slot => !slot.isAvailable);
       }
   ] : [{ before: new Date() }];
@@ -122,8 +122,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
             <LoadingIndicator text="Buscando doctores disponibles..." />
         ) : doctors.length > 0 ? (
             <>
-                {/* Stage 1: Doctor List */}
-                {!selectedDoctor && <DoctorList doctors={doctors} onSelect={handleDoctorSelect} />}
+                {/* Stage 1: Doctor Card List */}
+                {!selectedDoctor && <DoctorCardList doctors={doctors} onSelect={handleDoctorSelect} />}
                 
                 {/* Stage 2: Schedule for Selected Doctor */}
                 {selectedDoctor && (
@@ -165,18 +165,34 @@ const LoadingIndicator = ({ text }: { text: string }) => (
     </div>
 );
 
-const DoctorList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
+// NUEVO: Componente de Ficha de Doctor
+const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => (
+    <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
+        <CardContent className="flex p-4 gap-4">
+            <Image 
+                src={doctor.imageUrl || '/logo.png'} 
+                alt={`${doctor.nombre} ${doctor.apellido}`} 
+                width={80} 
+                height={80} 
+                className="rounded-lg bg-gray-200 object-cover" 
+            />
+            <div className="flex-grow">
+                <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
+                <p className="text-sm text-gray-500">{doctor.doctorInfo.specialty}</p>
+                <div className="flex items-center gap-1 mt-2 text-amber-500">
+                    <Star className="h-4 w-4 fill-amber-500" />
+                    <span className="font-bold text-sm">4.9</span>
+                    <span className="text-xs text-gray-400">(100+ evaluaciones)</span>
+                </div>
+            </div>
+        </CardContent>
+    </Card>
+);
+
+const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
         {doctors.map(doctor => (
-            <Card key={doctor.id} className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => onSelect(doctor)}>
-                <CardContent className="flex items-center p-4 gap-4">
-                    <Image src={doctor.imageUrl || '/logo.png'} alt={`${doctor.nombre} ${doctor.apellido}`} width={60} height={60} className="rounded-full bg-gray-200" />
-                    <div>
-                        <p className="font-semibold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
-                        <p className="text-sm text-gray-500">{doctor.doctorInfo.specialty}</p>
-                    </div>
-                </CardContent>
-            </Card>
+            <DoctorCard key={doctor.id} doctor={doctor} onSelect={() => onSelect(doctor)} />
         ))}
     </div>
 );
@@ -193,7 +209,7 @@ const ScheduleView = ({ doctor, selectedDay, onDaySelect, disabledDays, slots, s
                 className="rounded-md border"
                 disabled={disabledDays}
                 fromMonth={new Date()}
-                toMonth={new Date(new Date().setMonth(new Date().getMonth() + 2))} // Límite a los próximos 2 meses
+                toMonth={new Date(new Date().setMonth(new Date().getMonth() + 2))}
             />
         </div>
         <div className="flex-grow min-w-0">
