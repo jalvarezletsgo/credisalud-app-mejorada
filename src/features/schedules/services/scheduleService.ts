@@ -99,6 +99,9 @@ export async function getScheduleForDoctor(doctorId: string): Promise<DoctorSche
   if (doctor.nombre === 'Warner' && doctor.apellido === 'Martinez') {
       doctor.imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
   }
+   if (doctor.nombre === 'Luis' && doctor.apellido === 'Soto') {
+      doctor.imageUrl = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUzHVuVb5nOzjgLQgFRw0GKIYUPxea9qmw9Q&s';
+  }
 
   // 2. Generar la agenda para ese doctor
   const schedule = generateScheduleForDoctor(doctor);

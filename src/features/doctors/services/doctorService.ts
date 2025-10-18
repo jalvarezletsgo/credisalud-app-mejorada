@@ -76,9 +76,12 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       // Lógica de fallback para la imagen
       let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100';
 
-      // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
+      // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para los doctores especificados
       if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
+      }
+      if (data.nombre === 'Luis' && data.apellido === 'Soto') {
+        imageUrl = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUzHVuVb5nOzjgLQgFRw0GKIYUPxea9qmw9Q&s';
       }
 
       return {
@@ -127,9 +130,12 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     // Lógica de fallback para la imagen
     let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128';
     
-    // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
+    // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para los doctores especificados
     if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
+    }
+    if (data.nombre === 'Luis' && data.apellido === 'Soto') {
+        imageUrl = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUzHVuVb5nOzjgLQgFRw0GKIYUPxea9qmw9Q&s';
     }
 
     const doctor: DoctorProfile = {
