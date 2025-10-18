@@ -22,9 +22,10 @@ const generateReferralCode = (nombre: string): string => {
 /**
  * Obtiene el perfil de un usuario desde Firestore. Si no existe, lo crea.
  * @param user El objeto User de Firebase Auth.
+ * @param additionalData Datos adicionales para la creación, como el nombre del formulario de registro.
  * @returns Una promesa que resuelve con el perfil del usuario.
  */
-export const getOrCreateUserProfile = async (user: User): Promise<UserProfile> => {
+export const getOrCreateUserProfile = async (user: User, additionalData?: { nombre?: string }): Promise<UserProfile> => {
   const profileRef = doc(db, 'profiles', user.uid);
   const docSnap = await getDoc(profileRef);
 
@@ -34,13 +35,16 @@ export const getOrCreateUserProfile = async (user: User): Promise<UserProfile> =
   
   // El perfil no existe, así que lo creamos
   console.log(`Creando nuevo perfil para el usuario: ${user.uid}`);
-  const nombre = user.displayName || user.email?.split('@')[0] || 'Usuario Anónimo';
+  
+  // CORRECCIÓN: Usar el nombre del formulario de registro si está disponible, si no, usar los fallbacks.
+  const nombre = additionalData?.nombre || user.displayName || user.email?.split('@')[0] || 'Usuario Anónimo';
   const referralCode = generateReferralCode(nombre);
 
   const newUserProfile: Omit<UserProfile, 'id'> = {
     uid: user.uid,
     email: user.email!,
     nombre: nombre,
+    apellido: '', // Se inicializa vacío para que el usuario lo complete después.
     role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
     createdAt: Timestamp.now(),
     crediPulse: 10, // CrediPulso inicial por inicio de sesión social

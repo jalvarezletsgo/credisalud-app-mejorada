@@ -13,6 +13,7 @@ import {
 import { auth, db } from '@/lib/firebase/config';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import type { UserProfile } from '@/types';
+import { getOrCreateUserProfile } from '@/features/user/services/userService';
 
 // TODO: Mover a un archivo de utilidades más general en src/lib/utils.ts
 const generateReferralCode = (nombre: string): string => {
@@ -34,21 +35,10 @@ const SUPER_ADMIN_EMAIL = 'presidencialetsgo@gmail.com';
 export const signUpWithEmail = async (email: string, pass: string, nombre: string): Promise<UserCredential> => {
   const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
   const user = userCredential.user;
-  const profileRef = doc(db, "profiles", user.uid);
   
-  // Esta lógica de creación de perfil se moverá a userService.ts
-  const referralCode = generateReferralCode(nombre);
-  const newUserProfile: Omit<UserProfile, 'id'> = {
-    uid: user.uid,
-    email: user.email!,
-    nombre,
-    role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
-    createdAt: Timestamp.now(),
-    crediPulse: 25, // CrediPulso inicial por registro
-    referralCode,
-  };
+  // Ahora, la creación del perfil se delega a userService, pasando el nombre correcto.
+  await getOrCreateUserProfile(user, { nombre: nombre });
 
-  await setDoc(profileRef, newUserProfile);
   return userCredential;
 };
 
