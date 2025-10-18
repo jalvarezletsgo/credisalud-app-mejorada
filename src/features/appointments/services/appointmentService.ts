@@ -1,7 +1,7 @@
 
 import { db } from '@/lib/firebase/config';
 import { collection, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { syncGoogleCalendarEvent } from '@/app/dashboard/admin/user-management/actions';
+import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail } from '@/app/dashboard/admin/user-management/actions'; // IMPORTAMOS LA NUEVA FUNCIÓN
 
 // Importa los tipos de datos que necesitamos de otros servicios
 import { type DoctorProfile } from '@/features/doctors/services/doctorService';
@@ -24,11 +24,11 @@ export interface NewAppointmentData {
 }
 
 /**
- * Guarda una nueva cita en la colección 'appointments' de Firestore y la sincroniza con Google Calendar.
+ * Guarda una nueva cita en la colección 'appointments' de Firestore, envía un correo de confirmación y la sincroniza con Google Calendar.
  * 
  * @param data - Un objeto que contiene toda la información de la cita recopilada.
  * @returns El ID del documento de la cita recién creada.
- * @throws Si ocurre un error al escribir en la base de datos o al sincronizar.
+ * @throws Si ocurre un error al escribir en la base de datos o al enviar el correo.
  */
 export async function createAppointment(data: NewAppointmentData): Promise<string> {
   const { doctor, date, slot, cityId, consultationType, paymentMethod, patient } = data;
@@ -47,36 +47,48 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
   
   const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email?.split('@')[0] || 'Paciente Sin Nombre';
 
-  try {
-    const appointmentsCollection = collection(db, 'appointments');
+  // --- 1. PREPARAR DATOS ---
+  // Construye el objeto de la cita que se guardará en Firestore.
+  const newAppointmentDataForFirestore = {
+    appointmentDate: Timestamp.fromDate(slot.time),
+    consultationPrice: price,
+    consultationType: consultationType,
+    createdAt: serverTimestamp(),
+    doctorName: `${doctor.nombre} ${doctor.apellido}`,
+    doctorId: doctor.id,
+    patientEmail: patient.email,
+    patientName: patientFullName,
+    patientUid: patient.uid,
+    patientPhone: patient.telefono || '',
+    selectedCity: cityId,
+    specialty: doctor.doctorInfo.specialty,
+    status: status,
+    paymentConfirmationNumber: null,
+    paymentImageUrl: null,
+  };
 
-    // Construye el objeto de la cita que se guardará en Firestore.
-    // ESTE OBJETO ES EL QUE LEE LA CLOUD FUNCTION
-    const newAppointmentDataForFirestore = {
-      appointmentDate: Timestamp.fromDate(slot.time),
-      consultationPrice: price,
-      consultationType: consultationType,
-      createdAt: serverTimestamp(),
-      doctorName: `${doctor.nombre} ${doctor.apellido}`,
-      doctorId: doctor.id,
-      patientEmail: patient.email,
-      patientName: patientFullName, // La Cloud Function espera este campo
-      patientUid: patient.uid,
-      patientPhone: patient.telefono || '', // El teléfono es importante
-      selectedCity: cityId,
-      specialty: doctor.doctorInfo.specialty, // La Cloud Function espera 'specialty'
-      status: status,
-      paymentConfirmationNumber: null,
-      paymentImageUrl: null,
-    };
-    
+  try {
+    // --- 2. GUARDAR EN FIRESTORE ---
+    const appointmentsCollection = collection(db, 'appointments');
     const appointmentDoc = await addDoc(appointmentsCollection, newAppointmentDataForFirestore);
     console.log('Cita creada con éxito en Firestore con el ID:', appointmentDoc.id);
 
-    // --- INICIO AUTOMATIZACIÓN: Sincronizar con Google Calendar ---
-    console.log('Iniciando sincronización automática con Google Calendar...');
+    // --- 3. ENVIAR CORREO DE CONFIRMACIÓN (NUEVO) ---
+    console.log('Iniciando envío de correo de confirmación...');
+    const emailResult = await sendAppointmentConfirmationEmail({
+        ...newAppointmentDataForFirestore,
+        appointmentDate: newAppointmentDataForFirestore.appointmentDate.toDate(), // Convertir a Date para la función
+    });
     
-    // Preparamos los datos seguros para el evento del calendario
+    if (emailResult.success) {
+        console.log(`Correo de confirmación enviado exitosamente para cita ${appointmentDoc.id}`);
+    } else {
+        // Lanzamos un error si el correo falla para que el usuario sepa que algo salió mal.
+        throw new Error(`La cita se guardó, pero no se pudo enviar el correo: ${emailResult.error}`);
+    }
+
+    // --- 4. SINCRONIZAR CON GOOGLE CALENDAR (en segundo plano) ---
+    console.log('Iniciando sincronización con Google Calendar en segundo plano...');
     const calendarEventData = {
       id: appointmentDoc.id,
       patientName: patientFullName,
@@ -84,20 +96,19 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
       specialty: newAppointmentDataForFirestore.specialty,
       appointmentDate: newAppointmentDataForFirestore.appointmentDate,
     };
-
-    // La Cloud Function de GCal se ejecuta en segundo plano
     syncGoogleCalendarEvent(calendarEventData).then(result => {
         if (result.success) {
-            console.log(`Sincronización con Google Calendar para cita ${appointmentDoc.id} iniciada. Evento: ${result.googleEventId}`);
+            console.log(`Sincronización con Google Calendar para cita ${appointmentDoc.id} iniciada.`);
         } else {
-            console.error(`Error en la sincronización automática con Google Calendar para cita ${appointmentDoc.id}:`, result.error);
+            console.error(`Error en la sincronización con Google Calendar para cita ${appointmentDoc.id}:`, result.error);
         }
     });
     
     return appointmentDoc.id;
 
   } catch (error) {
-    console.error("Error al crear la cita en Firestore:", error);
-    throw new Error('No se pudo guardar la cita en la base de datos.');
+    console.error("Error durante el proceso de creación de la cita:", error);
+    // El error ahora puede venir de Firestore o del envío de correo.
+    throw new Error(error instanceof Error ? error.message : 'No se pudo completar el proceso de agendamiento.');
   }
 }

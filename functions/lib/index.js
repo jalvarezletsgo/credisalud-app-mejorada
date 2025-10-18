@@ -27,94 +27,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendAppointmentConfirmationEmail = void 0;
 const functions = __importStar(require("firebase-functions"));
 const admin = __importStar(require("firebase-admin"));
-const nodemailer = __importStar(require("nodemailer"));
-// Inicializa la conexión con la base de datos de Firebase
+// La función ya no es necesaria, la lógica se movió a una Server Action.
+// Dejamos el archivo vacío para deshabilitarla.
 admin.initializeApp();
-// --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
-// Se utilizan las credenciales proporcionadas para el entorno de desarrollo.
-// ADVERTENCIA: No uses credenciales hardcoded en producción. Usa Firebase secrets.
-const hardcodedEmailConfig = {
-    host: "mail.astrumweb.net",
-    port: 465,
-    secure: true, // true para puerto 465, false para otros
-    auth: {
-        user: "citas@credisaludve.com",
-        pass: "Clinica*25",
-    },
-};
-/**
- *  Esta es la Cloud Function que se activa cuando se crea una nueva cita.
- *  Escucha cualquier nuevo documento en la colección /appointments/{appointmentId}
- */
 exports.sendAppointmentConfirmationEmail = functions.firestore
     .document('appointments/{appointmentId}')
     .onCreate(async (snap, context) => {
-    // 1. Crea el transportador de Nodemailer DENTRO de la función.
-    // Esto es más robusto que tener una variable global.
-    const transporter = nodemailer.createTransport(hardcodedEmailConfig);
-    // 2. Obtiene los datos de la cita recién creada.
-    const appointmentData = snap.data();
-    if (!appointmentData) {
-        console.error('No se encontraron datos en la cita creada.');
-        return;
-    }
-    const patientEmail = appointmentData.patientEmail;
-    if (!patientEmail) {
-        console.error('La cita no tiene un correo de paciente. No se puede enviar la confirmación.');
-        return;
-    }
-    // 3. Formatea los datos para que sean fáciles de leer en el correo.
-    // CORRECCIÓN: La conversión de Timestamp en Cloud Functions es directa.
-    const appointmentDate = appointmentData.appointmentDate.toDate();
-    const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-    const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
-    // 4. Construye el correo con la gamificación del CrediPulso.
-    const mailOptions = {
-        from: {
-            name: 'CrediSalud',
-            address: 'citas@credisaludve.com'
-        },
-        to: patientEmail,
-        subject: `✅ ¡Tu Cita con ${appointmentData.doctorName} está Confirmada!`,
-        html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-            <div style="text-align: center; margin-bottom: 20px;">
-                <img src="https://firebasestorage.googleapis.com/v0/b/credipulso-b5863.appspot.com/o/logo.png?alt=media&token=e2384a51-93b5-419b-8531-e40854c6c518" alt="CrediSalud Logo" style="width: 150px;"/>
-            </div>
-            <h1 style="color: #2c3e50; text-align: center;">¡Cita Agendada con Éxito!</h1>
-            <p style="font-size: 16px;">Hola ${appointmentData.patientName},</p>
-            <p style="font-size: 16px;">Gracias por unirte a la comunidad CrediSalud. Hemos confirmado tu cita. Aquí están los detalles:</p>
-            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px;">
-                <p><strong>Doctor:</strong> ${appointmentData.doctorName}</p>
-                <p><strong>Especialidad:</strong> ${appointmentData.specialty}</p>
-                <p><strong>Fecha:</strong> ${formattedDate}</p>
-                <p><strong>Hora:</strong> ${formattedTime}</p>
-                <p><strong>Tipo:</strong> ${appointmentData.consultationType}</p>
-            </div>
-
-            <hr style="margin: 25px 0;">
-
-            <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                <h2 style="color: #3498db;">¡Felicidades! Has activado tu CrediPulso ❤️</h2>
-                <p style="font-size: 16px;">Tu CrediPulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
-                <p style="color: #7f8c8d; font-size: 14px;">
-                    <b>Asistir</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo tu pulso.
-                    <br>
-                    <b>No asistir</b> o cancelar a última hora restará <strong>-50 puntos</strong>.
-                </p>
-                <p style="margin-top: 15px; font-size: 14px;">Un CrediPulso saludable te da acceso a mejores condiciones de financiamiento y recompensas exclusivas.</p>
-                <a href="#" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Descubre más sobre CrediPulso</a>
-            </div>
-        </div>
-      `,
-    };
-    // 5. Envía el correo usando Nodemailer.
-    try {
-        await transporter.sendMail(mailOptions);
-        console.log(`Correo de confirmación de cita enviado exitosamente a ${patientEmail}`);
-    }
-    catch (error) {
-        console.error('Error al enviar el correo de confirmación con Nodemailer:', error);
-    }
+    console.log('Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.');
+    return;
 });
 //# sourceMappingURL=index.js.map
