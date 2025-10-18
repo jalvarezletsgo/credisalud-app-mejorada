@@ -84,6 +84,7 @@ export interface UserProfile {
   edad?: string;
   estatura?: string;
   peso?: string;
+  allergies?: string; // Nuevo campo para alergias
   
   // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;

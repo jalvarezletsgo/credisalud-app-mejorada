@@ -197,8 +197,8 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
             {(isPatient || isVendor) && (
               <Card>
                 <CardHeader>
-                  <CardTitle>Información Personal Adicional</CardTitle>
-                  <CardDescription>Estos datos ayudan a completar el perfil del usuario.</CardDescription>
+                  <CardTitle>Datos Personales</CardTitle>
+                  <CardDescription>Esta información ayuda a completar el perfil del usuario para una mejor atención.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    <div className="space-y-1">
@@ -206,7 +206,23 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                         <Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
                     </div>
                    <div className="space-y-1">
-                        <Label htmlFor="address">Dirección</Label>
+                        <Label htmlFor="edad">Edad (años)</Label>
+                        <Input id="edad" name="edad" value={editedUser.edad || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="estatura">Estatura (cm)</Label>
+                        <Input id="estatura" name="estatura" value={editedUser.estatura || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="peso">Peso (kg)</Label>
+                        <Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1 md:col-span-2">
+                        <Label htmlFor="allergies">Alergias</Label>
+                        <Input id="allergies" name="allergies" value={editedUser.allergies || ''} placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} />
+                    </div>
+                    <div className="space-y-1 md:col-span-2">
+                        <Label htmlFor="address">Dirección de Habitación</Label>
                         <Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
                     </div>
                     <div className="space-y-1">
@@ -323,5 +339,3 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     </Sheet>
   );
 }
-
-    
