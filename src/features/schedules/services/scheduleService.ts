@@ -97,7 +97,7 @@ export async function getScheduleForDoctor(doctorId: string): Promise<DoctorSche
 
   // REFUERZO: Doble chequeo aquí por si acaso, aunque ya debería venir del servicio.
   if (doctor.nombre === 'Warner' && doctor.apellido === 'Martinez') {
-      doctor.imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+      doctor.imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
   }
 
   // 2. Generar la agenda para ese doctor

@@ -78,7 +78,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
 
       // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
       if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
-        imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+        imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
       }
 
       return {
@@ -129,7 +129,7 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     
     // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
     if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
-        imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+        imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
     }
 
     const doctor: DoctorProfile = {
