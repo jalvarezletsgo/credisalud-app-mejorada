@@ -4,8 +4,10 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Gift, Share2, Copy, MessageCircle, Send, Mail, Facebook, Twitter } from 'lucide-react';
+import { Gift, Share2, Copy, MessageCircle, Send, Mail } from 'lucide-react';
 import Image from 'next/image';
+import { FaFacebook, FaTwitter, FaWhatsapp, FaTelegram, FaInstagram, FaTiktok } from 'react-icons/fa';
+
 
 export default function ReferPage() {
   const { user, userProfile } = useAuth();
@@ -62,6 +64,15 @@ export default function ReferPage() {
 
   const fullName = `${userProfile.nombre || ''} ${userProfile.apellido || ''}`.trim() || user.email;
 
+  const socialButtons = [
+    { name: 'WhatsApp', icon: <FaWhatsapp />, link: whatsappLink, className: 'bg-green-500 hover:bg-green-600' },
+    { name: 'Facebook', icon: <FaFacebook />, link: facebookLink, className: 'bg-blue-800 hover:bg-blue-900' },
+    { name: 'Telegram', icon: <FaTelegram />, link: telegramLink, className: 'bg-sky-500 hover:bg-sky-600' },
+    { name: 'Twitter', icon: <FaTwitter />, link: twitterLink, className: 'bg-gray-800 hover:bg-black' },
+    { name: 'Email', icon: <Mail className="h-4 w-4" />, link: mailLink, className: 'bg-gray-500 hover:bg-gray-600' }
+  ];
+
+
   return (
     <div className="container mx-auto p-4 md:p-8 max-w-4xl">
       <div className="flex items-center gap-4 mb-8">
@@ -75,9 +86,9 @@ export default function ReferPage() {
       <Card className="shadow-lg overflow-hidden">
         <div className="relative h-48 w-full">
             <Image 
-                src="https://picsum.photos/seed/finance-people/1200/400"
+                src="https://picsum.photos/seed/wellness-health/1200/400"
                 alt="Personas felices usando un servicio financiero de salud"
-                data-ai-hint="happy people credit"
+                data-ai-hint="health wellness"
                 fill
                 style={{ objectFit: 'cover' }}
             />
@@ -97,50 +108,32 @@ export default function ReferPage() {
         <CardContent>
             <div className="p-4 border rounded-lg bg-secondary/50">
                 <p className="text-secondary-foreground">
-                    ¡Únete a Credi-Salud con mi enlace y activa tu financiamiento para el bienestar que mereces!
+                    {shareMessage}
                 </p>
                 <a href={referralLink} target="_blank" rel="noopener noreferrer" className="text-primary font-semibold block mt-2 break-all">{referralLink}</a>
             </div>
         </CardContent>
-        <CardFooter className="flex flex-wrap gap-3">
-          <Button onClick={handleCopyLink} variant="outline">
-            <Copy className="mr-2 h-4 w-4" />
-            Copiar
-          </Button>
-          <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
-            <Button className="bg-green-500 hover:bg-green-600 text-white">
-                <MessageCircle className="mr-2 h-4 w-4" />
-                WhatsApp
-            </Button>
-          </a>
-           <a href={telegramLink} target="_blank" rel="noopener noreferrer">
-             <Button className="bg-sky-500 hover:bg-sky-600 text-white">
-                <Send className="mr-2 h-4 w-4" />
-                Telegram
-            </Button>
-          </a>
-           <a href={facebookLink} target="_blank" rel="noopener noreferrer">
-             <Button className="bg-blue-800 hover:bg-blue-900 text-white">
-                <Facebook className="mr-2 h-4 w-4" />
-                Facebook
-            </Button>
-          </a>
-          <a href={twitterLink} target="_blank" rel="noopener noreferrer">
-             <Button className="bg-gray-800 hover:bg-black text-white">
-                <Twitter className="mr-2 h-4 w-4" />
-                Twitter
-            </Button>
-          </a>
-          <a href={mailLink} target="_blank" rel="noopener noreferrer">
-             <Button variant="secondary">
-                <Mail className="mr-2 h-4 w-4" />
-                Email
-            </Button>
-          </a>
-           <Button onClick={handleNativeShare} variant="default">
-            <Share2 className="mr-2 h-4 w-4" />
-            Más Opciones
-          </Button>
+        <CardFooter className="flex flex-col gap-4 items-start">
+            <div className="flex flex-wrap gap-3">
+              {socialButtons.map(social => (
+                <a href={social.link} target="_blank" rel="noopener noreferrer" key={social.name}>
+                  <Button className={`${social.className} text-white`}>
+                    <span className="mr-2 h-4 w-4">{social.icon}</span>
+                    {social.name}
+                  </Button>
+                </a>
+              ))}
+            </div>
+             <div className="flex flex-wrap gap-3">
+                <Button onClick={handleCopyLink} variant="outline">
+                    <Copy className="mr-2 h-4 w-4" />
+                    Copiar Enlace
+                </Button>
+                 <Button onClick={handleNativeShare} variant="default">
+                    <Share2 className="mr-2 h-4 w-4" />
+                    Más Opciones (Instagram, TikTok...)
+                </Button>
+            </div>
         </CardFooter>
       </Card>
     </div>
