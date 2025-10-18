@@ -3,21 +3,21 @@ import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { 
   getAllSpecialties, 
+  getSpecialtyBySlug as getSpecialtyNameBySlug,
+  type Specialty,
   type SpecialtySlug 
 } from '@/features/specialties/services/specialtyService';
 
-// --- Tipos de Datos (Reflejo de Firestore) ---
-// Estructura actualizada para coincidir con la info que me diste
+// --- Tipos de Datos (Reflejo de Firestore según la "chuleta") ---
 export interface DoctorProfile {
   id: string; // UID del documento
   nombre: string;
   apellido: string;
   email: string;
   role: 'doctor';
-  city: string; // CORRECCIÓN: El campo city está en el nivel superior
+  city: string; // Campo de ciudad en el nivel superior
   doctorInfo: {
-    specialtySlug: SpecialtySlug; // Usaremos el slug para la consulta
-    specialty: string;
+    specialty: string; // Nombre completo de la especialidad
     medicalLicense: string;
     consultationPrice: number;
     clinicAddress: string;
@@ -25,6 +25,7 @@ export interface DoctorProfile {
     consultationDays: string[];
     consultationStartHour: number;
     consultationEndHour: number;
+    city: string; // También existe aquí, mantenemos consistencia
   };
   googleCalendarEmail?: string;
   socialMedia?: {
@@ -48,28 +49,27 @@ interface DoctorsBySpecialtyResponse {
  */
 export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   try {
-    // 1. Mapear slug a nombre de especialidad (para devolver el nombre amigable)
-    const specialties = await getAllSpecialties();
-    const targetSpecialty = specialties.find(s => s.slug === slug);
+    // 1. Obtener el nombre de la especialidad correspondiente al slug
+    const specialtyName = await getSpecialtyNameBySlug(slug);
 
-    if (!targetSpecialty) {
+    if (!specialtyName) {
       console.warn(`No se encontró una especialidad para el slug: ${slug}`);
       return { specialtyName: null, doctors: [] };
     }
 
-    // 2. Construir la consulta a Firestore usando el SLUG para robustez
+    // 2. Construir la consulta a Firestore usando el NOMBRE de la especialidad
     const profilesCollection = collection(db, 'profiles');
     const q = query(
       profilesCollection,
       where('role', '==', 'doctor'),
       where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialtySlug', '==', slug) // CORRECTO: Filtrar por slug
+      where('doctorInfo.specialty', '==', specialtyName) // CORRECCIÓN: Filtrar por el nombre
     );
 
     // 3. Ejecutar la consulta
     const querySnapshot = await getDocs(q);
 
-    // 4. Mapear los resultados
+    // 4. Mapear los resultados a la interfaz DoctorProfile
     const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
       const data = docSnapshot.data();
       return {
@@ -78,14 +78,18 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         apellido: data.apellido,
         email: data.email,
         role: 'doctor',
-        city: data.city, // CORRECCIÓN: Mapear el campo city del nivel superior
-        doctorInfo: data.doctorInfo,
-        imageUrl: data.imageUrl || '/logo.png', // Fallback a imagen por defecto
+        city: data.city, // Usar el campo city del nivel superior
+        doctorInfo: {
+            ...data.doctorInfo,
+            // Asegurarnos de que el precio sea un número
+            consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
+        },
+        imageUrl: data.imageUrl || '/logo.png',
       } as DoctorProfile;
     });
 
     return {
-      specialtyName: targetSpecialty.name,
+      specialtyName: specialtyName,
       doctors: filteredDoctors,
     };
 
@@ -117,8 +121,11 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
       apellido: data.apellido,
       email: data.email,
       role: 'doctor',
-      city: data.city, // CORRECCIÓN: Mapear el campo city del nivel superior
-      doctorInfo: data.doctorInfo,
+      city: data.city,
+      doctorInfo: {
+          ...data.doctorInfo,
+          consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
+      },
       imageUrl: data.imageUrl || '/logo.png',
     };
 
