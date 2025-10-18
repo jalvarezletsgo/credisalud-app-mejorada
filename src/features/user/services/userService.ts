@@ -22,10 +22,10 @@ const generateReferralCode = (nombre: string): string => {
 /**
  * Obtiene el perfil de un usuario desde Firestore. Si no existe, lo crea.
  * @param user El objeto User de Firebase Auth.
- * @param additionalData Datos adicionales para la creación, como el nombre del formulario de registro.
+ * @param additionalData Datos adicionales para la creación, como el nombre y apellido del formulario de registro.
  * @returns Una promesa que resuelve con el perfil del usuario.
  */
-export const getOrCreateUserProfile = async (user: User, additionalData?: { nombre?: string }): Promise<UserProfile> => {
+export const getOrCreateUserProfile = async (user: User, additionalData?: { nombre?: string, apellido?: string }): Promise<UserProfile> => {
   const profileRef = doc(db, 'profiles', user.uid);
   const docSnap = await getDoc(profileRef);
 
@@ -33,21 +33,32 @@ export const getOrCreateUserProfile = async (user: User, additionalData?: { nomb
     return { id: docSnap.id, ...docSnap.data() } as UserProfile;
   }
   
-  // El perfil no existe, así que lo creamos
   console.log(`Creando nuevo perfil para el usuario: ${user.uid}`);
   
-  // CORRECCIÓN: Usar el nombre del formulario de registro si está disponible, si no, usar los fallbacks.
-  const nombre = additionalData?.nombre || user.displayName || user.email?.split('@')[0] || 'Usuario Anónimo';
+  let nombre, apellido;
+
+  if (additionalData?.nombre) {
+    nombre = additionalData.nombre;
+    apellido = additionalData.apellido || '';
+  } else if (user.displayName) {
+    const nameParts = user.displayName.trim().split(/\s+/);
+    nombre = nameParts.shift() || '';
+    apellido = nameParts.join(' ');
+  } else {
+    nombre = user.email?.split('@')[0] || 'Usuario Anónimo';
+    apellido = '';
+  }
+
   const referralCode = generateReferralCode(nombre);
 
   const newUserProfile: Omit<UserProfile, 'id'> = {
     uid: user.uid,
     email: user.email!,
     nombre: nombre,
-    apellido: '', // Se inicializa vacío para que el usuario lo complete después.
+    apellido: apellido,
     role: user.email === SUPER_ADMIN_EMAIL ? 'superadmin' : 'patient',
     createdAt: Timestamp.now(),
-    crediPulse: 10, // CrediPulso inicial por inicio de sesión social
+    crediPulse: 10,
     referralCode: referralCode,
   };
   
@@ -69,7 +80,6 @@ export const getUserProfileStream = (uid: string, callback: (profile: UserProfil
             const profileData = { id: docSnap.id, ...docSnap.data() } as UserProfile;
             callback(profileData);
         } else {
-            // El perfil podría no existir inmediatamente después del registro, esto es normal.
             callback(null);
         }
     });

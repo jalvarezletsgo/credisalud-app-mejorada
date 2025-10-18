@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Link from 'next/link';
 
 export function SignUpForm() {
-  const [nombre, setNombre] = useState('');
+  const [fullName, setFullName] = useState(''); // Cambiado de 'nombre' a 'fullName'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -24,14 +24,14 @@ export function SignUpForm() {
       setError('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
-    if (!nombre.trim()) {
+    if (!fullName.trim()) {
       setError('Por favor, ingresa tu nombre completo.');
       return;
     }
     try {
-      await signUp(email, password, nombre);
-      // El listener de onAuthStateChanged en AuthContext se encargará de la redirección
-      router.push('/dashboard'); // O a una página de "completa tu perfil"
+      // La función signUp ahora se encargará de dividir el nombre
+      await signUp(email, password, fullName); 
+      router.push('/dashboard'); 
     } catch (err: any) {
       let errorMessage = 'Error al crear la cuenta. Inténtalo de nuevo.';
       if (err.code === 'auth/email-already-in-use') {
@@ -53,13 +53,13 @@ export function SignUpForm() {
       <form onSubmit={handleSignUp}>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="nombre">Nombre Completo</Label>
+            <Label htmlFor="fullName">Nombre Completo</Label> {/* Cambiado el htmlFor y el placeholder */}
             <Input
-              id="nombre"
+              id="fullName"
               type="text"
-              placeholder="Juan Pérez"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Ej: Juan Alvarez"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
               required
             />
           </div>

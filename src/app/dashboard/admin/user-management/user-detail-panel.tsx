@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/AuthContext';
 import { toast, Toaster } from 'react-hot-toast';
-import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse } from 'lucide-react';
+import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy } from 'lucide-react';
 import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { format } from 'date-fns';
@@ -130,10 +130,11 @@ const UserAppointmentsList = ({ user }: { user: UserProfile }) => {
 
 
 interface UserDetailPanelProps { user: UserProfile | null; isOpen: boolean; onClose: () => void; }
-const getInitials = (name: string) => {
-  if (!name) return 'SB';
-  const names = name.split(' ');
-  return names.length > 1 ? `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase() : name.substring(0, 2).toUpperCase();
+const getInitials = (name: string, lastName: string) => {
+  if (!name && !lastName) return 'SB';
+  const nameInitial = name ? name[0] : '';
+  const lastNameInitial = lastName ? lastName[0] : '';
+  return `${nameInitial}${lastNameInitial}`.toUpperCase();
 };
 
 // --- COMPONENTE PRINCIPAL DEL PANEL ---
@@ -152,9 +153,16 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
     }
   }, [user]);
 
+  const handleCopyCode = (code: string | undefined) => {
+    if (code) {
+      navigator.clipboard.writeText(code);
+      toast.success('Código de referido copiado al portapapeles.');
+    }
+  };
+
   if (!user) return null;
 
-  const initials = getInitials(user.nombre || user.apellido || '');
+  const initials = getInitials(user.nombre || '', user.apellido || '');
   
   const handleSave = () => {
      startTransition(() => {
@@ -233,7 +241,15 @@ export function UserDetailPanel({ user, isOpen, onClose }: UserDetailPanelProps)
                            <div className="space-y-1"><Label htmlFor="telefono">Teléfono</Label>{isEditing ? <Input id="telefono" name="telefono" value={editedUser.telefono} onChange={handleInputChange} disabled={isPending} /> : <p className="text-sm text-muted-foreground">{user.telefono}</p>}</div>
                            <div className="space-y-1"><Label>Correo Electrónico</Label><p className="text-sm text-muted-foreground">{user.email}</p></div>
                            {/* --- INICIO: Mostrar Código de Referido --- */}
-                           <div className="space-y-1 col-span-2"><Label>Código de Referido</Label><p className="text-sm font-mono text-muted-foreground">{user.referralCode || 'N/A'}</p></div>
+                           <div className="space-y-1 col-span-2">
+                             <Label>Código de Referido (ADN)</Label>
+                             <div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary">
+                                <p className="font-mono text-sm font-bold text-primary tracking-widest">{user.referralCode || 'N/A'}</p>
+                                <Button variant="ghost" size="icon" onClick={() => handleCopyCode(user.referralCode)}>
+                                    <Copy className="h-4 w-4" />
+                                </Button>
+                             </div>
+                           </div>
                            {/* --- FIN: Mostrar Código de Referido --- */}
                         </div>
                     </div>

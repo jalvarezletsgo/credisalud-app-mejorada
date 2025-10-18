@@ -32,12 +32,16 @@ const SUPER_ADMIN_EMAIL = 'presidencialetsgo@gmail.com';
 /**
  * Registra un nuevo usuario con correo/contraseña y crea su perfil en Firestore.
  */
-export const signUpWithEmail = async (email: string, pass: string, nombre: string): Promise<UserCredential> => {
+export const signUpWithEmail = async (email: string, pass: string, fullName: string): Promise<UserCredential> => {
   const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
   const user = userCredential.user;
   
-  // Ahora, la creación del perfil se delega a userService, pasando el nombre correcto.
-  await getOrCreateUserProfile(user, { nombre: nombre });
+  // Dividir el nombre completo en nombre y apellido
+  const nameParts = fullName.trim().split(/\s+/);
+  const nombre = nameParts.shift() || '';
+  const apellido = nameParts.join(' ');
+  
+  await getOrCreateUserProfile(user, { nombre, apellido });
 
   return userCredential;
 };
