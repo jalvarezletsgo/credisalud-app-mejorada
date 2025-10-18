@@ -45,15 +45,14 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     status = 'programada';
   }
   
-  // --- INICIO CORRECCIÓN: Construcción robusta del nombre del paciente ---
   const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email?.split('@')[0] || 'Paciente Sin Nombre';
-  // --- FIN CORRECCIÓN ---
 
   try {
     const appointmentsCollection = collection(db, 'appointments');
 
     // Construye el objeto de la cita que se guardará en Firestore.
-    const newAppointmentData = {
+    // ESTE OBJETO ES EL QUE LEE LA CLOUD FUNCTION
+    const newAppointmentDataForFirestore = {
       appointmentDate: Timestamp.fromDate(slot.time),
       consultationPrice: price,
       consultationType: consultationType,
@@ -61,16 +60,17 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
       doctorName: `${doctor.nombre} ${doctor.apellido}`,
       doctorId: doctor.id,
       patientEmail: patient.email,
-      patientName: patientFullName, // Usar el nombre completo construido
+      patientName: patientFullName, // La Cloud Function espera este campo
       patientUid: patient.uid,
+      patientPhone: patient.telefono || '', // El teléfono es importante
       selectedCity: cityId,
-      specialty: doctor.doctorInfo.specialty,
+      specialty: doctor.doctorInfo.specialty, // La Cloud Function espera 'specialty'
       status: status,
       paymentConfirmationNumber: null,
       paymentImageUrl: null,
     };
     
-    const appointmentDoc = await addDoc(appointmentsCollection, newAppointmentData);
+    const appointmentDoc = await addDoc(appointmentsCollection, newAppointmentDataForFirestore);
     console.log('Cita creada con éxito en Firestore con el ID:', appointmentDoc.id);
 
     // --- INICIO AUTOMATIZACIÓN: Sincronizar con Google Calendar ---
@@ -80,22 +80,19 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     const calendarEventData = {
       id: appointmentDoc.id,
       patientName: patientFullName,
-      doctorName: newAppointmentData.doctorName,
-      specialty: newAppointmentData.specialty,
-      appointmentDate: newAppointmentData.appointmentDate,
+      doctorName: newAppointmentDataForFirestore.doctorName,
+      specialty: newAppointmentDataForFirestore.specialty,
+      appointmentDate: newAppointmentDataForFirestore.appointmentDate,
     };
 
-    // Llamamos a la acción del servidor sin esperar a que termine, para no bloquear la UI.
-    // El manejo de errores de esta acción se hace en el lado del servidor.
+    // La Cloud Function de GCal se ejecuta en segundo plano
     syncGoogleCalendarEvent(calendarEventData).then(result => {
         if (result.success) {
             console.log(`Sincronización con Google Calendar para cita ${appointmentDoc.id} iniciada. Evento: ${result.googleEventId}`);
         } else {
             console.error(`Error en la sincronización automática con Google Calendar para cita ${appointmentDoc.id}:`, result.error);
-            // En un futuro, se podría registrar este fallo para reintentar más tarde.
         }
     });
-    // --- FIN AUTOMATIZACIÓN ---
     
     return appointmentDoc.id;
 
@@ -104,5 +101,3 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     throw new Error('No se pudo guardar la cita en la base de datos.');
   }
 }
-
-    
