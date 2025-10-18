@@ -78,6 +78,7 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
   ],
   doctor: [
     { href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' },
+    { href: '/dashboard/doctor-profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
     { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
   ]
 };

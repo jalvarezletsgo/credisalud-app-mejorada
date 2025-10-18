@@ -51,6 +51,7 @@ export interface UserProfile {
   referrerId?: string; // ID de quien reifirió a este usuario
   progressStep?: number;
   referralCode?: string;
+  imageUrl?: string | null; // Puede ser una URL o null
   // Campos adicionales para el perfil del vendedor/usuario
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;

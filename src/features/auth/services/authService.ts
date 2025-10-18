@@ -41,6 +41,7 @@ export const signUpWithEmail = async (email: string, pass: string, fullName: str
   const nombre = nameParts.shift() || '';
   const apellido = nameParts.join(' ');
   
+  // Usamos el photoURL del userCredential si existe (p.ej. de un proveedor social)
   await getOrCreateUserProfile(user, { nombre, apellido });
 
   return userCredential;

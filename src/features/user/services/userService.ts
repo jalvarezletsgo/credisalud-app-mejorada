@@ -1,5 +1,6 @@
 
-import { doc, getDoc, setDoc, Timestamp, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, onSnapshot, Unsubscribe, updateDoc } from 'firebase/firestore';
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { User } from 'firebase/auth';
 import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
@@ -60,6 +61,7 @@ export const getOrCreateUserProfile = async (user: User, additionalData?: { nomb
     createdAt: Timestamp.now(),
     crediPulse: 10,
     referralCode: referralCode,
+    imageUrl: user.photoURL || null, // Guardar la foto de perfil inicial si viene de Google
   };
   
   await setDoc(profileRef, newUserProfile);
@@ -85,4 +87,49 @@ export const getUserProfileStream = (uid: string, callback: (profile: UserProfil
     });
 
     return unsubscribe;
+};
+
+/**
+ * Sube una imagen de perfil a Firebase Storage y devuelve la URL pública.
+ * @param uid El ID del usuario para organizar el almacenamiento.
+ * @param file El archivo de imagen a subir.
+ * @returns La URL de descarga pública de la imagen.
+ */
+export const uploadProfilePicture = async (uid: string, file: File): Promise<string> => {
+    if (!uid || !file) {
+        throw new Error("Se requiere el ID de usuario y el archivo.");
+    }
+    
+    const storage = getStorage();
+    // Crear una referencia única para el archivo, sobreescribiendo si ya existe.
+    const imageRef = ref(storage, `profile-pictures/${uid}`);
+
+    try {
+        const snapshot = await uploadBytes(imageRef, file);
+        const downloadURL = await getDownloadURL(snapshot.ref);
+        return downloadURL;
+    } catch (error) {
+        console.error("Error al subir la imagen a Firebase Storage:", error);
+        throw new Error("No se pudo subir la imagen.");
+    }
+};
+
+/**
+ * Actualiza el campo imageUrl en el perfil de un usuario en Firestore.
+ * @param uid El ID del usuario.
+ * @param imageUrl La nueva URL de la imagen.
+ */
+export const updateUserProfileImage = async (uid: string, imageUrl: string): Promise<void> => {
+    if (!uid || !imageUrl) {
+        throw new Error("Se requiere el ID de usuario y la URL de la imagen.");
+    }
+    
+    const profileRef = doc(db, 'profiles', uid);
+
+    try {
+        await updateDoc(profileRef, { imageUrl: imageUrl });
+    } catch (error) {
+        console.error("Error al actualizar la URL de la imagen en Firestore:", error);
+        throw new Error("No se pudo actualizar el perfil con la nueva imagen.");
+    }
 };
