@@ -76,8 +76,12 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     // --- 3. ENVIAR CORREO DE CONFIRMACIÓN (NUEVO) ---
     console.log('Iniciando envío de correo de confirmación...');
     const emailResult = await sendAppointmentConfirmationEmail({
-        ...newAppointmentDataForFirestore,
-        appointmentDate: newAppointmentDataForFirestore.appointmentDate.toDate(), // Convertir a Date para la función
+        patientEmail: newAppointmentDataForFirestore.patientEmail,
+        patientName: newAppointmentDataForFirestore.patientName,
+        doctorName: newAppointmentDataForFirestore.doctorName,
+        specialty: newAppointmentDataForFirestore.specialty,
+        appointmentDate: newAppointmentDataForFirestore.appointmentDate.toDate(),
+        consultationType: newAppointmentDataForFirestore.consultationType,
     });
     
     if (emailResult.success) {
