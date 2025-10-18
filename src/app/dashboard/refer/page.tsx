@@ -87,9 +87,9 @@ export default function ReferPage() {
       <Card className="shadow-lg overflow-hidden">
         <div className="relative h-56 w-full">
             <Image 
-                src="https://picsum.photos/seed/community-growth/1200/400"
+                src="https://picsum.photos/seed/finance-people/1200/400"
                 alt="Una comunidad conectada y creciendo junta"
-                data-ai-hint="community growth"
+                data-ai-hint="finance people"
                 fill
                 style={{ objectFit: 'cover' }}
             />
@@ -138,4 +138,3 @@ export default function ReferPage() {
     </div>
   );
 }
-
