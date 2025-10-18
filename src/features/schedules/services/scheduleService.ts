@@ -62,8 +62,9 @@ function generateScheduleForDoctor(doctor: DoctorProfile): DailySchedule[] {
 
     if (availableDayIndexes.includes(dayIndex)) {
       for (let hour = startHour; hour < endHour; hour++) {
-        // En una app real, aquí se cruzaría con la colección de citas existentes
-        const isAvailable = Math.random() > 0.2; // 80% de probabilidad de que el slot esté libre
+        // CORRECCIÓN: Todos los horarios se marcan como disponibles por defecto.
+        // La lógica para verificar citas existentes se añadirá en el futuro.
+        const isAvailable = true; 
         dailySchedule.slots.push({
           time: add(date, { hours: hour }),
           isAvailable,
