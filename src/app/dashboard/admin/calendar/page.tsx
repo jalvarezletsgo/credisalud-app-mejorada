@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
@@ -305,45 +306,35 @@ export default function GlobalCalendarPage() {
 
   useEffect(() => {
     setLoading(true);
-    
     const q = query(collection(db, 'appointments'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const appointmentEvents = snapshot.docs.map(doc => {
-            const apt = doc.data() as FirestoreAppointment;
-            
-            // --- INICIO DE LA VALIDACIÓN DEFENSIVA ---
-            if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-                console.warn(`Cita (ID: ${doc.id}) omitida: 'appointmentDate' falta o no es un Timestamp.`);
-                return null;
-            }
-            const aptDate = apt.appointmentDate.toDate();
-            if (!isValid(aptDate)) {
-                console.warn(`Cita (ID: ${doc.id}) omitida: la fecha convertida no es válida.`);
-                return null;
-            }
-            // --- FIN DE LA VALIDACIÓN DEFENSIVA ---
-            
-            apt.id = doc.id;
-            const patientName = apt.patientName || 'Cita sin nombre';
-            
-            return {
-                title: patientName,
-                start: aptDate,
-                end: new Date(aptDate.getTime() + 45 * 60000), 
-                resource: { ...apt, type: 'firestore' },
-            };
-        }).filter((event): event is CalendarEvent => event !== null); // Filtramos los nulos para asegurar el tipado
-
+      try {
+        const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
+          const apt = doc.data() as FirestoreAppointment;
+          apt.id = doc.id;
+          return {
+            title: apt.patientName || 'Cita sin nombre',
+            start: (apt.appointmentDate as Timestamp).toDate(),
+            end: new Date((apt.appointmentDate as Timestamp).toDate().getTime() + 45 * 60000), // Duración de 45 min
+            resource: { ...apt, type: 'firestore' },
+          };
+        });
         setFirestoreEvents(appointmentEvents);
         setError(null);
+      } catch (err: any) {
+        const processingError = "No se pudieron procesar las citas. Verifica los datos en Firestore. " + (err.message || "");
+        setError(processingError);
+        toast({ variant: "destructive", title: "Error de Datos", description: processingError });
+      } finally {
         setLoading(false);
+      }
     }, (err) => {
-        const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
-        setError(firestoreError);
-        toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-        setLoading(false);
+      const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
+      setError(firestoreError);
+      toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+      setLoading(false);
     });
-    
+
     return () => unsubscribe();
   }, [toast]);
   
