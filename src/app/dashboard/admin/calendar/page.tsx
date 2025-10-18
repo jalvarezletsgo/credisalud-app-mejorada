@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { syncGoogleCalendarEvent } from '../user-management/actions';
@@ -326,44 +326,68 @@ export default function GlobalCalendarPage() {
   useEffect(() => {
     setLoading(true);
     const q = query(collection(db, 'appointments'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      let processingErrorOccurred = false;
-      const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
-        const apt = doc.data() as FirestoreAppointment;
+
+    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
+        let processingErrorOccurred = false;
         
-        if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
-          console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
-          processingErrorOccurred = true;
-          return null;
+        // 1. Obtener todos los perfiles de usuario una sola vez
+        const profilesMap = new Map<string, UserProfile>();
+        try {
+            const profilesSnapshot = await getDocs(collection(db, 'profiles'));
+            profilesSnapshot.forEach(doc => {
+                profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
+            });
+        } catch (profileError) {
+            console.error("Error crítico: no se pudieron cargar los perfiles de usuario.", profileError);
+            setError("No se pudieron cargar los perfiles de usuario, los nombres pueden no aparecer.");
         }
 
-        const startDate = apt.appointmentDate.toDate();
-        if (!isValid(startDate)) {
-          console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
-          processingErrorOccurred = true;
-          return null;
-        }
+        // 2. Procesar las citas
+        const appointmentEvents = appointmentSnapshot.docs.map(doc => {
+            const apt = doc.data() as FirestoreAppointment;
+            
+            if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
+                processingErrorOccurred = true;
+                return null;
+            }
 
-        return {
-          title: apt.patientName || 'Cita sin nombre',
-          start: startDate,
-          end: new Date(startDate.getTime() + 45 * 60000), // Duración de 45 min
-          resource: { ...apt, id: doc.id, type: 'firestore' },
-        };
-      }).filter((event): event is CalendarEvent => event !== null);
-      
-      setEvents(appointmentEvents);
-      if (processingErrorOccurred) {
-          setError("Algunas citas no se pudieron cargar debido a datos de fecha incorrectos. Revise la consola para más detalles.");
-      } else {
-          setError(null);
-      }
-      setLoading(false);
+            const startDate = apt.appointmentDate.toDate();
+            if (!isValid(startDate)) {
+                console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
+                processingErrorOccurred = true;
+                return null;
+            }
+
+            // 3. Buscar el nombre del paciente en el mapa de perfiles
+            let patientName = apt.patientName || '';
+            if ((!patientName || patientName === 'Paciente Sin Nombre') && apt.patientUid) {
+                const profile = profilesMap.get(apt.patientUid);
+                if (profile) {
+                    patientName = `${profile.nombre || ''} ${profile.apellido || ''}`.trim();
+                }
+            }
+
+            return {
+                title: patientName || 'Cita sin nombre',
+                start: startDate,
+                end: new Date(startDate.getTime() + 45 * 60000), // Duración de 45 min
+                resource: { ...apt, id: doc.id, type: 'firestore' },
+            };
+        }).filter((event): event is CalendarEvent => event !== null);
+        
+        setEvents(appointmentEvents);
+        if (processingErrorOccurred) {
+            setError("Algunas citas no se pudieron cargar debido a datos de fecha incorrectos. Revise la consola para más detalles.");
+        } else {
+            setError(null);
+        }
+        setLoading(false);
     }, (err) => {
-      const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
-      setError(firestoreError);
-      toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
-      setLoading(false);
+        const firestoreError = "No se pudieron cargar las citas: " + (err.message || "Fallo en la conexión.");
+        setError(firestoreError);
+        toast({ variant: "destructive", title: "Error de Base de Datos", description: firestoreError });
+        setLoading(false);
     });
 
     return () => unsubscribe();
@@ -447,3 +471,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
