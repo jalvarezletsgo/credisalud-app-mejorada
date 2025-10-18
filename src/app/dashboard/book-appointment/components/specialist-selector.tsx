@@ -63,6 +63,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       const { doctors } = await getDoctorsBySpecialty(specialtySlug as SpecialtySlug);
       
       // 4. Extract unique city names from the list of doctors
+      // CORRECCIÓN: Usar 'clinicAddress' como si fuera solo la ciudad.
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfile) => {
         if (doctor.doctorInfo?.clinicAddress) {
@@ -109,8 +110,10 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Select onValueChange={handleSpecialtyChange} value={selectedSpecialty || ''} disabled={isLoadingSpecialties}>
                     <SelectTrigger>
-                        {isLoadingSpecialties && <Loader2 className="animate-spin h-4 w-4 mr-2" />}
-                        <SelectValue placeholder={isLoadingSpecialties ? "Cargando..." : "Especialidad"} />
+                        <div className="flex items-center">
+                            {isLoadingSpecialties ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Stethoscope className="h-4 w-4 mr-2" />}
+                            <SelectValue placeholder={isLoadingSpecialties ? "Cargando..." : "Especialidad"} />
+                        </div>
                     </SelectTrigger>
                     <SelectContent>
                         {specialties.map(spec => (
@@ -125,12 +128,14 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
                     disabled={!selectedSpecialty || isLoadingCities}
                 >
                     <SelectTrigger>
-                        {isLoadingCities && <Loader2 className="animate-spin h-4 w-4 mr-2" />}
-                        <SelectValue placeholder={isLoadingCities ? "Buscando..." : "Ciudad"} />
+                        <div className="flex items-center">
+                            {isLoadingCities ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
+                            <SelectValue placeholder={isLoadingCities ? "Buscando..." : "Ciudad"} />
+                        </div>
                     </SelectTrigger>
                     <SelectContent>
                         {availableCities.map(city => (
-                             <SelectItem key={city} value={city}><MapPin className="inline-block mr-2 h-4 w-4" /> {city}</SelectItem>
+                             <SelectItem key={city} value={city}>{city}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
