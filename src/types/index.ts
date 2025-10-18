@@ -1,7 +1,9 @@
+'use client';
+
 import { Timestamp } from 'firebase/firestore';
 
 // Define los posibles estados de una cita para consistencia
-export type AppointmentStatus = 
+export type AppointmentStatus =
   | 'programada'
   | 'confirmada'
   | 'cancelada'
@@ -16,7 +18,7 @@ export type AppointmentStatus =
  */
 export interface Appointment {
   id: string; // ID del documento de Firestore
-  appointmentDate: Timestamp; 
+  appointmentDate: Timestamp;
   consultationPrice: number;
   consultationType?: string;
   createdAt: Timestamp;
@@ -25,15 +27,33 @@ export interface Appointment {
   patientLastName: string;
   patientName: string;
   patientPhone?: string;
-  patientUid: string; 
+  patientUid: string;
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;
   status: AppointmentStatus | string;
   googleEventId?: string; // ID del evento de Google Calendar
   // Campos que pueden no estar en todos los documentos
-  paymentImageUrl?: string; 
+  paymentImageUrl?: string;
 }
+
+/**
+ * Define la estructura detallada de la información profesional de un doctor.
+ */
+export interface DoctorInfo {
+  specialty: string;
+  medicalLicense: string;
+  consultationPrice: number;
+  clinicAddress: string;
+  isActive: boolean;
+  consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
+  consultationStartHour: number;
+  consultationEndHour: number;
+  calendarEmail?: string;
+  socialMediaUrl?: string;
+  maxConsultationsPerDay?: number;
+}
+
 
 /**
  * Representa la estructura de un documento en la colección 'profiles' de Firestore.
@@ -56,13 +76,16 @@ export interface UserProfile {
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
   address?: string;
-  city?: string;
+  city?: string; // Ciudad de residencia del usuario en general
   country?: string;
+  // Información específica del doctor
+  doctorInfo?: Partial<DoctorInfo>;
 }
 
+
 /**
-* Extiende la interfaz de Cita para incluir datos del paciente.
-*/
+ * Extiende la interfaz de Cita para incluir datos del paciente.
+ */
 export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
