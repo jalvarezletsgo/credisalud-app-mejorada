@@ -72,6 +72,13 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
     // 4. Mapear los resultados a la interfaz DoctorProfile
     const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
       const data = docSnapshot.data();
+      let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100';
+
+      // LÓGICA ESPECÍFICA PARA EL DR. WARNER
+      if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
+        imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+      }
+
       return {
         id: docSnapshot.id,
         nombre: data.nombre,
@@ -81,13 +88,9 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         city: data.city, // Usar el campo city del nivel superior
         doctorInfo: {
             ...data.doctorInfo,
-            // Asegurarnos de que el precio sea un número
             consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
         },
-        // --- INICIO LÓGICA DE FALLBACK ---
-        // Si no hay imageUrl o está vacía, usamos una imagen de placeholder.
-        imageUrl: data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100',
-        // --- FIN LÓGICA DE FALLBACK ---
+        imageUrl: imageUrl,
       } as DoctorProfile;
     });
 
@@ -118,6 +121,13 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     }
 
     const data = docSnap.data();
+    let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128';
+    
+    // LÓGICA ESPECÍFICA PARA EL DR. WARNER
+    if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
+        imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+    }
+
     const doctor: DoctorProfile = {
       id: docSnap.id,
       nombre: data.nombre,
@@ -129,9 +139,7 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
           ...data.doctorInfo,
           consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
       },
-      // --- INICIO LÓGICA DE FALLBACK ---
-      imageUrl: data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128',
-      // --- FIN LÓGICA DE FALLBACK ---
+      imageUrl: imageUrl,
     };
 
     return doctor;
