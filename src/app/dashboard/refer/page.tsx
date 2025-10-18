@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
@@ -94,8 +95,7 @@ export default function ReferPage() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-6">
                 <div className="text-white">
-                    <p className="text-lg">Compartido por:</p>
-                    <h2 className="text-2xl font-bold">{fullName}</h2>
+                    <h2 className="text-3xl font-bold">Comparte y aumenta tu CrediPulso y genera ingresos</h2>
                 </div>
             </div>
         </div>
