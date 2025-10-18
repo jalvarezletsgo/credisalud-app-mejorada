@@ -14,13 +14,13 @@ export interface DoctorProfile {
   apellido: string;
   email: string;
   role: 'doctor';
-  specialty?: string; // Nombre completo, puede ser redundante con doctorInfo pero lo mantenemos por si acaso
   doctorInfo: {
+    specialtySlug: SpecialtySlug; // Usaremos el slug para la consulta
     specialty: string;
     medicalLicense: string;
     consultationPrice: number;
     clinicAddress: string;
-    city: string; // Campo clave para la búsqueda por ciudad
+    city: string; 
     isActive: boolean;
     consultationDays: string[];
     consultationStartHour: number;
@@ -48,7 +48,7 @@ interface DoctorsBySpecialtyResponse {
  */
 export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   try {
-    // 1. Mapear slug a nombre de especialidad
+    // 1. Mapear slug a nombre de especialidad (para devolver el nombre amigable)
     const specialties = await getAllSpecialties();
     const targetSpecialty = specialties.find(s => s.slug === slug);
 
@@ -57,13 +57,13 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       return { specialtyName: null, doctors: [] };
     }
 
-    // 2. Construir la consulta a Firestore
+    // 2. Construir la consulta a Firestore usando el SLUG para robustez
     const profilesCollection = collection(db, 'profiles');
     const q = query(
       profilesCollection,
       where('role', '==', 'doctor'),
       where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialty', '==', targetSpecialty.name)
+      where('doctorInfo.specialtySlug', '==', slug) // CORRECCIÓN: Filtrar por slug
     );
 
     // 3. Ejecutar la consulta
@@ -116,7 +116,6 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
       apellido: data.apellido,
       email: data.email,
       role: 'doctor',
-      specialty: data.specialty,
       doctorInfo: data.doctorInfo,
       imageUrl: data.imageUrl || '/logo.png',
     };
