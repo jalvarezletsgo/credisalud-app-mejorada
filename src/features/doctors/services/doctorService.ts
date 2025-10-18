@@ -84,7 +84,10 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
             // Asegurarnos de que el precio sea un número
             consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
         },
-        imageUrl: data.imageUrl || '/logo.png',
+        // --- INICIO LÓGICA DE FALLBACK ---
+        // Si no hay imageUrl, usamos una imagen de placeholder (que puede ser tu logo)
+        imageUrl: data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100',
+        // --- FIN LÓGICA DE FALLBACK ---
       } as DoctorProfile;
     });
 
@@ -126,7 +129,9 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
           ...data.doctorInfo,
           consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
       },
-      imageUrl: data.imageUrl || '/logo.png',
+      // --- INICIO LÓGICA DE FALLBACK ---
+      imageUrl: data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128',
+      // --- FIN LÓGICA DE FALLBACK ---
     };
 
     return doctor;

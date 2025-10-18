@@ -52,7 +52,10 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
 
   if (status === 'success' && scheduleData) {
     const { doctor, schedule } = scheduleData;
-    const imageUrl = imageError || !doctor.imageUrl ? '/logo.png' : doctor.imageUrl;
+    // Lógica de fallback para la imagen
+    const imageUrl = imageError || !doctor.imageUrl || doctor.imageUrl.includes('placeholder')
+        ? 'https://picsum.photos/seed/doctor-fallback-schedule/128/128'
+        : doctor.imageUrl;
 
     const availableSlotsForSelectedDay = schedule.find(day => isSameDay(day.date, selectedDay))?.slots || [];
 

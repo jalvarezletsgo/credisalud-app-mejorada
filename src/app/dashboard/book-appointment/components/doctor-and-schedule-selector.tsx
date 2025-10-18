@@ -166,29 +166,34 @@ const LoadingIndicator = ({ text }: { text: string }) => (
     </div>
 );
 
-// NUEVO: Componente de Ficha de Doctor
-const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => (
-    <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
-        <CardContent className="flex p-4 gap-4">
-            <Image 
-                src={doctor.imageUrl || '/logo.png'} 
-                alt={`${doctor.nombre} ${doctor.apellido}`} 
-                width={80} 
-                height={80} 
-                className="rounded-lg bg-gray-200 object-cover" 
-            />
-            <div className="flex-grow">
-                <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
-                <p className="text-sm text-gray-500">{doctor.doctorInfo.specialty}</p>
-                <div className="flex items-center gap-1 mt-2 text-amber-500">
-                    <Star className="h-4 w-4 fill-amber-500" />
-                    <span className="font-bold text-sm">4.9</span>
-                    <span className="text-xs text-gray-400">(100+ evaluaciones)</span>
+// NUEVO: Componente de Ficha de Doctor con fallback de imagen
+const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => {
+    const [imageSrc, setImageSrc] = useState(doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80');
+
+    return (
+        <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
+            <CardContent className="flex p-4 gap-4">
+                <Image 
+                    src={imageSrc} 
+                    alt={`${doctor.nombre} ${doctor.apellido}`} 
+                    width={80} 
+                    height={80} 
+                    className="rounded-lg bg-gray-200 object-cover" 
+                    onError={() => setImageSrc('https://picsum.photos/seed/doctor-fallback-error/80/80')}
+                />
+                <div className="flex-grow">
+                    <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
+                    <p className="text-sm text-gray-500">{doctor.doctorInfo.specialty}</p>
+                    <div className="flex items-center gap-1 mt-2 text-amber-500">
+                        <Star className="h-4 w-4 fill-amber-500" />
+                        <span className="font-bold text-sm">4.9</span>
+                        <span className="text-xs text-gray-400">(100+ evaluaciones)</span>
+                    </div>
                 </div>
-            </div>
-        </CardContent>
-    </Card>
-);
+            </CardContent>
+        </Card>
+    );
+};
 
 const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
