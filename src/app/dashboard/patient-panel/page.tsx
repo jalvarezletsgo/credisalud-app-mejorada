@@ -65,20 +65,6 @@ const services = [
         imageUrl: "/img/services/laboratorio.jpg",
         slug: "laboratorio",
     },
-    {
-        title: "Prueba de Esfuerzo",
-        price: "Desde $75",
-        description: "Evaluación cardiovascular completa.",
-        imageUrl: "/img/services/prueba_de_esfuerzo.jpg", // Ruta corregida
-        slug: "prueba-de-esfuerzo",
-    },
-    {
-        title: "Pediatría",
-        price: "Desde $45",
-        description: "La mejor atención para los más pequeños.",
-        imageUrl: "/img/services/pediatria.jpg",
-        slug: "pediatria",
-    },
 ];
 // --- FIN: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
 
