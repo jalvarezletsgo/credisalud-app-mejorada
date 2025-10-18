@@ -1,122 +1,123 @@
 'use client';
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Search } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
-import CustomerProgressPanel from './customer-progress-panel';
 import Link from 'next/link';
 
-// --- INICIO: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
-const services = [
-    {
-        title: "Cirugías Plásticas",
-        price: "Según evaluación",
-        description: "Transforma tu figura con nuestros especialistas certificados.",
-        imageUrl: "/img/services/cirugias-plasticas.jpg",
-        slug: "cirugia-plastica",
-    },
-    {
-        title: "Tratamientos Estéticos",
-        price: "Desde $80",
-        description: "Rejuvenece tu piel y resalta tu belleza sin cirugía.",
-        imageUrl: "/img/services/tratamientos-esteticos.jpg",
-        slug: "dermatologia", 
-    },
-    {
-        title: "Odontología",
-        price: "Desde $40",
-        description: "Salud bucal integral para toda la familia.",
-        imageUrl: "/img/services/odontologia.jpg",
-        slug: "odontologia",
-    },
-    {
-        title: "Ginecología y Obstetricia",
-        price: "Desde $60",
-        description: "Cuidado integral de la salud de la mujer.",
-        imageUrl: "/img/services/ginecologia.jpg",
-        slug: "ginecologia-y-obstetricia", 
-    },
-    {
-        title: "Urología",
-        price: "Desde $60",
-        description: "Especialistas en el sistema urinario y reproductivo masculino.",
-        imageUrl: "/img/services/urologia.jpg",
-        slug: "urologia",
-    },
-    {
-        title: "Traumatología",
-        price: "Desde $55",
-        description: "Atención especializada en lesiones del sistema musculoesquelético.",
-        imageUrl: "/img/services/traumatologia.jpg",
-        slug: "traumatologia",
-    },
-    {
-        title: "Quirófanos",
-        price: "Según procedimiento",
-        description: "Acceso a instalaciones quirúrgicas de primer nivel.",
-        imageUrl: "/img/services/quirofanos.jpg", 
-        slug: "quirofanos", 
-    },
-    {
-        title: "Laboratorio",
-        price: "Desde $10",
-        description: "Exámenes de sangre y pruebas diagnósticas precisas.",
-        imageUrl: "/img/services/laboratorio.jpg",
-        slug: "laboratorio",
-    },
-];
-// --- FIN: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
+// --- Tarjeta de Acción Reutilizable ---
+const ActionCard = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
+    <Card className="hover:shadow-lg hover:border-primary/50 transition-all duration-300 group flex flex-col">
+        <CardHeader>
+            <div className="flex items-center gap-4">
+                <div className="bg-primary/10 text-primary p-3 rounded-lg">
+                    {icon}
+                </div>
+                <div>
+                    <CardTitle className="text-lg">{title}</CardTitle>
+                </div>
+            </div>
+        </CardHeader>
+        <CardContent className="flex-grow">
+            <CardDescription>{description}</CardDescription>
+        </CardContent>
+        <div className="p-4 pt-0">
+             <Button asChild variant="outline" className="w-full group-hover:bg-accent">
+                {external ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                        Acceder ahora <ArrowRight className="ml-2 h-4 w-4" />
+                    </a>
+                ) : (
+                    <Link href={href}>
+                        Acceder ahora <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                )}
+            </Button>
+        </div>
+    </Card>
+);
 
-// --- INICIO: ServiceCard con div de fondo (estable) ---
-const ServiceCard = ({ service }: { service: typeof services[0] }) => (
-    <Link href={`/dashboard/schedule-appointment/${service.slug}`}>
-        <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300 cursor-pointer h-full group">
-            <div 
-                className="relative h-40 w-full bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
-                style={{ backgroundImage: `url(${service.imageUrl})` }}
-            />
-            <CardContent className="p-4">
-                <h3 className="text-lg font-semibold text-foreground">{service.title}</h3>
-                <p className="text-sm font-bold text-blue-600 mt-1">{service.price}</p>
-                <p className="text-xs text-muted-foreground mt-2">{service.description}</p>
+// --- Cintillo de CrediPulso ---
+const CrediPulseBanner = () => {
+    const { userProfile } = useAuth();
+    const crediPulse = userProfile?.crediPulse ?? 0;
+
+    let level = { name: "Nuevo Amigo", emoji: "⚪️" };
+    if (crediPulse >= 1000) {
+        level = { name: "Socio VIP", emoji: "🟣" };
+    } else if (crediPulse >= 500) {
+        level = { name: "Embajador Saludable", emoji: "🔵" };
+    } else if (crediPulse >= 200) {
+        level = { name: "Miembro Confiable", emoji: "🟢" };
+    }
+
+    return (
+        <Card className="bg-gradient-to-r from-primary/90 to-primary text-primary-foreground">
+            <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-center text-center sm:text-left">
+                <div className="flex items-center gap-3">
+                    <HeartPulse className="h-8 w-8" />
+                    <div>
+                        <p className="text-sm opacity-90">Tu Credi-Pulso</p>
+                        <p className="text-2xl font-bold">{crediPulse} pts</p>
+                    </div>
+                </div>
+                <div className="mt-2 sm:mt-0">
+                    <p className="text-sm opacity-90">Nivel Actual</p>
+                    <p className="text-lg font-semibold">{level.name} {level.emoji}</p>
+                </div>
             </CardContent>
         </Card>
-    </Link>
-);
-// --- FIN: ServiceCard con div de fondo (estable) ---
+    );
+};
 
-const ServiceMarketplace = () => (
-    <div className="w-full">
-        <header className="mb-6">
-            <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                <Input
-                    type="search"
-                    placeholder="Buscar especialidades, médicos, productos..."
-                    className="w-full pl-10 pr-4 py-2 h-12 text-base border-2 focus-visible:ring-primary"
-                />
-            </div>
-        </header>
-        <main>
-            <h2 className="text-2xl font-bold tracking-tight mb-4">Categorías Principales</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {services.map((service) => (
-                    <ServiceCard key={service.title} service={service} />
-                ))}
-            </div>
-        </main>
-    </div>
-);
 
 export default function PatientPanelPage() {
     const { userProfile } = useAuth();
-    
-    const progressStep = userProfile?.progressStep ?? 1;
+    const userName = userProfile?.nombre || 'Usuario';
 
-    if (progressStep > 1) {
-        return <CustomerProgressPanel currentStep={progressStep} />;
-    }
+    const actionCards = [
+        {
+            title: "Médico Virtual IA",
+            description: "Obtén un pre-diagnóstico y orientación sobre la especialidad que necesitas consultar. Disponible próximamente.",
+            icon: <Bot className="h-6 w-6" />,
+            href: "#"
+        },
+        {
+            title: "Asistencia 24/7",
+            description: "¿Tienes dudas? Habla directamente con un asesor a través de WhatsApp para resolver tus inquietudes.",
+            icon: <MessageSquare className="h-6 w-6" />,
+            href: "https://wa.me/584125345610",
+            external: true
+        },
+        {
+            title: "Mis Citas",
+            description: "Revisa tus próximas citas, consulta el historial y gestiona tus recordatorios en un solo lugar.",
+            icon: <Calendar className="h-6 w-6" />,
+            href: "/dashboard/my-appointments"
+        },
+        {
+            title: "Mi Plan de Pago",
+            description: "Consulta el estado de tu financiamiento, próximas cuotas y realiza pagos de forma segura y rápida.",
+            icon: <CreditCard className="h-6 w-6" />,
+            href: "#"
+        }
+    ];
 
-    return <ServiceMarketplace />;
+    return (
+        <div className="space-y-8">
+            <div>
+                <h1 className="text-3xl font-bold">Bienvenido a tu Panel, {userName}</h1>
+                <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
+            </div>
+
+            <CrediPulseBanner />
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+                {actionCards.map(card => (
+                    <ActionCard key={card.title} {...card} />
+                ))}
+            </div>
+        </div>
+    );
 }
