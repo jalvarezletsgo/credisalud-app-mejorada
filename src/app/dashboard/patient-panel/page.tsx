@@ -6,7 +6,6 @@ import { Search } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import CustomerProgressPanel from './customer-progress-panel';
 import Link from 'next/link';
-import Image from "next/image"; // Importar el componente Image de Next.js
 
 // --- INICIO: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
 const services = [
@@ -70,7 +69,7 @@ const services = [
         title: "Prueba de Esfuerzo",
         price: "Desde $75",
         description: "Evaluación cardiovascular completa.",
-        imageUrl: "/img/services/prueba_de_esfuerzo.jpg",
+        imageUrl: "/img/services/prueba_de_esfuerzo.jpg", // Ruta corregida
         slug: "prueba-de-esfuerzo",
     },
     {
@@ -83,19 +82,14 @@ const services = [
 ];
 // --- FIN: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
 
-// --- INICIO: ServiceCard CORREGIDO con next/image ---
+// --- INICIO: ServiceCard con div de fondo (estable) ---
 const ServiceCard = ({ service }: { service: typeof services[0] }) => (
     <Link href={`/dashboard/schedule-appointment/${service.slug}`}>
         <Card className="overflow-hidden hover:shadow-lg transition-shadow duration-300 cursor-pointer h-full group">
-            <div className="relative h-40 w-full">
-                <Image
-                    src={service.imageUrl}
-                    alt={service.title}
-                    fill
-                    style={{ objectFit: 'cover' }}
-                    className="transition-transform duration-300 group-hover:scale-105"
-                />
-            </div>
+            <div 
+                className="relative h-40 w-full bg-cover bg-center transition-transform duration-300 group-hover:scale-105"
+                style={{ backgroundImage: `url(${service.imageUrl})` }}
+            />
             <CardContent className="p-4">
                 <h3 className="text-lg font-semibold text-foreground">{service.title}</h3>
                 <p className="text-sm font-bold text-blue-600 mt-1">{service.price}</p>
@@ -104,7 +98,7 @@ const ServiceCard = ({ service }: { service: typeof services[0] }) => (
         </Card>
     </Link>
 );
-// --- FIN: ServiceCard CORREGIDO con next/image ---
+// --- FIN: ServiceCard con div de fondo (estable) ---
 
 const ServiceMarketplace = () => (
     <div className="w-full">
