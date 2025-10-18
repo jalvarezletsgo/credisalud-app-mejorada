@@ -125,20 +125,23 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
              return;
         }
         try {
-            const proposalData: any = {
+            // SOLUCIÓN: Construir el objeto de datos de forma dinámica
+            const proposalData: { [key: string]: any } = {
                 appointmentId: resource.id,
                 patientUid: resource.patientUid,
                 doctorName: resource.doctorName,
-                specialty: resource.specialty,
                 status: 'draft',
                 createdAt: Timestamp.now(),
             };
 
-            // Añadir el nombre del paciente solo si existe
+            // Añadir campos opcionales solo si existen, para evitar errores en Firestore
             if (resource.patientName) {
                 proposalData.patientName = resource.patientName;
             }
-
+            if (resource.specialty) {
+                proposalData.specialty = resource.specialty;
+            }
+            
             const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
 
             toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
@@ -472,4 +475,3 @@ export default function GlobalCalendarPage() {
   );
 }
 
-    
