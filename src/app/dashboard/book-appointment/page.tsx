@@ -93,7 +93,7 @@ const AppointmentSummary = ({
 
 // --- Página Principal ---
 export default function BookAppointmentPage() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const { toast } = useToast();
 
   const [selection, setSelection] = useState<Selection>({ specialtyId: null, cityId: null, consultationType: null });
@@ -106,7 +106,7 @@ export default function BookAppointmentPage() {
   const isStep4Active = !!scheduledAppointment;
 
   const handleConfirmAppointment = async () => {
-    if (!user || !scheduledAppointment || !selection.specialtyId || !selection.cityId || !selection.consultationType || !paymentMethod) {
+    if (!user || !userProfile || !scheduledAppointment || !selection.specialtyId || !selection.cityId || !selection.consultationType || !paymentMethod) {
         toast({
             title: "Faltan datos",
             description: "Por favor, completa todos los pasos antes de confirmar.",
@@ -125,7 +125,7 @@ export default function BookAppointmentPage() {
         cityId: selection.cityId,
         consultationType: selection.consultationType,
         paymentMethod: paymentMethod,
-        patient: user,
+        patient: userProfile,
     };
 
     try {

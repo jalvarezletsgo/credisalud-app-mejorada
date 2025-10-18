@@ -65,7 +65,7 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
   admin: adminNavLinks,
   patient: [
     { href: '/dashboard/patient-panel', icon: <LayoutDashboard className="mr-3 h-5 w-5" />, label: 'Panel Principal' },
-    { href: '/dashboard/schedule-appointment', icon: <CalendarPlus className="mr-3 h-5 w-5" />, label: 'Agendar Cita' },
+    { href: '/dashboard/book-appointment', icon: <CalendarPlus className="mr-3 h-5 w-5" />, label: 'Agendar Cita' },
     { href: '/dashboard/my-appointments', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Mis Citas' },
     { href: '/dashboard/my-plan', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Mi Plan de Pago' },
     { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
