@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Gift, Share2, Copy, MessageCircle, Send, Mail } from 'lucide-react';
 import Image from 'next/image';
-import { FaFacebook, FaTwitter, FaWhatsapp, FaTelegram, FaInstagram, FaTiktok } from 'react-icons/fa';
+import { FaFacebook, FaTwitter, FaWhatsapp, FaTelegram, FaInstagram, FaTiktok } from 'react-icons/fa6';
 
 
 export default function ReferPage() {
@@ -86,7 +86,7 @@ export default function ReferPage() {
       <Card className="shadow-lg overflow-hidden">
         <div className="relative h-48 w-full">
             <Image 
-                src="https://picsum.photos/seed/wellness-health/1200/400"
+                src="https://picsum.photos/seed/wellness/1200/400"
                 alt="Personas felices usando un servicio financiero de salud"
                 data-ai-hint="health wellness"
                 fill
