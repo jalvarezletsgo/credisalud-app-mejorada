@@ -48,7 +48,7 @@ const services = [
         title: "Traumatología",
         price: "Desde $55",
         description: "Atención especializada en lesiones del sistema musculoesquelético.",
-        imageUrl: "/img/services/traumatologia.jpg", // Necesitarás subir esta imagen
+        imageUrl: "/img/services/traumatologia.jpg",
         slug: "traumatologia",
     },
     {
@@ -69,7 +69,7 @@ const services = [
         title: "Prueba de Esfuerzo",
         price: "Desde $75",
         description: "Evaluación cardiovascular completa.",
-        imageUrl: "/img/services/prueba-esfuerzo.jpg",
+        imageUrl: "/img/services/prueba_de_esfuerzo.jpg",
         slug: "prueba-de-esfuerzo",
     },
     {
