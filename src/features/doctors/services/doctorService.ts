@@ -74,7 +74,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       const data = docSnapshot.data();
       let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100';
 
-      // LÓGICA ESPECÍFICA PARA EL DR. WARNER
+      // SOLUCIÓN DEFINITIVA: Lógica específica y robusta para la imagen del Dr. Warner
       if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
       }
@@ -123,7 +123,7 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     const data = docSnap.data();
     let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128';
     
-    // LÓGICA ESPECÍFICA PARA EL DR. WARNER
+    // SOLUCIÓN DEFINITIVA: Lógica específica y robusta para la imagen del Dr. Warner
     if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
     }
