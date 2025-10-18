@@ -310,17 +310,20 @@ export default function GlobalCalendarPage() {
     const unsubscribe = onSnapshot(q, (snapshot) => {
         const appointmentEvents = snapshot.docs.map(doc => {
             const apt = doc.data() as FirestoreAppointment;
-            apt.id = doc.id;
             
+            // --- INICIO DE LA VALIDACIÓN DEFENSIVA ---
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+                console.warn(`Cita (ID: ${doc.id}) omitida: 'appointmentDate' falta o no es un Timestamp.`);
                 return null;
             }
             const aptDate = apt.appointmentDate.toDate();
-            
             if (!isValid(aptDate)) {
+                console.warn(`Cita (ID: ${doc.id}) omitida: la fecha convertida no es válida.`);
                 return null;
             }
+            // --- FIN DE LA VALIDACIÓN DEFENSIVA ---
             
+            apt.id = doc.id;
             const patientName = apt.patientName || 'Cita sin nombre';
             
             return {
@@ -329,7 +332,7 @@ export default function GlobalCalendarPage() {
                 end: new Date(aptDate.getTime() + 45 * 60000), 
                 resource: { ...apt, type: 'firestore' },
             };
-        }).filter(Boolean) as CalendarEvent[];
+        }).filter((event): event is CalendarEvent => event !== null); // Filtramos los nulos para asegurar el tipado
 
         setFirestoreEvents(appointmentEvents);
         setError(null);
