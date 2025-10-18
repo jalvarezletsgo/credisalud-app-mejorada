@@ -1,21 +1,33 @@
 
 import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
-import * as sgMail from "@sendgrid/mail";
+import * as nodemailer from "nodemailer";
 
 // Inicializa la conexión con la base de datos de Firebase
 admin.initializeApp();
 
-// --- CONFIGURACIÓN IMPORTANTE ---
-// Pega aquí tu clave API de SendGrid.
-// ¡RECOMENDADO! Guarda esta clave en las variables de entorno de Firebase con el siguiente comando:
-// firebase functions:config:set sendgrid.key="TU_API_KEY_AQUI"
-const SENDGRID_API_KEY = functions.config().sendgrid.key;
+// --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
+// ¡IMPORTANTE! Guarda estas credenciales en las variables de entorno de Firebase
+// para máxima seguridad. Ejecuta los siguientes comandos en tu terminal:
+// firebase functions:config:set email.host="TU_SMTP_HOST"
+// firebase functions:config:set email.port="TU_SMTP_PORT"
+// firebase functions:config:set email.user="TU_EMAIL_USUARIO"
+// firebase functions:config:set email.pass="TU_EMAIL_PASSWORD"
+const emailConfig = functions.config().email;
 
-if (SENDGRID_API_KEY) {
-  sgMail.setApiKey(SENDGRID_API_KEY);
+let transporter: nodemailer.Transporter;
+if (emailConfig && emailConfig.host) {
+    transporter = nodemailer.createTransport({
+        host: emailConfig.host,
+        port: parseInt(emailConfig.port || "587", 10),
+        secure: parseInt(emailConfig.port || "587", 10) === 465, // true para 465, false para otros puertos
+        auth: {
+            user: emailConfig.user, 
+            pass: emailConfig.pass, 
+        },
+    });
 } else {
-  console.warn('La API Key de SendGrid no está configurada. Los correos no se enviarán.');
+    console.warn('La configuración de Nodemailer (SMTP) no está completa. Los correos no se enviarán.');
 }
 
 /**
@@ -44,13 +56,13 @@ export const sendAppointmentConfirmationEmail = functions.firestore
     const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-    // 3. ¡La Magia! Construye el correo con la gamificación del CrediPulso.
-    const msg = {
-      to: patientEmail,
+    // 3. Construye el correo con la gamificación del CrediPulso.
+    const mailOptions = {
       from: { 
           name: 'CrediPulso', 
-          email: 'confirmaciones@credipulso.com' // DEBES verificar este email en SendGrid
-        },
+          address: 'citas@credisaludve.com' // Tu dirección de correo verificada
+      },
+      to: patientEmail,
       subject: `✅ Tu Cita con ${appointmentData.doctorName} está Confirmada`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
@@ -83,18 +95,15 @@ export const sendAppointmentConfirmationEmail = functions.firestore
       `,
     };
 
-    // 4. Envía el correo usando SendGrid.
+    // 4. Envía el correo usando Nodemailer.
     try {
-        if (!SENDGRID_API_KEY) {
-            console.error('Error: La API Key de SendGrid no está configurada. El correo no puede ser enviado.');
+        if (!transporter) {
+            console.error('Error: El transportador de Nodemailer no está configurado. El correo no puede ser enviado.');
             return;
         }
-        await sgMail.send(msg);
+        await transporter.sendMail(mailOptions);
         console.log(`Correo de confirmación enviado exitosamente a ${patientEmail}`);
-    } catch (error: any) {
-        console.error('Error al enviar el correo de confirmación:', error);
-        if (error.response) {
-            console.error(error.response.body);
-        }
+    } catch (error) {
+        console.error('Error al enviar el correo de confirmación con Nodemailer:', error);
     }
 });

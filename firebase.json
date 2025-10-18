@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "source": ".",
+    "source": ". resilient-functions_firebase-auth-sessions",
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -9,5 +9,9 @@
     "frameworksBackend": {
       "region": "us-central1"
     }
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22"
   }
 }
