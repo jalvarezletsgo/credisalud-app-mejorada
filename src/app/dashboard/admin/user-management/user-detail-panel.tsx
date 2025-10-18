@@ -211,7 +211,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                                <div className="space-y-1"><Label htmlFor="specialty">Especialidad</Label>
                                     <Select value={editedUser.doctorInfo?.specialty} onValueChange={(value) => handleDoctorInfoSelectChange('specialty', value)} disabled={!isEditing || isPending}>
                                         <SelectTrigger><SelectValue placeholder="Selecciona una especialidad" /></SelectTrigger>
-                                        <SelectContent><SelectItem value="" disabled>-- Elige una --</SelectItem>{specialties.map(s => <SelectItem key={s.slug} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
+                                        <SelectContent>{specialties.map(s => <SelectItem key={s.slug} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-1"><Label htmlFor="medicalLicense">Licencia Médica</Label><Input id="medicalLicense" name="medicalLicense" value={editedUser.doctorInfo?.medicalLicense || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
@@ -261,3 +261,5 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     </Sheet>
   );
 }
+
+    
