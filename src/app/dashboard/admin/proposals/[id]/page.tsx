@@ -117,7 +117,7 @@ export default function ProposalEditPage() {
       await updateDoc(proposalRef, dataToUpdate);
 
       if (andSend) {
-        const { amount: finalTotal } = calculateFinalAmount();
+        const { finalTotal } = calculateFinalAmount();
         const { amount: initialPayment } = calculateInitialPayment();
         const emailResult = await sendProposalEmail({
             patientEmail: patientProfile?.email,
@@ -165,21 +165,22 @@ export default function ProposalEditPage() {
 
   const calculateInitialPayment = () => {
       const { finalTotal } = calculateFinalAmount();
-      if (!finalTotal || !proposal?.doctorMinimumUpfrontPercent) return { amount: 0, hasBenefit: false };
+      if (!finalTotal || !proposal?.doctorMinimumUpfrontPercent) return { regularAmount: 0, finalAmount: 0, hasBenefit: false };
       
       const initialPercent = proposal.doctorMinimumUpfrontPercent / 100;
-      let initialPayment = finalTotal * initialPercent;
+      const regularAmount = finalTotal * initialPercent;
+      let finalAmount = regularAmount;
       let hasBenefit = false;
 
       if (patientProfile && patientProfile.crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD) {
-          initialPayment *= 0.5; // Aplicar el 50% de descuento
+          finalAmount *= 0.5; // Aplicar el 50% de descuento
           hasBenefit = true;
       }
 
-      return { amount: initialPayment, hasBenefit };
+      return { regularAmount, finalAmount, hasBenefit };
   };
 
-  const { amount: initialPaymentAmount, hasBenefit } = calculateInitialPayment();
+  const { regularAmount: initialPaymentRegular, finalAmount: initialPaymentFinal, hasBenefit } = calculateInitialPayment();
   const { doctorBudget, serviceFee, finalTotal } = calculateFinalAmount();
   const isProcessing = isSaving || isSending;
 
@@ -223,9 +224,9 @@ export default function ProposalEditPage() {
                     <CardDescription>Detalles de la cita y paciente asociados a esta propuesta.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
-                    <p><strong>Paciente:</strong> {proposal.patientName}</p>
-                    <p><strong>Doctor:</strong> {proposal.doctorName || 'N/A'}</p>
-                    <p><strong>Especialidad:</strong> {proposal.specialty || 'N/A'}</p>
+                    <p><strong>Paciente:</strong> {proposal.patientName || patientProfile?.nombre || 'No disponible'}</p>
+                    <p><strong>Doctor:</strong> {proposal.doctorName || 'No disponible'}</p>
+                    <p><strong>Especialidad:</strong> {proposal.specialty || 'No especificada'}</p>
                     <p><strong>Fecha Creación:</strong> {format(proposal.createdAt.toDate(), "d MMM yyyy", { locale: es })}</p>
                     <p><strong>Estado:</strong> <span className="font-mono bg-secondary px-2 py-1 rounded text-secondary-foreground">{formattedStatus[proposal.status] || proposal.status}</span></p>
                 </CardContent>
@@ -285,8 +286,8 @@ export default function ProposalEditPage() {
                 </CardHeader>
                 <CardContent>
                     <p className="text-sm opacity-80">Puntuación del Paciente</p>
-                    <p className="text-4xl font-bold">{patientProfile?.crediPulse ?? 'N/A'}</p>
-                    {patientProfile && (
+                    <p className="text-4xl font-bold">{patientProfile?.crediPulse ?? '...'}</p>
+                    {patientProfile ? (
                         hasBenefit ? (
                              <div className="mt-4 flex items-start gap-3 bg-white/20 p-3 rounded-lg">
                                 <Sparkles className="h-6 w-6 text-yellow-300 flex-shrink-0 mt-1" />
@@ -300,11 +301,11 @@ export default function ProposalEditPage() {
                                  <TrendingDown className="h-6 w-6 text-orange-300 flex-shrink-0 mt-1" />
                                 <div>
                                     <p className="font-bold">A un paso del beneficio</p>
-                                    <p className="text-sm opacity-90">Le faltan {CREDIPULSE_BENEFIT_THRESHOLD - (patientProfile.crediPulse || 0)} puntos para desbloquear el descuento en la inicial.</p>
+                                    <p className="text-sm opacity-90">Le faltan {Math.max(0, CREDIPULSE_BENEFIT_THRESHOLD - (patientProfile.crediPulse || 0))} puntos para desbloquear el descuento.</p>
                                 </div>
                             </div>
                         )
-                    )}
+                    ) : <p className="text-sm opacity-80 mt-2">Cargando perfil del paciente...</p>}
                 </CardContent>
             </Card>
             <Card>
@@ -314,15 +315,17 @@ export default function ProposalEditPage() {
                 <CardContent>
                     <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Monto Inicial Regular</p>
-                        <p className="text-lg font-semibold line-through">${(finalTotal * ((proposal?.doctorMinimumUpfrontPercent || 0) / 100)).toFixed(2)}</p>
+                        <p className={`text-lg font-semibold ${hasBenefit ? 'line-through' : ''}`}>${initialPaymentRegular.toFixed(2)}</p>
                     </div>
-                    <div className="mt-4 space-y-2 border-t pt-4">
-                        <p className="text-sm text-muted-foreground">Monto Inicial con Beneficio Credi-Pulso</p>
-                        <p className={`text-3xl font-bold ${hasBenefit ? 'text-green-600' : 'text-muted-foreground'}`}>
-                           ${initialPaymentAmount.toFixed(2)}
-                        </p>
-                         {hasBenefit && <p className="text-xs text-green-700 font-semibold">(50% de descuento aplicado)</p>}
-                    </div>
+                    {hasBenefit && (
+                         <div className="mt-4 space-y-2 border-t pt-4">
+                            <p className="text-sm text-muted-foreground">Monto Inicial con Beneficio Credi-Pulso</p>
+                            <p className="text-3xl font-bold text-green-600">
+                               ${initialPaymentFinal.toFixed(2)}
+                            </p>
+                            <p className="text-xs text-green-700 font-semibold">(50% de descuento aplicado)</p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>
