@@ -60,7 +60,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credipulso-b5863.appspot.com/o/logo.png?alt=media&token=e2384a51-93b5-419b-8531-e40854c6c518" alt="CrediSalud Logo" style="width: 150px;"/>
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logos%2FCrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=40428784-5694-4d83-9333-d9d305d2524a" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
                 <h1 style="color: #2c3e50; text-align: center;">¡Cita Agendada con Éxito!</h1>
                 <p style="font-size: 16px;">Hola ${patientName || 'paciente'},</p>
