@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, ReactNode, useState } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle
+  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle, Gift
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -55,6 +55,7 @@ const adminNavLinks = [
   { href: '/dashboard/formalization-review', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Revisión de Formalización', notificationCount: 0 },
   { href: '/dashboard/admin/calendar', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Calendario Global' },
   { href: '/dashboard/admin/user-management', icon: <Users className="mr-3 h-5 w-5" />, label: 'Gestión de Usuarios' },
+  { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
   { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
 ];
 
@@ -67,13 +68,18 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
     { href: '/dashboard/schedule-appointment', icon: <CalendarPlus className="mr-3 h-5 w-5" />, label: 'Agendar Cita' },
     { href: '/dashboard/my-appointments', icon: <Calendar className="mr-3 h-5 w-5" />, label: 'Mis Citas' },
     { href: '/dashboard/my-plan', icon: <FileCheck2 className="mr-3 h-5 w-5" />, label: 'Mi Plan de Pago' },
+    { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
     { href: '/dashboard/profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
   ],
   vendor: [
     { href: '/dashboard/vendor-panel', icon: <Store className="mr-3 h-5 w-5" />, label: 'Panel de Vendedor' },
+    { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
     { href: '/dashboard/seller-profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' } 
   ],
-  doctor: [{ href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' }]
+  doctor: [
+    { href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' },
+    { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
+  ]
 };
 
 
@@ -105,7 +111,7 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
 
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading, logOut, impersonatedUser, stopImpersonating } = useAuth();
+  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
@@ -126,9 +132,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     if (impersonatedUser) {
         setViewRole('patient');
     } else if (adminProfile) {
-        setViewRole(adminProfile.role as Role);
+        const adminRole = adminProfile.role as Role;
+        // Si el admin tiene un rol válido, lo usamos. Si no, default a 'admin'.
+        if (roleSpecificLinks[adminRole]) {
+          setViewRole(adminRole);
+        } else {
+          setViewRole('admin');
+        }
     }
   }, [impersonatedUser, adminProfile]);
+
 
   const handleSetViewRole = (newRole: Role) => {
       if (impersonatedUser) stopImpersonating();
@@ -154,7 +167,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const navLinks = canSwitchRoles && !impersonatedUser 
     ? roleSpecificLinks[viewRole] 
-    : roleSpecificLinks[userProfile.role as Role] || [];
+    : roleSpecificLinks[(userProfile.role as Role)] || [];
 
 
   return (
@@ -200,3 +213,4 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     </DashboardContext.Provider>
   );
 }
+
