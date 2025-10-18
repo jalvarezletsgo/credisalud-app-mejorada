@@ -14,13 +14,13 @@ export interface DoctorProfile {
   apellido: string;
   email: string;
   role: 'doctor';
+  city: string; // CORRECCIÓN: El campo city está en el nivel superior
   doctorInfo: {
     specialtySlug: SpecialtySlug; // Usaremos el slug para la consulta
     specialty: string;
     medicalLicense: string;
     consultationPrice: number;
     clinicAddress: string;
-    city: string; 
     isActive: boolean;
     consultationDays: string[];
     consultationStartHour: number;
@@ -63,7 +63,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       profilesCollection,
       where('role', '==', 'doctor'),
       where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialtySlug', '==', slug) // CORRECCIÓN: Filtrar por slug
+      where('doctorInfo.specialtySlug', '==', slug) // CORRECTO: Filtrar por slug
     );
 
     // 3. Ejecutar la consulta
@@ -78,6 +78,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         apellido: data.apellido,
         email: data.email,
         role: 'doctor',
+        city: data.city, // CORRECCIÓN: Mapear el campo city del nivel superior
         doctorInfo: data.doctorInfo,
         imageUrl: data.imageUrl || '/logo.png', // Fallback a imagen por defecto
       } as DoctorProfile;
@@ -116,6 +117,7 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
       apellido: data.apellido,
       email: data.email,
       role: 'doctor',
+      city: data.city, // CORRECCIÓN: Mapear el campo city del nivel superior
       doctorInfo: data.doctorInfo,
       imageUrl: data.imageUrl || '/logo.png',
     };

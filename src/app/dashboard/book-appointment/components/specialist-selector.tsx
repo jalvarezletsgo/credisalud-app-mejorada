@@ -65,8 +65,9 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       // 4. Extract unique city names from the list of doctors using doctorInfo.city
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfile) => {
-        if (doctor.doctorInfo?.city) {
-          citySet.add(doctor.doctorInfo.city);
+        // CORRECCIÓN: Usar doctor.city en lugar de doctor.doctorInfo.city
+        if (doctor.city) {
+          citySet.add(doctor.city);
         }
       });
 

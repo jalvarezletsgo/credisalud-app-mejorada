@@ -46,8 +46,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       try {
         setIsLoadingDoctors(true);
         const { doctors: allDoctors } = await getDoctorsBySpecialty(specialtyId as SpecialtySlug);
-        // CORRECCIÓN: Filtrar por el campo `doctorInfo.city`
-        const filtered = allDoctors.filter(doc => doc.doctorInfo.city === cityId);
+        // CORRECCIÓN: Filtrar por el campo `city` del nivel superior
+        const filtered = allDoctors.filter(doc => doc.city === cityId);
         setDoctors(filtered);
       } catch (error) {
         console.error("Failed to fetch or filter doctors:", error);
