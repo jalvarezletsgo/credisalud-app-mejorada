@@ -7,22 +7,22 @@ import * as nodemailer from "nodemailer";
 admin.initializeApp();
 
 // --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
-// ADVERTENCIA: Solución temporal para desarrollo. NO USAR EN PRODUCCIÓN.
-// Reemplaza estos valores con tus credenciales SMTP reales.
+// Se utilizan las credenciales proporcionadas para el entorno de desarrollo.
 const hardcodedEmailConfig = {
-    host: "smtp.example.com", // Ej: smtp.sendgrid.net o smtp.mailgun.org
-    port: 587,
-    secure: false, // true para puerto 465, false para otros como 587
-    user: "apikey", // Puede ser 'apikey' para SendGrid, o tu email de usuario
-    pass: "TU_API_KEY_O_PASSWORD_SMTP", // Tu contraseña o API Key
+    host: "mail.astrumweb.net",
+    port: 465,
+    secure: true, // true para puerto 465
+    user: "citas@credisaludve.com",
+    pass: "Clinica*25",
 };
 
 let transporter: nodemailer.Transporter;
+// Se verifica que la configuración no sea la de ejemplo antes de crear el transportador.
 if (hardcodedEmailConfig && hardcodedEmailConfig.host !== "smtp.example.com") {
     transporter = nodemailer.createTransport({
         host: hardcodedEmailConfig.host,
         port: hardcodedEmailConfig.port,
-        secure: hardcodedEmailConfig.port === 465,
+        secure: hardcodedEmailConfig.secure,
         auth: {
             user: hardcodedEmailConfig.user, 
             pass: hardcodedEmailConfig.pass, 
@@ -54,8 +54,6 @@ export const sendAppointmentConfirmationEmail = functions.firestore
     }
 
     // 2. Formatea los datos para que sean fáciles de leer en el correo.
-    // CORRECCIÓN: El campo `appointmentDate` es un objeto Timestamp de Firestore.
-    // Necesitamos usar el método `toDate()` para convertirlo a un objeto Date de JavaScript.
     const appointmentDate = (appointmentData.appointmentDate as admin.firestore.Timestamp).toDate();
     const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -63,8 +61,8 @@ export const sendAppointmentConfirmationEmail = functions.firestore
     // 3. Construye el correo con la gamificación del CrediPulso.
     const mailOptions = {
       from: { 
-          name: 'CrediSalud', // Cambiado a un nombre más general
-          address: 'citas@credisaludve.com' // Tu dirección de correo verificada
+          name: 'CrediSalud', 
+          address: 'citas@credisaludve.com'
       },
       to: patientEmail,
       subject: `✅ ¡Tu Cita con ${appointmentData.doctorName} está Confirmada!`,

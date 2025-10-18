@@ -31,21 +31,21 @@ const nodemailer = __importStar(require("nodemailer"));
 // Inicializa la conexión con la base de datos de Firebase
 admin.initializeApp();
 // --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
-// ADVERTENCIA: Solución temporal para desarrollo. NO USAR EN PRODUCCIÓN.
-// Reemplaza estos valores con tus credenciales SMTP reales.
+// Se utilizan las credenciales proporcionadas para el entorno de desarrollo.
 const hardcodedEmailConfig = {
-    host: "smtp.example.com",
-    port: 587,
-    secure: false,
-    user: "apikey",
-    pass: "TU_API_KEY_O_PASSWORD_SMTP", // Tu contraseña o API Key
+    host: "mail.astrumweb.net",
+    port: 465,
+    secure: true,
+    user: "citas@credisaludve.com",
+    pass: "Clinica*25",
 };
 let transporter;
+// Se verifica que la configuración no sea la de ejemplo antes de crear el transportador.
 if (hardcodedEmailConfig && hardcodedEmailConfig.host !== "smtp.example.com") {
     transporter = nodemailer.createTransport({
         host: hardcodedEmailConfig.host,
         port: hardcodedEmailConfig.port,
-        secure: hardcodedEmailConfig.port === 465,
+        secure: hardcodedEmailConfig.secure,
         auth: {
             user: hardcodedEmailConfig.user,
             pass: hardcodedEmailConfig.pass,
@@ -74,16 +74,14 @@ exports.sendAppointmentConfirmationEmail = functions.firestore
         return;
     }
     // 2. Formatea los datos para que sean fáciles de leer en el correo.
-    // CORRECCIÓN: El campo `appointmentDate` es un objeto Timestamp de Firestore.
-    // Necesitamos usar el método `toDate()` para convertirlo a un objeto Date de JavaScript.
     const appointmentDate = appointmentData.appointmentDate.toDate();
     const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
     // 3. Construye el correo con la gamificación del CrediPulso.
     const mailOptions = {
         from: {
-            name: 'CrediSalud', // Cambiado a un nombre más general
-            address: 'citas@credisaludve.com' // Tu dirección de correo verificada
+            name: 'CrediSalud',
+            address: 'citas@credisaludve.com'
         },
         to: patientEmail,
         subject: `✅ ¡Tu Cita con ${appointmentData.doctorName} está Confirmada!`,
