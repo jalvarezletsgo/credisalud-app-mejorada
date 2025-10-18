@@ -45,14 +45,14 @@
                                                                         
                                                                         ## El Sistema Credi-Pulso: Reglas y Lógica de Gamificación
 
-                                                                        Este sistema es la piedra angular de la comunidad CrediSalud. Un Credi-Pulso alto desbloquea mejores beneficios y condiciones de financiamiento.
+Este sistema es la piedra angular de la comunidad CrediSalud. Un Credi-Pulso alto desbloquea mejores beneficios y condiciones de financiamiento.
 
-                                                                        ### **Niveles y Beneficios**
+### **Niveles y Beneficios (Escala de Producción: 1-1000 pts)**
 
 | Nivel                 | Rango de Puntos | Color del Pulso | Beneficios Clave                                                                        |
 | --------------------- | --------------- | --------------- | --------------------------------------------------------------------------------------- |
-| **Nuevo Amigo**       | 0 - 199         | ⚪️ Gris (Tenue) | Acceso al marketplace, agendamiento y financiamiento básico con condiciones estándar.     |
-| **Miembro Confiable** | 200 - 499       | 🟢 Verde (Estable) | Pequeño descuento en comisiones, acceso prioritario a promociones.                      |
+| **Nuevo Amigo**       | 0 - 249         | ⚪️ Gris (Tenue) | Acceso al marketplace, agendamiento y financiamiento básico con condiciones estándar.     |
+| **Miembro Confiable** | 250 - 499       | 🟢 Verde (Estable) | Pequeño descuento en comisiones, acceso prioritario a promociones.                      |
 | **Embajador Saludable** | 500 - 999       | 🔵 Azul (Vibrante) | Mejores tasas de financiamiento, bonificaciones por referidos de alto valor.        |
 | **Socio VIP**         | 1000+           | 🟣 Púrpura (Radiante) | Comisiones mínimas, acceso a servicios exclusivos, atención de conserje.             |
 

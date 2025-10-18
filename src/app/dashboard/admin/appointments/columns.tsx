@@ -45,7 +45,7 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
       const currentStatus = appointment.status;
       const profileData = profileDoc.data();
       const currentPulse = (profileData.crediPulse || 0) as number;
-      const referrerId = profileData.referrerId; // Obtenemos el ID del "padrino"
+      const referrerId = profileData.referrerId; 
 
       // 1. Actualiza el estado de la cita
       transaction.update(appointmentRef, { status });
@@ -58,7 +58,6 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
             title: "Cita Cancelada",
             description: `Se han restado 50 puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
-        // Lógica futura para el referido
         if (referrerId) {
              toast({
                 variant: "destructive",
@@ -73,7 +72,6 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
             title: "Cita Completada y Credi-Pulso Actualizado",
             description: `Se han sumado 30 puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
-         // Lógica futura para el referido
         if (referrerId) {
              toast({
                 title: "Impacto al Referido (Simulación)",

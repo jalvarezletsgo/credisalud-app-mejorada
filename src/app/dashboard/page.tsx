@@ -77,7 +77,7 @@ export default function DashboardPage() {
     crediPulseLevel = 'Socio VIP 🟣';
   } else if (crediPulse >= 500) {
     crediPulseLevel = 'Embajador Saludable 🔵';
-  } else if (crediPulse >= 200) {
+  } else if (crediPulse >= 250) {
     crediPulseLevel = 'Miembro Confiable 🟢';
   }
 
@@ -120,7 +120,7 @@ export default function DashboardPage() {
                 ) : (
                 <>
                     <Button asChild className="w-full">
-                        <Link href="/dashboard/schedule-appointment">
+                        <Link href="/dashboard/book-appointment">
                             <CalendarPlus className="mr-2 h-4 w-4" /> Agendar Nueva Cita
                         </Link>
                     </Button>
