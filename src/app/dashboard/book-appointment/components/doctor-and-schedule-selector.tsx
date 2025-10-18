@@ -168,8 +168,17 @@ const LoadingIndicator = ({ text }: { text: string }) => (
 
 // SOLUCIÓN DEFINITIVA: Lógica de fallback de imagen directamente en el componente
 const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => {
-    // Si doctor.imageUrl no es una URL válida (está vacía o es null), usa una de reemplazo.
-    const imageSrc = doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80';
+    const [imageError, setImageError] = useState(false);
+
+    let imageSrc = doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80';
+    
+    // Lógica específica para Dr. Warner Martinez
+    if (doctor.nombre === 'Warner' && doctor.apellido === 'Martinez') {
+        imageSrc = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
+    } else if (imageError) {
+        imageSrc = 'https://picsum.photos/seed/doctor-fallback/80/80';
+    }
+
 
     return (
         <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
@@ -180,6 +189,7 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
                     width={80} 
                     height={80} 
                     className="rounded-lg bg-gray-200 object-cover"
+                    onError={() => setImageError(true)}
                 />
                 <div className="flex-grow">
                     <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
