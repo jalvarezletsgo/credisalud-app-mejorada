@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useContext } from 'react';
+import React, { useState } from 'react';
 import { SpecialistSelector } from './components/specialist-selector';
 import { DoctorAndScheduleSelector } from './components/doctor-and-schedule-selector';
 import { PaymentSelector } from './components/payment-selector';
@@ -8,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from "@/components/ui/use-toast";
 
 // Contexto y Servicios
-import { AuthContext } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 import { createAppointment } from '@/features/appointments/services/appointmentService';
 import type { DoctorProfile } from '@/features/doctors/services/doctorService';
 import type { TimeSlot } from '@/features/schedules/services/scheduleService';
@@ -92,7 +93,7 @@ const AppointmentSummary = ({
 
 // --- Página Principal ---
 export default function BookAppointmentPage() {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const { toast } = useToast();
 
   const [selection, setSelection] = useState<Selection>({ specialtyId: null, cityId: null, consultationType: null });
