@@ -34,17 +34,14 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
 
   // Determina el estado inicial y el precio basado en el método de pago.
   let status: string;
-  let price: number;
+  const price = doctor.doctorInfo.consultationPrice || 0;
 
   if (paymentMethod === 'referido') {
     status = 'programada'; // El referido del doctor no requiere pago previo.
-    price = 0;
   } else if (paymentMethod === 'efectivo') {
     status = 'clinic_payment_pending'; // Pendiente de pago en el consultorio.
-    price = doctor.doctorInfo.consultationPrice;
   } else {
     status = 'programada'; // Se asume que Pago Móvil/otros se validarán, por ahora se programa.
-    price = doctor.doctorInfo.consultationPrice;
   }
 
   try {
@@ -59,8 +56,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
       doctorName: `${doctor.nombre} ${doctor.apellido}`,
       doctorId: doctor.id, // Guardamos el ID del doctor
       patientEmail: patient.email,
-      patientLastName: patient.apellido || '',
-      patientName: patient.nombre || '',
+      patientName: patient.nombre || '', // Nombre del paciente directamente
       patientUid: patient.uid,
       selectedCity: cityId,
       specialty: doctor.doctorInfo.specialty,

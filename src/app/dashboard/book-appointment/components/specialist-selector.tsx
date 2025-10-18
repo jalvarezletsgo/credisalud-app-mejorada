@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
 
 // Services and Types for real data fetching
-import { getAllSpecialties, Specialty, SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
 import { getDoctorsBySpecialty, DoctorProfile } from '@/features/doctors/services/doctorService';
+import { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 interface SpecialistSelectorProps {
   onSelectionChange: (selection: { specialtyId: string | null; cityId: string | null; consultationType: string | null }) => void;
@@ -95,8 +97,8 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
                     <SelectValue placeholder="Online o Presencial" />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="presencial">Presencial</SelectItem>
-                    <SelectItem value="online">Online</SelectItem>
+                    <SelectItem value="presencial"> <Building className="inline-block mr-2 h-4 w-4" /> Presencial</SelectItem>
+                    <SelectItem value="online"> <Stethoscope className="inline-block mr-2 h-4 w-4" /> Online</SelectItem>
                 </SelectContent>
             </Select>
         </div>
@@ -107,7 +109,8 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Select onValueChange={handleSpecialtyChange} value={selectedSpecialty || ''} disabled={isLoadingSpecialties}>
                     <SelectTrigger>
-                        <SelectValue placeholder={isLoadingSpecialties ? "Cargando especialidades..." : "Seleccionar Especialidad"} />
+                        {isLoadingSpecialties && <Loader2 className="animate-spin h-4 w-4 mr-2" />}
+                        <SelectValue placeholder={isLoadingSpecialties ? "Cargando..." : "Especialidad"} />
                     </SelectTrigger>
                     <SelectContent>
                         {specialties.map(spec => (
@@ -122,11 +125,12 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
                     disabled={!selectedSpecialty || isLoadingCities}
                 >
                     <SelectTrigger>
-                        <SelectValue placeholder={isLoadingCities ? "Buscando ciudades..." : "Seleccionar Ciudad"} />
+                        {isLoadingCities && <Loader2 className="animate-spin h-4 w-4 mr-2" />}
+                        <SelectValue placeholder={isLoadingCities ? "Buscando..." : "Ciudad"} />
                     </SelectTrigger>
                     <SelectContent>
                         {availableCities.map(city => (
-                             <SelectItem key={city} value={city}>{city}</SelectItem>
+                             <SelectItem key={city} value={city}><MapPin className="inline-block mr-2 h-4 w-4" /> {city}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>

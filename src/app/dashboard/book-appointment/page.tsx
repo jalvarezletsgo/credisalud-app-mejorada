@@ -9,7 +9,10 @@ import { useToast } from "@/components/ui/use-toast";
 
 // Contexto y Servicios
 import { AuthContext } from '@/context/AuthContext';
-import { createAppointment, NewAppointmentData } from '@/features/appointments/services/appointmentService';
+import { createAppointment } from '@/features/appointments/services/appointmentService';
+import type { DoctorProfile } from '@/features/doctors/services/doctorService';
+import type { TimeSlot } from '@/features/schedules/services/scheduleService';
+import type { NewAppointmentData } from '@/features/appointments/services/appointmentService';
 
 // --- Interfaces de Tipado ---
 interface Selection {
@@ -19,9 +22,9 @@ interface Selection {
 }
 
 interface ScheduledAppointment {
-  doctor: any; // Deberíamos usar DoctorProfile aquí
+  doctor: DoctorProfile;
   date: Date;
-  slot: any; // Deberíamos usar TimeSlot aquí
+  slot: TimeSlot;
 }
 
 // --- Componente de Resumen ---
@@ -42,7 +45,13 @@ const AppointmentSummary = ({
   const { doctor, date, slot } = scheduledAppointment || {};
 
   const isButtonDisabled = !scheduledAppointment || !paymentMethod || isConfirming;
-  const totalAmount = paymentMethod === 'referido' ? '$0.00' : `$${doctor?.doctorInfo?.consultationPrice || '50.00'}`;
+  
+  // CORRECCIÓN: El precio se obtiene del perfil del doctor
+  const totalAmount = paymentMethod === 'referido' 
+    ? '$0.00' 
+    : doctor?.doctorInfo?.consultationPrice 
+      ? `$${doctor.doctorInfo.consultationPrice.toFixed(2)}`
+      : '$0.00';
 
   return (
     <aside className="w-full lg:w-1/3 p-6 bg-gray-50 rounded-lg shadow-md h-fit">
@@ -50,7 +59,7 @@ const AppointmentSummary = ({
       <div className="space-y-3 text-gray-600">
         <div className="flex justify-between">
           <span>Doctor(a):</span>
-          <span className="font-semibold">{doctor?.name || '--'}</span>
+          <span className="font-semibold">{doctor?.nombre ? `${doctor.nombre} ${doctor.apellido}` : '--'}</span>
         </div>
         <div className="flex justify-between">
           <span>Fecha y Hora:</span>
@@ -91,7 +100,8 @@ export default function BookAppointmentPage() {
   const [paymentMethod, setPaymentMethod] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const isStep3Active = selection.specialtyId && selection.cityId && selection.consultationType;
+  // Lógica para activar/desactivar pasos
+  const isStep3Active = !!(selection.specialtyId && selection.cityId && selection.consultationType);
   const isStep4Active = !!scheduledAppointment;
 
   const handleConfirmAppointment = async () => {
@@ -114,20 +124,24 @@ export default function BookAppointmentPage() {
         cityId: selection.cityId,
         consultationType: selection.consultationType,
         paymentMethod: paymentMethod,
-        patient: user, // Aquí pasamos el usuario autenticado
+        patient: user,
     };
 
     try {
         const appointmentId = await createAppointment(appointmentData);
         toast({
             title: "¡Cita Confirmada!",
-            description: `Tu cita con ${appointmentData.doctor.nombre} ha sido agendada con éxito. ID: ${appointmentId}`,
+            description: `Tu cita con ${appointmentData.doctor.nombre} ha sido agendada con éxito.`,
         });
-        // Aquí podríamos redirigir o limpiar el formulario
+        // Resetear el formulario o redirigir
+        setSelection({ specialtyId: null, cityId: null, consultationType: null });
+        setScheduledAppointment(null);
+        setPaymentMethod(null);
     } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : "No se pudo guardar tu cita. Por favor, intenta de nuevo.";
         toast({
             title: "Error al confirmar",
-            description: "No se pudo guardar tu cita. Por favor, intenta de nuevo.",
+            description: errorMessage,
             variant: "destructive",
         });
     } finally {
@@ -142,12 +156,17 @@ export default function BookAppointmentPage() {
             <main className="w-full lg:w-2/3">
                 <div className="space-y-8">
                     <SpecialistSelector onSelectionChange={setSelection} />
-                    <DoctorAndScheduleSelector 
-                        specialtyId={selection.specialtyId!} 
-                        cityId={selection.cityId!} 
-                        onScheduleSelect={setScheduledAppointment}
+                    <div className={`${!isStep3Active && 'opacity-50 pointer-events-none'}`}>
+                        <DoctorAndScheduleSelector 
+                            specialtyId={selection.specialtyId!} 
+                            cityId={selection.cityId!} 
+                            onScheduleSelect={setScheduledAppointment}
+                        />
+                    </div>
+                    <PaymentSelector 
+                        isActive={isStep4Active} 
+                        onMethodChange={setPaymentMethod} 
                     />
-                    <PaymentSelector isActive={isStep4Active} onMethodChange={setPaymentMethod} />
                 </div>
             </main>
             <AppointmentSummary 

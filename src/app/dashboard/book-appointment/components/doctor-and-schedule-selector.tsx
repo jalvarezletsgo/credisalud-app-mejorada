@@ -8,7 +8,7 @@ import { format, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
-import { Clock, Loader2 } from 'lucide-react';
+import { Clock, Loader2, User } from 'lucide-react';
 
 // REAL DATA SERVICES
 import { getDoctorsBySpecialty, DoctorProfile } from '@/features/doctors/services/doctorService';
@@ -24,7 +24,7 @@ interface DoctorAndScheduleSelectorProps {
 export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelect }: DoctorAndScheduleSelectorProps) => {
   // State for data and loading
   const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
-  const [isLoadingDoctors, setIsLoadingDoctors] = useState(true);
+  const [isLoadingDoctors, setIsLoadingDoctors] = useState(false); // Inicia en false
   const [doctorSchedule, setDoctorSchedule] = useState<DailySchedule[] | null>(null);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   
@@ -36,8 +36,12 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // 1. Fetch and filter doctors based on specialty and city
   useEffect(() => {
+    // Solo se ejecuta si specialtyId y cityId tienen valores
+    if (!specialtyId || !cityId) {
+        setDoctors([]);
+        return;
+    }
     const fetchAndFilterDoctors = async () => {
-      if (!specialtyId) return;
       try {
         setIsLoadingDoctors(true);
         const { doctors: allDoctors } = await getDoctorsBySpecialty(specialtyId as SpecialtySlug);
@@ -67,7 +71,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       setIsLoadingSchedule(true);
       const scheduleData = await getScheduleForDoctor(doctor.id);
       setDoctorSchedule(scheduleData?.schedule || []);
-    } catch (error) {
+    } catch (error) => {
       console.error("Failed to fetch schedule:", error);
       setDoctorSchedule([]);
     } finally {
@@ -99,52 +103,53 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // --- RENDER LOGIC ---
 
-  if (isLoadingDoctors) return <LoadingIndicator text="Buscando doctores..." />;
-
-  if (doctors.length === 0 && !isLoadingDoctors) {
-      return (
-          <div className="p-6 border rounded-lg shadow-sm bg-white text-center">
-              <h3 className="text-lg font-semibold text-gray-800">3. Escoge fecha y hora</h3>
-              <p className="text-gray-500 mt-2">No se encontraron doctores para la selección actual.</p>
-          </div>
-      );
-  }
-
   // Days the doctor is NOT available, for disabling them in the calendar
   const disabledDays: Matcher[] = doctorSchedule ? [
+      { before: new Date() }, // Días pasados
       (day: Date) => {
           const dayStart = startOfDay(day);
           const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
-          // Disable if there's no schedule for the day OR if all slots are unavailable
+          // Deshabilita si no hay agenda para el día O si todos los slots están ocupados
           return !scheduleForDay || scheduleForDay.slots.every(slot => !slot.isAvailable);
       }
   ] : [{ before: new Date() }];
 
   return (
     <div className="p-6 border rounded-lg shadow-sm bg-white space-y-6">
-        <h3 className="text-lg font-semibold text-gray-800">3. Escoge fecha y hora</h3>
-
-        {/* Stage 1: Doctor List */}
-        {!selectedDoctor && <DoctorList doctors={doctors} onSelect={handleDoctorSelect} />}
+        <h3 className="text-lg font-semibold text-gray-800">3. Elige tu Doctor, fecha y hora</h3>
         
-        {/* Stage 2: Schedule for Selected Doctor */}
-        {selectedDoctor && (
-            <div>
-                <Button variant="outline" size="sm" onClick={() => setSelectedDoctor(null)} className='mb-4'>
-                    &larr; Cambiar de Doctor
-                </Button>
-                {isLoadingSchedule 
-                    ? <LoadingIndicator text="Cargando agenda del doctor..." />
-                    : <ScheduleView 
-                        doctor={selectedDoctor}
-                        selectedDay={selectedDay}
-                        onDaySelect={setSelectedDay}
-                        disabledDays={disabledDays}
-                        slots={currentDaySlots}
-                        selectedSlot={selectedSlot}
-                        onSlotSelect={handleSlotSelect}
-                      />
-                }
+        {isLoadingDoctors ? (
+            <LoadingIndicator text="Buscando doctores disponibles..." />
+        ) : doctors.length > 0 ? (
+            <>
+                {/* Stage 1: Doctor List */}
+                {!selectedDoctor && <DoctorList doctors={doctors} onSelect={handleDoctorSelect} />}
+                
+                {/* Stage 2: Schedule for Selected Doctor */}
+                {selectedDoctor && (
+                    <div>
+                        <Button variant="link" onClick={() => { setSelectedDoctor(null); onScheduleSelect(null); }} className='mb-4 px-0'>
+                            &larr; Cambiar de Doctor
+                        </Button>
+                        {isLoadingSchedule 
+                            ? <LoadingIndicator text="Cargando agenda del doctor..." />
+                            : <ScheduleView 
+                                doctor={selectedDoctor}
+                                selectedDay={selectedDay}
+                                onDaySelect={setSelectedDay}
+                                disabledDays={disabledDays}
+                                slots={currentDaySlots}
+                                selectedSlot={selectedSlot}
+                                onSlotSelect={handleSlotSelect}
+                              />
+                        }
+                    </div>
+                )}
+            </>
+        ) : (
+             <div className="text-center py-6">
+                <User className="mx-auto h-10 w-10 text-gray-400" />
+                <p className="mt-3 text-gray-500">Selecciona una especialidad y ciudad para ver los doctores.</p>
             </div>
         )}
     </div>
@@ -178,17 +183,17 @@ const DoctorList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect:
 
 const ScheduleView = ({ doctor, selectedDay, onDaySelect, disabledDays, slots, selectedSlot, onSlotSelect }: any) => (
     <div className="flex flex-col md:flex-row gap-8 animate-fade-in">
-        <div className="flex-shrink-0">
+        <div className="flex-shrink-0 flex flex-col items-center">
             <p className='text-center font-semibold mb-2'>{`Dr. ${doctor.nombre} ${doctor.apellido}`}</p>
             <DayPicker
                 mode="single"
                 selected={selectedDay}
                 onSelect={onDaySelect}
                 locale={es}
-                className="rounded-md border w-full sm:w-auto"
+                className="rounded-md border"
                 disabled={disabledDays}
                 fromMonth={new Date()}
-                toMonth={new Date(new Date().setMonth(new Date().getMonth() + 1))} // Limit to next month
+                toMonth={new Date(new Date().setMonth(new Date().getMonth() + 2))} // Límite a los próximos 2 meses
             />
         </div>
         <div className="flex-grow min-w-0">
