@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { DayPicker, Matcher } from 'react-day-picker';
+import { DayPicker, type Matcher } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { es } from 'date-fns/locale';
 import { format, startOfDay } from 'date-fns';
@@ -11,9 +11,9 @@ import Image from 'next/image';
 import { Clock, Loader2, User } from 'lucide-react';
 
 // REAL DATA SERVICES
-import { getDoctorsBySpecialty, DoctorProfile } from '@/features/doctors/services/doctorService';
-import { getScheduleForDoctor, DailySchedule, TimeSlot } from '@/features/schedules/services/scheduleService';
-import { SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import { getDoctorsBySpecialty, type DoctorProfile } from '@/features/doctors/services/doctorService';
+import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
+import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 interface DoctorAndScheduleSelectorProps {
   specialtyId: string;
@@ -71,7 +71,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       setIsLoadingSchedule(true);
       const scheduleData = await getScheduleForDoctor(doctor.id);
       setDoctorSchedule(scheduleData?.schedule || []);
-    } catch (error) => {
+    } catch (error) {
       console.error("Failed to fetch schedule:", error);
       setDoctorSchedule([]);
     } finally {
