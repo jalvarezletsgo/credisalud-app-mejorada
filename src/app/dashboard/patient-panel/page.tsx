@@ -1,9 +1,8 @@
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse } from "lucide-react";
+import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
@@ -108,9 +107,21 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-            <div>
-                <h1 className="text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
-                <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
+            <div className="flex justify-between items-start gap-6">
+                <div className="flex-grow">
+                    <h1 className="text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
+                    <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
+                </div>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Tu Wallet</CardTitle>
+                        <Wallet className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">$0.00</div>
+                        <p className="text-xs text-muted-foreground">Comisiones por referidos</p>
+                    </CardContent>
+                </Card>
             </div>
 
             <CrediPulseBanner />
