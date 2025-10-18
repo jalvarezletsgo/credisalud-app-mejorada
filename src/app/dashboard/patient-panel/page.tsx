@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
+import { SpecialtyList } from '@/features/specialties/components/specialty-list';
 
 // --- Tarjeta de Acción Reutilizable ---
 const ActionCard = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
@@ -100,7 +101,7 @@ export default function PatientPanelPage() {
             title: "Mi Plan de Pago",
             description: "Consulta el estado de tu financiamiento, próximas cuotas y realiza pagos de forma segura y rápida.",
             icon: <CreditCard className="h-6 w-6" />,
-            href: "#"
+            href: "/dashboard/my-plan"
         }
     ];
 
@@ -117,6 +118,12 @@ export default function PatientPanelPage() {
                 {actionCards.map(card => (
                     <ActionCard key={card.title} {...card} />
                 ))}
+            </div>
+
+            <div className="pt-8">
+                <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
+                <p className="text-muted-foreground text-center mb-8">Paso 1: Elige una especialidad para comenzar a agendar tu cita.</p>
+                <SpecialtyList />
             </div>
         </div>
     );
