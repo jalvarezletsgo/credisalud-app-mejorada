@@ -26,6 +26,11 @@ interface AppointmentEmailData {
     consultationType?: string;
 }
 
+const capitalizeName = (name: string) => {
+    if (!name) return '';
+    return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+};
+
 
 // --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO ---
 export async function sendAppointmentConfirmationEmail(appointmentData: AppointmentEmailData) {
@@ -50,6 +55,9 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     const formattedDate = new Date(appointmentDate).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = new Date(appointmentDate).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+    // Capitalizar el nombre del paciente para el saludo
+    const capitalizedPatientName = capitalizeName(patientName || 'paciente');
+
     const mailOptions = {
         from: { 
             name: 'CrediSalud', 
@@ -58,25 +66,25 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
         to: patientEmail,
         subject: `✅ ¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
         html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
                 <div style="text-align: center; margin-bottom: 20px;">
                     <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logos%2FCrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=40428784-5694-4d83-9333-d9d305d2524a" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
                 <h1 style="color: #2c3e50; text-align: center;">¡Cita Agendada con Éxito!</h1>
-                <p style="font-size: 16px;">Hola ${patientName || 'paciente'},</p>
+                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Gracias por unirte a la comunidad CrediSalud. Hemos confirmado tu cita. Aquí están los detalles:</p>
-                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px;">
-                    <p><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
-                    <p><strong>Especialidad:</strong> ${specialty || 'N/A'}</p>
-                    <p><strong>Fecha:</strong> ${formattedDate}</p>
-                    <p><strong>Hora:</strong> ${formattedTime}</p>
-                    <p><strong>Tipo:</strong> ${consultationType || 'N/A'}</p>
+                <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid #10b981;">
+                    <p style="margin: 5px 0;"><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
+                    <p style="margin: 5px 0;"><strong>Especialidad:</strong> ${specialty || 'N/A'}</p>
+                    <p style="margin: 5px 0;"><strong>Fecha:</strong> ${formattedDate}</p>
+                    <p style="margin: 5px 0;"><strong>Hora:</strong> ${formattedTime}</p>
+                    <p style="margin: 5px 0;"><strong>Tipo:</strong> ${consultationType ? consultationType.charAt(0).toUpperCase() + consultationType.slice(1) : 'N/A'}</p>
                 </div>
 
-                <hr style="margin: 25px 0;">
+                <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
 
                 <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                    <h2 style="color: #3498db;">¡Felicidades! Has activado tu CrediPulso ❤️</h2>
+                    <h2 style="color: #3498db; margin-top:0;">¡Felicidades! Has activado tu CrediPulso ❤️</h2>
                     <p style="font-size: 16px;">Tu CrediPulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
                     <p style="color: #7f8c8d; font-size: 14px;">
                         <b>Asistir</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo tu pulso.
