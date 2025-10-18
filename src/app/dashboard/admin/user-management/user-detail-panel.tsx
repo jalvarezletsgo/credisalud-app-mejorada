@@ -14,7 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'react-hot-toast'; // Usar react-hot-toast para promesas
-import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin } from 'lucide-react';
+import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin, TrendingUp, FileText, CheckCircle } from 'lucide-react';
 import { collection, query, where, onSnapshot, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { format } from 'date-fns';
@@ -55,6 +55,70 @@ const WeekdaySelector = ({ selectedDays, onDayToggle, disabled }: { selectedDays
         </div>
     );
 };
+
+// --- Sub-componente para la pestaña de Citas ---
+const AppointmentsTab = ({ userId }: { userId: string }) => {
+    const [appointments, setAppointments] = useState<Appointment[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const q = query(
+            collection(db, 'appointments'),
+            where('patientUid', '==', userId),
+            orderBy('appointmentDate', 'desc')
+        );
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const userAppointments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+            setAppointments(userAppointments);
+            setLoading(false);
+        }, (error) => {
+            console.error("Error fetching appointments for user:", error);
+            setLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [userId]);
+
+    if (loading) return <p>Cargando citas...</p>;
+
+    return (
+        <div className="space-y-4">
+            {appointments.length > 0 ? appointments.map(app => (
+                <Card key={app.id}>
+                    <CardContent className="p-4 flex items-center justify-between">
+                       <div>
+                            <p className="font-bold">{app.specialty}</p>
+                            <p className="text-sm text-muted-foreground">
+                                {format(app.appointmentDate.toDate(), "d MMM yyyy, h:mm a", { locale: es })} con {app.doctorName}
+                            </p>
+                       </div>
+                       <p className="text-sm font-semibold capitalize">{app.status}</p>
+                    </CardContent>
+                </Card>
+            )) : <p>Este paciente no tiene citas registradas.</p>}
+        </div>
+    );
+};
+
+// --- Sub-componente para la pestaña de Progreso ---
+const ProgressTab = ({ user }: { user: UserProfile }) => (
+    <Card>
+        <CardHeader>
+            <CardTitle>Progreso del Cliente</CardTitle>
+        </CardHeader>
+        <CardContent>
+            <div className="flex items-center gap-4 p-4 rounded-lg bg-secondary">
+                <div className="bg-primary/10 text-primary p-3 rounded-full"><CheckCircle className="h-6 w-6" /></div>
+                <div>
+                    <p className="text-sm text-muted-foreground">Paso Actual</p>
+                    <p className="font-bold text-lg">Paso 2: Agendar Consulta</p>
+                </div>
+            </div>
+            <p className="mt-4 text-muted-foreground">El siguiente paso es que el usuario agende su primera consulta para valoración.</p>
+             <Button variant="link" className="px-0">Ver Página del Paso <ArrowRight className="ml-1 h-4 w-4" /></Button>
+        </CardContent>
+    </Card>
+);
 
 // --- COMPONENTE PRINCIPAL DEL PANEL ---
 export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile | null; isOpen: boolean; onClose: () => void; }) {
@@ -123,11 +187,15 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     startTransition(() => {
       const promise = updateDoc(doc(db, 'profiles', editedUser.id!), {
           ...editedUser,
-          // Asegurarse que los números se guardan como números
           "doctorInfo.consultationPrice": Number(editedUser.doctorInfo?.consultationPrice || 0),
           "doctorInfo.consultationStartHour": Number(editedUser.doctorInfo?.consultationStartHour || 8),
           "doctorInfo.consultationEndHour": Number(editedUser.doctorInfo?.consultationEndHour || 17),
           "numberOfChildren": Number(editedUser.numberOfChildren || 0),
+          // También guardamos los campos de paciente
+          "edad": editedUser.edad || '',
+          "estatura": editedUser.estatura || '',
+          "peso": editedUser.peso || '',
+          "allergies": editedUser.allergies || '',
       });
 
       toast.promise(promise, {
@@ -151,14 +219,15 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   };
 
   const initials = getInitials(user.nombre || '', user.apellido || '');
-  const isDoctor = editedUser.role === 'doctor';
-  const isPatient = editedUser.role === 'patient';
-  const isVendor = editedUser.role === 'vendor';
+  const isDoctor = user.role === 'doctor';
+  const isPatient = user.role === 'patient';
+  const isVendor = user.role === 'vendor';
 
+  const defaultTab = isDoctor ? "professional" : "profile";
 
   return (
     <Sheet open={isOpen} onOpenChange={onClose}>
-      <SheetContent className="w-full max-w-4xl flex flex-col p-0">
+      <SheetContent className="w-full max-w-4xl flex flex-col p-0 sm:max-w-4xl">
         <SheetHeader className="p-6 border-b">
            <div className="flex items-center space-x-4">
                 <Avatar className="h-16 w-16 text-xl"><AvatarFallback>{initials}</AvatarFallback></Avatar>
@@ -168,99 +237,90 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                 </div>
             </div>
         </SheetHeader>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-            {/* --- SECCIÓN PRINCIPAL --- */}
-            <Card>
-                <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1"><Label htmlFor="nombre">Nombre</Label><Input id="nombre" name="nombre" value={editedUser.nombre || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                        <div className="space-y-1"><Label htmlFor="apellido">Apellido</Label><Input id="apellido" name="apellido" value={editedUser.apellido || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
-                     </div>
-                     <div className="space-y-1"><Label htmlFor="role">Rol de Usuario</Label>
-                        <Select value={editedUser.role} onValueChange={(value) => handleSelectChange('role', value)} disabled={!isEditing || isPending}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                 <SelectItem value="superadmin">Super Admin</SelectItem>
-                                 <SelectItem value="admin">Admin</SelectItem>
-                                 <SelectItem value="patient">Paciente</SelectItem>
-                                 <SelectItem value="vendor">Vendedor</SelectItem>
-                                 <SelectItem value="doctor">Doctor</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* --- SECCIÓN DE PACIENTE O VENDEDOR --- */}
-            {(isPatient || isVendor) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Datos Personales</CardTitle>
-                  <CardDescription>Esta información ayuda a completar el perfil del usuario para una mejor atención.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   <div className="space-y-1">
-                        <Label htmlFor="telefono">Teléfono</Label>
-                        <Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                   <div className="space-y-1">
-                        <Label htmlFor="edad">Edad (años)</Label>
-                        <Input id="edad" name="edad" value={editedUser.edad || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="estatura">Estatura (cm)</Label>
-                        <Input id="estatura" name="estatura" value={editedUser.estatura || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="peso">Peso (kg)</Label>
-                        <Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1 md:col-span-2">
-                        <Label htmlFor="allergies">Alergias</Label>
-                        <Input id="allergies" name="allergies" value={editedUser.allergies || ''} placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1 md:col-span-2">
-                        <Label htmlFor="address">Dirección de Habitación</Label>
-                        <Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="city">Ciudad</Label>
-                        <Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="country">País</Label>
-                        <Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="maritalStatus">Estado Civil</Label>
-                        <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
-                            <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="soltero">Soltero/a</SelectItem>
-                                <SelectItem value="casado">Casado/a</SelectItem>
-                                <SelectItem value="divorciado">Divorciado/a</SelectItem>
-                                <SelectItem value="viudo">Viudo/a</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="numberOfChildren">Número de Hijos</Label>
-                        <Input type="number" id="numberOfChildren" name="numberOfChildren" value={editedUser.numberOfChildren || 0} onChange={handleInputChange} disabled={!isEditing || isPending} min="0"/>
-                    </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* --- SECCIÓN DE DOCTOR (CONDICIONAL) --- */}
-            {isDoctor && (
-                 <Tabs defaultValue="professional" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
+        
+        {/* --- Contenido con Pestañas --- */}
+        <div className="flex-1 overflow-y-auto">
+            <Tabs defaultValue={defaultTab} className="flex flex-col h-full">
+                <TabsList className="m-4">
+                    {isDoctor ? (
+                      <>
                         <TabsTrigger value="professional"><Briefcase className="h-4 w-4 mr-2"/>Info Profesional</TabsTrigger>
                         <TabsTrigger value="schedule"><Calendar className="h-4 w-4 mr-2"/>Agenda</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="professional" className="space-y-6 pt-4">
+                      </>
+                    ) : (
+                       <>
+                        <TabsTrigger value="profile"><UserCog className="h-4 w-4 mr-2"/>Perfil y Rol</TabsTrigger>
+                        <TabsTrigger value="progress"><TrendingUp className="h-4 w-4 mr-2"/>Progreso</TabsTrigger>
+                        <TabsTrigger value="appointments"><Calendar className="h-4 w-4 mr-2"/>Citas</TabsTrigger>
+                        <TabsTrigger value="plan"><FileText className="h-4 w-4 mr-2"/>Planes y Pagos</TabsTrigger>
+                       </>
+                    )}
+                </TabsList>
+                
+                {/* --- CONTENIDO DE PESTAÑAS (PACIENTE/VENDEDOR) --- */}
+                {!isDoctor && (
+                    <>
+                        <TabsContent value="profile" className="flex-1 px-6 space-y-6">
+                            <Card>
+                                <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
+                                <CardContent className="space-y-4">
+                                     <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1"><Label htmlFor="nombre">Nombre</Label><Input id="nombre" name="nombre" value={editedUser.nombre || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                        <div className="space-y-1"><Label htmlFor="apellido">Apellido</Label><Input id="apellido" name="apellido" value={editedUser.apellido || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
+                                     </div>
+                                     <div className="space-y-1"><Label htmlFor="role">Rol de Usuario</Label>
+                                        <Select value={editedUser.role} onValueChange={(value) => handleSelectChange('role', value)} disabled={!isEditing || isPending}>
+                                            <SelectTrigger><SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                 <SelectItem value="superadmin">Super Admin</SelectItem>
+                                                 <SelectItem value="admin">Admin</SelectItem>
+                                                 <SelectItem value="patient">Paciente</SelectItem>
+                                                 <SelectItem value="vendor">Vendedor</SelectItem>
+                                                 <SelectItem value="doctor">Doctor</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader>
+                                  <CardTitle>Datos Personales Adicionales</CardTitle>
+                                  <CardDescription>Esta información ayuda a completar el perfil del usuario para una mejor atención.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                   <div className="space-y-1"><Label htmlFor="telefono">Teléfono</Label><Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="edad">Edad (años)</Label><Input id="edad" name="edad" value={editedUser.edad || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="estatura">Estatura (cm)</Label><Input id="estatura" name="estatura" value={editedUser.estatura || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="peso">Peso (kg)</Label><Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1 md:col-span-2"><Label htmlFor="allergies">Alergias</Label><Input id="allergies" name="allergies" value={editedUser.allergies || ''} placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1 md:col-span-2"><Label htmlFor="address">Dirección de Habitación</Label><Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="city">Ciudad</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="country">País</Label><Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                   <div className="space-y-1"><Label htmlFor="maritalStatus">Estado Civil</Label>
+                                        <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
+                                            <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="soltero">Soltero/a</SelectItem>
+                                                <SelectItem value="casado">Casado/a</SelectItem>
+                                                <SelectItem value="divorciado">Divorciado/a</SelectItem>
+                                                <SelectItem value="viudo">Viudo/a</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-1"><Label htmlFor="numberOfChildren">Número de Hijos</Label><Input type="number" id="numberOfChildren" name="numberOfChildren" value={editedUser.numberOfChildren || 0} onChange={handleInputChange} disabled={!isEditing || isPending} min="0"/></div>
+                                </CardContent>
+                              </Card>
+                        </TabsContent>
+                         <TabsContent value="progress" className="px-6"><ProgressTab user={user} /></TabsContent>
+                         <TabsContent value="appointments" className="px-6"><AppointmentsTab userId={user.id} /></TabsContent>
+                         <TabsContent value="plan" className="px-6"><p>Aquí se mostrarán los planes de pago y financiamientos del usuario.</p></TabsContent>
+                    </>
+                )}
+
+                {/* --- CONTENIDO DE PESTAÑAS (DOCTOR) --- */}
+                {isDoctor && (
+                  <>
+                    <TabsContent value="professional" className="flex-1 px-6 space-y-6">
                         <Card><CardHeader><CardTitle>Estado del Doctor</CardTitle></CardHeader>
                             <CardContent className="flex items-center justify-between">
                                 <Label htmlFor="isActive" className="flex flex-col space-y-1">
@@ -285,7 +345,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                             </CardContent>
                         </Card>
                     </TabsContent>
-                    <TabsContent value="schedule" className="space-y-6 pt-4">
+                    <TabsContent value="schedule" className="flex-1 px-6 space-y-6">
                          <Card><CardHeader><CardTitle>Configuración de Consultas</CardTitle></CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="space-y-1"><Label htmlFor="consultationPrice">Precio de Consulta ($)</Label><Input type="number" id="consultationPrice" name="consultationPrice" value={editedUser.doctorInfo?.consultationPrice || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
@@ -297,35 +357,33 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                             </CardContent>
                         </Card>
                     </TabsContent>
-                </Tabs>
-            )}
-
-            {/* --- ACCIONES DE ADMIN --- */}
-            <Card><CardHeader><CardTitle>Acciones de Administrador</CardTitle></CardHeader>
-                <CardContent>
-                    <Button className="w-full" onClick={handleImpersonate} disabled={isEditing || isPending}><UserCheck className="mr-2 h-4 w-4" /> Actuar como este Usuario</Button>
-                </CardContent>
-            </Card>
+                  </>
+                )}
+            </Tabs>
         </div>
 
-        <SheetFooter className="p-4 bg-background border-t flex justify-between items-center gap-2">
-            <AlertDialog>
-                <AlertDialogTrigger asChild><Button variant="destructive" disabled={isEditing || isPending}>Eliminar Usuario</Button></AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      Esta acción no se puede deshacer. Esto eliminará permanentemente al
-                      usuario y todos sus datos asociados.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction>Sí, eliminar</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-            <div className="flex space-x-2">
+
+        <SheetFooter className="p-4 bg-background border-t flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div>
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild><Button variant="destructive" disabled={isEditing || isPending}>Eliminar Usuario</Button></AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Esta acción no se puede deshacer. Esto eliminará permanentemente al
+                          usuario y todos sus datos asociados.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction>Sí, eliminar</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
+            <div className="flex space-x-2 w-full sm:w-auto">
+                <Button className="flex-1 sm:flex-auto" onClick={handleImpersonate} disabled={isEditing || isPending}><UserCheck className="mr-2 h-4 w-4" /> Actuar como Usuario</Button>
                 {isEditing ? (
                     <>
                         <Button variant="outline" onClick={() => setIsEditing(false)} disabled={isPending}>Cancelar</Button>
@@ -339,3 +397,5 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     </Sheet>
   );
 }
+
+    
