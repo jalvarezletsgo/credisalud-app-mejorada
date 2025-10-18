@@ -1,7 +1,7 @@
 'use server';
 
 import { google } from 'googleapis';
-import { Timestamp, doc, updateDoc } from 'firebase/firestore';
+import { Timestamp, doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config'; // Import db instance
 
 // Define the structure of an appointment from your app
@@ -137,5 +137,37 @@ export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
         console.error("Error al obtener eventos de Google Calendar:", error);
         const detailedError = error.response?.data?.error?.message || error.message || 'Error desconocido.';
         return { success: false, error: `No se pudieron obtener los eventos del calendario. Detalle: ${detailedError}` };
+    }
+}
+
+// --- ACTION TO ENSURE A USER HAS THE ADMIN ROLE ---
+export async function ensureAdminRole(userId: string) {
+    if (!userId) {
+        return { success: false, error: 'User ID is required.' };
+    }
+
+    const profileRef = doc(db, 'profiles', userId);
+
+    try {
+        const profileSnap = await getDoc(profileRef);
+
+        if (profileSnap.exists()) {
+            // El perfil existe, verificar el rol
+            const currentRole = profileSnap.data().role;
+            if (currentRole === 'admin') {
+                return { success: true, message: `User ${userId} already has the admin role.` };
+            } else {
+                // El rol no es admin, actualizarlo
+                await setDoc(profileRef, { role: 'admin' }, { merge: true });
+                return { success: true, message: `Role for user ${userId} updated to admin.` };
+            }
+        } else {
+            // El perfil no existe, crearlo
+            await setDoc(profileRef, { role: 'admin' });
+            return { success: true, message: `Admin profile created for user ${userId}.` };
+        }
+    } catch (error: any) {
+        console.error("Error ensuring admin role:", error);
+        return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }

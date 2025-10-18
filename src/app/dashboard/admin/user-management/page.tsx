@@ -6,8 +6,11 @@ import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
-import { HeartPulse, UserPlus, Trash2 } from 'lucide-react';
+import { HeartPulse, UserPlus, Trash2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/context/AuthContext';
+import { ensureAdminRole } from './actions';
+import { useToast } from '@/components/ui/use-toast';
 
 // Función para obtener los perfiles de usuario
 async function getUsers(): Promise<UserProfile[]> {
@@ -30,19 +33,57 @@ async function getUsers(): Promise<UserProfile[]> {
 export default function UserManagementPage() {
   const [data, setData] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isFixing, setIsFixing] = useState(false);
+  const { user } = useAuth(); // Get the authenticated user from our context
+  const { toast } = useToast(); // Hook for showing toasts
 
   useEffect(() => {
     const q = query(collection(db, 'profiles'));
     
     const unsubscribe = onSnapshot(q, async () => {
       setLoading(true);
-      const users = await getUsers();
-      setData(users);
+      try {
+        const users = await getUsers();
+        setData(users);
+      } catch (error) {
+        console.error("Failed to fetch users, likely a permissions issue.", error);
+      }
       setLoading(false);
+    }, (error) => {
+        console.error("Snapshot error:", error);
     });
 
-    return () => unsubscribe(); // Limpiamos la suscripción
+    return () => unsubscribe();
   }, []);
+
+  const handleFixPermissions = async () => {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Error de Autenticación',
+        description: 'No se pudo encontrar un usuario autenticado. Por favor, recarga la página.',
+      });
+      return;
+    }
+
+    setIsFixing(true);
+    const result = await ensureAdminRole(user.uid);
+    setIsFixing(false);
+
+    if (result.success) {
+      toast({
+        title: '¡Permisos Corregidos!',
+        description: result.message || 'Tu rol de administrador ha sido asignado. La página se actualizará.',
+        className: 'bg-green-600 text-white',
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Error al Corregir Permisos',
+        description: result.error || 'Ocurrió un error inesperado al intentar asignar el rol.',
+      });
+    }
+  };
 
   return (
     <div className="container mx-auto py-4 px-0">
@@ -57,6 +98,10 @@ export default function UserManagementPage() {
             <Button variant="destructive">
                 <Trash2 className="mr-2 h-4 w-4" />
                 Limpiar Datos de Prueba
+            </Button>
+            <Button onClick={handleFixPermissions} disabled={isFixing}>
+                <ShieldCheck className="mr-2 h-4 w-4" />
+                {isFixing ? 'Corrigiendo...' : 'Corregir Permisos de Admin'}
             </Button>
             <Button>
                 <UserPlus className="mr-2 h-4 w-4" />

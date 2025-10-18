@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext'; // Importamos el hook refactorizado
 import Image from 'next/image';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
@@ -11,29 +11,18 @@ import Link from 'next/link';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
-  const { signInWithGoogle, signInWithEmail } = useAuth(); // Asumimos que estas funciones existen en tu hook
+  const { googleSignIn, magicLinkSignIn } = useAuth(); // Usamos las nuevas funciones del contexto
 
   const handleGoogleSignIn = async () => {
-    try {
-      await signInWithGoogle();
-      // El hook AuthContext se encargará de la redirección
-    } catch (error) {
-      console.error("Error during Google Sign-In: ", error);
-      // Aquí podrías mostrar un mensaje de error al usuario
-    }
+    // La lógica compleja ahora vive en el contexto y servicios
+    await googleSignIn(); 
   };
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    try {
-      await signInWithEmail(email);
-      // Aquí podrías mostrar un mensaje de confirmación
-      alert('¡Revisa tu correo! Te hemos enviado un enlace mágico para iniciar sesión.');
-    } catch (error) {
-      console.error("Error during Email Sign-In: ", error);
-      alert('Hubo un error al enviar el enlace. Por favor, intenta de nuevo.');
-    }
+    // La lógica compleja ahora vive en el contexto y servicios
+    await magicLinkSignIn(email);
   };
 
   return (
