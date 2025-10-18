@@ -85,18 +85,17 @@ export default function ReferPage() {
       </div>
 
       <Card className="shadow-lg overflow-hidden">
-        <div className="relative h-48 w-full">
+        <div className="relative h-56 w-full">
             <Image 
-                src="https://picsum.photos/seed/wellness/1200/400"
-                alt="Personas felices usando un servicio financiero de salud"
-                data-ai-hint="health wellness"
+                src="https://picsum.photos/seed/community-growth/1200/400"
+                alt="Una comunidad conectada y creciendo junta"
+                data-ai-hint="community growth"
                 fill
                 style={{ objectFit: 'cover' }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-6">
-                <div className="text-white">
-                    <h2 className="text-3xl font-bold">Comparte y aumenta tu CrediPulso y genera ingresos</h2>
-                </div>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-6 text-white">
+                <h2 className="text-3xl font-bold">Tu comunidad es tu mayor activo: Refiere, Gana y Crece.</h2>
+                <p className="mt-2 max-w-2xl text-white/90">Invita amigos a CrediSalud. Aumentarás tu CrediPulso con cada referido exitoso y generarás ingresos pasivos.</p>
             </div>
         </div>
         <CardHeader>
@@ -139,3 +138,4 @@ export default function ReferPage() {
     </div>
   );
 }
+
