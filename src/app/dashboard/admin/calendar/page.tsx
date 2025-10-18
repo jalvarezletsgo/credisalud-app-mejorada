@@ -70,6 +70,8 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 } else {
                     setPatientProfile(null);
                 }
+            } else {
+                setPatientProfile(null);
             }
         };
 
@@ -219,7 +221,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     {isEditing ? (
                         <Input id="patientName" name="patientName" value={ editableResource?.patientName || ''} onChange={handleInputChange} />
                     ) : (
-                        <p className="text-muted-foreground">{patientFullName}</p>
+                        <p className="text-muted-foreground">{patientFullName || 'Cargando...'}</p>
                     )}
                 </div>
                 <div className="space-y-1">
@@ -329,7 +331,6 @@ export default function GlobalCalendarPage() {
       const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
         const apt = doc.data() as FirestoreAppointment;
         
-        // DEFENSA: Robustez contra datos corruptos
         if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
           console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
           processingErrorOccurred = true;
@@ -384,7 +385,6 @@ export default function GlobalCalendarPage() {
   };
 
   const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; action: 'select' | 'click' | 'doubleClick' }) => {
-    // Al hacer clic en un día del calendario, navegar a la vista de día
     if (slotInfo.action === 'click' || slotInfo.action === 'select') {
         const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
         router.push(`/dashboard/admin/appointments/day/${formattedDate}`);

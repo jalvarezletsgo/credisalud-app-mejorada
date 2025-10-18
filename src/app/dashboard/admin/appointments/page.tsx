@@ -1,10 +1,10 @@
 
 'use client'
 
-import { useEffect, useState, useMemo } from 'react';
-import { collection, onSnapshot, query, orderBy, getDocs, DocumentData, Timestamp } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { collection, onSnapshot, query, orderBy, getDocs, doc, getDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, AppointmentWithPatient } from '@/types';
+import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
 import { HeartPulse } from 'lucide-react';
@@ -20,26 +20,44 @@ export default function AdminAppointmentsPage() {
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       setLoading(true);
       try {
-        const appointments: AppointmentWithPatient[] = [];
-        for (const doc of appointmentSnapshot.docs) {
+        // Obtenemos todos los perfiles de una vez para optimizar lecturas
+        const profilesMap = new Map<string, UserProfile>();
+        const profilesSnapshot = await getDocs(collection(db, 'profiles'));
+        profilesSnapshot.forEach(doc => {
+            profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
+        });
+
+        const appointmentsPromises = appointmentSnapshot.docs.map(async (doc) => {
           const appointmentData = doc.data() as Appointment;
           
           if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
             console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
-            continue; // DEFENSA: Omitir citas con fecha corrupta
+            return null; // Omitir citas con fecha corrupta
           }
 
-          // CORRECCIÓN: Usar el patientName directamente de la cita.
-          const patientName = appointmentData.patientName || 'Paciente Desconocido';
+          let patientName = appointmentData.patientName || 'Paciente Desconocido';
+          let patientEmail = appointmentData.patientEmail || 'N/A';
+
+          // Si el nombre es genérico, intentamos buscar el real en el perfil
+          if (patientName === 'Paciente Desconocido' || !patientName) {
+            const profile = profilesMap.get(appointmentData.patientUid);
+            if (profile) {
+               patientName = `${profile.nombre || ''} ${profile.apellido || ''}`.trim() || 'Paciente Desconocido';
+               patientEmail = profile.email || 'N/A';
+            }
+          }
           
-          appointments.push({
+          return {
             ...appointmentData,
             id: doc.id,
             patientName: patientName,
-            patientEmail: appointmentData.patientEmail || 'N/A', // Usar el email guardado en la cita
+            patientEmail: patientEmail,
             patientId: appointmentData.patientUid,
-          });
-        }
+          };
+        });
+
+        const appointments = (await Promise.all(appointmentsPromises))
+            .filter((app): app is AppointmentWithPatient => app !== null);
 
         setData(appointments);
       } catch (error) {
@@ -82,5 +100,3 @@ export default function AdminAppointmentsPage() {
     </div>
   )
 }
-
-    
