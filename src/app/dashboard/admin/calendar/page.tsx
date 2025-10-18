@@ -16,7 +16,7 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -150,7 +150,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             await deleteDoc(doc(db, 'appointments', resource.id));
             toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
             onClose();
-        } catch (error) {
+        } catch (error) => {
             console.error("Error al eliminar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
@@ -164,6 +164,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
         });
     };
 
+    // CORRECCIÓN: Usar el `patientName` del recurso, que ya es correcto.
     const patientFullName = resource.patientName || 'No disponible';
     const translatedStatus = statusTranslations[resource.status] || resource.status;
 
@@ -217,6 +218,22 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     <Label>Fecha</Label>
                     <p className="text-muted-foreground">{event.start ? format(event.start, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
                 </div>
+                {/* --- INICIO: NUEVOS CAMPOS --- */}
+                <div className="space-y-1">
+                    <Label>Tipo de Consulta</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <Briefcase className="h-4 w-4 mr-2"/>
+                        <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
+                    </div>
+                </div>
+                <div className="space-y-1">
+                    <Label>ID de Cita</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <Hash className="h-4 w-4 mr-2"/>
+                        <p className="font-mono text-xs">{resource.id}</p>
+                    </div>
+                </div>
+                {/* --- FIN: NUEVOS CAMPOS --- */}
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
@@ -333,6 +350,7 @@ export default function GlobalCalendarPage() {
             return null;
           }
 
+          // CORRECCIÓN: Usar directamente el patientName guardado en la cita.
           return {
             title: apt.patientName || 'Cita sin nombre',
             start: startDate,
