@@ -73,25 +73,11 @@ const services = [
         slug: "prueba-de-esfuerzo",
     },
     {
-        title: "Otorrinolaringología",
-        price: "Desde $55",
-        description: "Atención de oído, nariz y garganta.",
-        imageUrl: "/img/services/otorrinolaringologia.jpg",
-        slug: "otorrinolaringologia",
-    },
-    {
         title: "Pediatría",
         price: "Desde $45",
         description: "La mejor atención para los más pequeños.",
         imageUrl: "/img/services/pediatria.jpg",
         slug: "pediatria",
-    },
-    {
-        title: "Medicina Interna",
-        price: "Desde $50",
-        description: "Diagnóstico y tratamiento de enfermedades complejas.",
-        imageUrl: "/img/services/medicina-interna.jpg",
-        slug: "medicina-interna",
     },
 ];
 // --- FIN: LISTA DE SERVICIOS ACTUALIZADA Y VERIFICADA ---
