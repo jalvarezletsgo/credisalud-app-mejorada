@@ -38,9 +38,18 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 
     const calendar = google.calendar({ version: 'v3', auth });
 
+    // CORRECCIÓN: Lógica de conversión de fecha robustecida
     const startDate = appointment.appointmentDate instanceof Timestamp
         ? appointment.appointmentDate.toDate()
         : new Date(appointment.appointmentDate);
+
+    // Si después de la conversión la fecha no es válida, detenemos la ejecución.
+    if (isNaN(startDate.getTime())) {
+        const errorMsg = "La fecha de la cita proporcionada no es válida.";
+        console.error(errorMsg, "Valor recibido:", appointment.appointmentDate);
+        return { success: false, error: errorMsg };
+    }
+
     const endDate = new Date(startDate.getTime() + 45 * 60000);
 
     const eventDetails = {
