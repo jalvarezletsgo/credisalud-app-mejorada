@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
-import { doc, getDoc, Timestamp, updateDoc, getDocs, collection, query, where } from 'firebase/firestore';
+import { doc, getDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useParams, useRouter } from 'next/navigation';
 import type { UserProfile } from '@/types';
@@ -10,9 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, Save, HeartPulse, Sparkles, TrendingDown, ArrowLeft } from 'lucide-react';
+import { Loader2, Save, HeartPulse, Sparkles, TrendingDown, ArrowLeft, Send } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { sendProposalEmail } from '../../../admin/user-management/actions';
 
 interface Proposal {
   id: string;
@@ -21,7 +23,7 @@ interface Proposal {
   patientUid: string;
   doctorName?: string;
   specialty?: string;
-  status: 'draft' | 'approved' | 'rejected';
+  status: 'draft' | 'sent' | 'approved' | 'rejected';
   createdAt: Timestamp;
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
@@ -29,12 +31,14 @@ interface Proposal {
 }
 
 const CREDIPULSE_BENEFIT_THRESHOLD = 150;
+const SERVICE_FEE_PERCENTAGE = 0.15; // 15%
 
 export default function ProposalEditPage() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   const params = useParams();
@@ -89,37 +93,82 @@ export default function ProposalEditPage() {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (andSend: boolean = false) => {
     if (!proposal) return;
-    setIsSaving(true);
+    
+    if (andSend) {
+      setIsSending(true);
+    } else {
+      setIsSaving(true);
+    }
+
     try {
       const proposalRef = doc(db, 'proposals', proposal.id);
-      await updateDoc(proposalRef, {
+      const dataToUpdate: any = {
         appointmentBudgetAmount: proposal.appointmentBudgetAmount || 0,
         doctorMinimumUpfrontPercent: proposal.doctorMinimumUpfrontPercent || 0,
         doctorSuggestedMonths: proposal.doctorSuggestedMonths || 0,
-      });
-      toast({
-        title: "Propuesta Guardada",
-        description: "Los detalles del presupuesto han sido actualizados.",
-      });
+      };
+
+      if (andSend) {
+        dataToUpdate.status = 'sent';
+      }
+
+      await updateDoc(proposalRef, dataToUpdate);
+
+      if (andSend) {
+        const { amount: finalTotal } = calculateFinalAmount();
+        const { amount: initialPayment } = calculateInitialPayment();
+        const emailResult = await sendProposalEmail({
+            patientEmail: patientProfile?.email,
+            patientName: proposal.patientName,
+            totalAmount: finalTotal,
+            initialPayment: initialPayment,
+        });
+
+        if (emailResult.success) {
+            toast({
+                title: "Propuesta Enviada",
+                description: "El presupuesto ha sido guardado y enviado al cliente.",
+            });
+             setProposal(prev => prev ? { ...prev, status: 'sent' } : null);
+        } else {
+            throw new Error(emailResult.error || "No se pudo enviar el correo.");
+        }
+
+      } else {
+         toast({
+            title: "Propuesta Guardada",
+            description: "Los detalles del presupuesto han sido actualizados.",
+        });
+      }
+
     } catch (err) {
-      console.error("Error al guardar la propuesta:", err);
+      console.error("Error en la operación:", err);
       toast({
         variant: "destructive",
-        title: "Error al guardar",
-        description: "No se pudieron guardar los cambios.",
+        title: "Error",
+        description: `No se pudieron guardar los cambios. ${err instanceof Error ? err.message : ''}`,
       });
     } finally {
       setIsSaving(false);
+      setIsSending(false);
     }
   };
   
+  const calculateFinalAmount = () => {
+    const doctorBudget = proposal?.appointmentBudgetAmount || 0;
+    const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
+    const finalTotal = doctorBudget + serviceFee;
+    return { doctorBudget, serviceFee, finalTotal };
+  };
+
   const calculateInitialPayment = () => {
-      if (!proposal?.appointmentBudgetAmount || !proposal?.doctorMinimumUpfrontPercent) return { amount: 0, hasBenefit: false };
+      const { finalTotal } = calculateFinalAmount();
+      if (!finalTotal || !proposal?.doctorMinimumUpfrontPercent) return { amount: 0, hasBenefit: false };
       
       const initialPercent = proposal.doctorMinimumUpfrontPercent / 100;
-      let initialPayment = proposal.appointmentBudgetAmount * initialPercent;
+      let initialPayment = finalTotal * initialPercent;
       let hasBenefit = false;
 
       if (patientProfile && patientProfile.crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD) {
@@ -131,6 +180,8 @@ export default function ProposalEditPage() {
   };
 
   const { amount: initialPaymentAmount, hasBenefit } = calculateInitialPayment();
+  const { doctorBudget, serviceFee, finalTotal } = calculateFinalAmount();
+  const isProcessing = isSaving || isSending;
 
   if (loading) {
     return <div className="flex justify-center items-center h-screen"><Loader2 className="h-8 w-8 animate-spin" /> <p className="ml-4">Cargando datos de la propuesta...</p></div>;
@@ -142,6 +193,13 @@ export default function ProposalEditPage() {
 
   if (!proposal) {
     return <div className="p-8">No hay datos para mostrar.</div>;
+  }
+  
+  const formattedStatus: {[key: string]: string} = {
+      draft: 'Borrador',
+      sent: 'Enviada al Cliente',
+      approved: 'Aprobada',
+      rejected: 'Rechazada',
   }
 
   return (
@@ -169,42 +227,58 @@ export default function ProposalEditPage() {
                     <p><strong>Doctor:</strong> {proposal.doctorName || 'N/A'}</p>
                     <p><strong>Especialidad:</strong> {proposal.specialty || 'N/A'}</p>
                     <p><strong>Fecha Creación:</strong> {format(proposal.createdAt.toDate(), "d MMM yyyy", { locale: es })}</p>
-                    <p><strong>Estado:</strong> <span className="font-mono bg-secondary px-2 py-1 rounded text-secondary-foreground">{proposal.status}</span></p>
+                    <p><strong>Estado:</strong> <span className="font-mono bg-secondary px-2 py-1 rounded text-secondary-foreground">{formattedStatus[proposal.status] || proposal.status}</span></p>
                 </CardContent>
             </Card>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Definir Presupuesto</CardTitle>
-                    <CardDescription>Introduce los montos y condiciones de financiamiento.</CardDescription>
+                    <CardTitle>Definir Presupuesto del Doctor</CardTitle>
+                    <CardDescription>Introduce los montos y condiciones de financiamiento base.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="appointmentBudgetAmount">Monto Total del Presupuesto ($)</Label>
-                        <Input id="appointmentBudgetAmount" name="appointmentBudgetAmount" type="number" placeholder="Ej: 1500" value={proposal.appointmentBudgetAmount || ''} onChange={handleInputChange} />
+                        <Label htmlFor="appointmentBudgetAmount">Monto del Presupuesto (para el Doctor) ($)</Label>
+                        <Input id="appointmentBudgetAmount" name="appointmentBudgetAmount" type="number" placeholder="Ej: 1500" value={proposal.appointmentBudgetAmount || ''} onChange={handleInputChange} disabled={isProcessing} />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="doctorMinimumUpfrontPercent">Porcentaje Inicial Mínimo (%)</Label>
-                            <Input id="doctorMinimumUpfrontPercent" name="doctorMinimumUpfrontPercent" type="number" placeholder="Ej: 20" value={proposal.doctorMinimumUpfrontPercent || ''} onChange={handleInputChange} />
+                            <Input id="doctorMinimumUpfrontPercent" name="doctorMinimumUpfrontPercent" type="number" placeholder="Ej: 20" value={proposal.doctorMinimumUpfrontPercent || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="doctorSuggestedMonths">Meses de Financiación</Label>
-                            <Input id="doctorSuggestedMonths" name="doctorSuggestedMonths" type="number" placeholder="Ej: 12" value={proposal.doctorSuggestedMonths || ''} onChange={handleInputChange} />
+                            <Input id="doctorSuggestedMonths" name="doctorSuggestedMonths" type="number" placeholder="Ej: 12" value={proposal.doctorSuggestedMonths || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
                     </div>
                 </CardContent>
-                <CardFooter>
-                    <Button onClick={handleSave} disabled={isSaving}>
+                <CardFooter className="flex-col sm:flex-row items-center gap-4">
+                    <Button onClick={() => handleSave(false)} disabled={isProcessing}>
                         {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                         {isSaving ? 'Guardando...' : 'Guardar Cambios'}
                     </Button>
+                    <Button onClick={() => handleSave(true)} disabled={isProcessing}>
+                        {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                        {isSending ? 'Enviando...' : 'Guardar y Enviar al Cliente'}
+                    </Button>
+                    <p className="text-xs text-muted-foreground text-center sm:text-left">El cliente recibirá un correo con el monto final y su inicial requerida.</p>
                 </CardFooter>
             </Card>
         </div>
 
-        {/* Columna de Análisis de Credi-Pulso */}
+        {/* Columna de Análisis */}
         <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Cálculo de Financiamiento</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Presupuesto Doctor:</span> <span className="font-semibold">${doctorBudget.toFixed(2)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-muted-foreground">Comisión Servicio (15%):</span> <span className="font-semibold">${serviceFee.toFixed(2)}</span></div>
+                    <div className="flex justify-between items-center text-lg font-bold border-t pt-2 mt-2"><span className="text-foreground">Monto Final Cliente:</span> <span className="text-primary">${finalTotal.toFixed(2)}</span></div>
+                </CardContent>
+            </Card>
+
             <Card className="bg-gradient-to-br from-primary/90 to-primary text-primary-foreground">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><HeartPulse/> Análisis de Credi-Pulso</CardTitle>
@@ -235,12 +309,12 @@ export default function ProposalEditPage() {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Cálculo de Inicial</CardTitle>
+                    <CardTitle>Cálculo de Inicial para Cliente</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Monto Inicial Regular</p>
-                        <p className="text-lg font-semibold">${((proposal?.appointmentBudgetAmount || 0) * ((proposal?.doctorMinimumUpfrontPercent || 0) / 100)).toFixed(2)}</p>
+                        <p className="text-lg font-semibold line-through">${(finalTotal * ((proposal?.doctorMinimumUpfrontPercent || 0) / 100)).toFixed(2)}</p>
                     </div>
                     <div className="mt-4 space-y-2 border-t pt-4">
                         <p className="text-sm text-muted-foreground">Monto Inicial con Beneficio Credi-Pulso</p>
@@ -256,3 +330,5 @@ export default function ProposalEditPage() {
     </div>
   );
 }
+
+    

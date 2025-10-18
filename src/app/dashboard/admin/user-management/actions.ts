@@ -26,29 +26,98 @@ interface AppointmentEmailData {
     consultationType?: string;
 }
 
+// NUEVA INTERFAZ PARA CORREO DE PRESUPUESTO
+interface ProposalEmailData {
+    patientEmail?: string;
+    patientName?: string;
+    totalAmount: number;
+    initialPayment: number;
+}
+
 const capitalizeName = (name: string) => {
     if (!name) return '';
     return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
 
+const hardcodedEmailConfig = {
+    host: "mail.astrumweb.net",
+    port: 465,
+    secure: true,
+    auth: {
+        user: "citas@credisaludve.com",
+        pass: "Clinica*25",
+    },
+};
 
-// --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO ---
+// --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
+export async function sendProposalEmail(proposalData: ProposalEmailData) {
+    const { patientEmail, patientName, totalAmount, initialPayment } = proposalData;
+
+    if (!patientEmail) {
+        return { success: false, error: 'El correo del paciente es requerido.' };
+    }
+
+    const transporter = nodemailer.createTransport(hardcodedEmailConfig);
+    
+    const capitalizedPatientName = capitalizeName(patientName || 'paciente');
+    const formattedTotal = totalAmount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
+    const formattedInitial = initialPayment.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
+
+
+    const mailOptions = {
+        from: { 
+            name: 'CrediSalud', 
+            address: 'citas@credisaludve.com'
+        },
+        to: patientEmail,
+        subject: `¡Hola ${capitalizedPatientName}! Felicitaciones, tu presupuesto está listo`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
+                </div>
+                <h1 style="color: #2c3e50; text-align: center;">Tu Plan de Bienestar está a un Paso</h1>
+                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
+                <p style="font-size: 16px;">Hemos preparado tu presupuesto personalizado para que puedas dar el siguiente paso hacia tu bienestar. Aquí están los detalles:</p>
+                
+                <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #3498db;">
+                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan:</p>
+                    <p style="margin: 5px 0; font-size: 32px; font-weight: bold; color: #2c3e50;">${formattedTotal}</p>
+                    <p style="margin-top: 15px; font-size: 16px; color: #555;">Pago Inicial Requerido:</p>
+                    <p style="margin: 5px 0; font-size: 24px; font-weight: bold; color: #16a085;">${formattedInitial}</p>
+                </div>
+
+                <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
+
+                <div style="text-align: center; background-color: #f9f9f9; padding: 20px; border-radius: 8px;">
+                    <h2 style="color: #2c3e50; margin-top:0;">Próximos Pasos</h2>
+                    <p style="font-size: 16px; line-height: 1.6;">
+                        A medida que vayas avanzando en el proceso de formalización, nuestro equipo validará los requisitos necesarios para la aprobación final de tu plan. 
+                        ¡Estás cada vez más cerca!
+                    </p>
+                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #16a085; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 20px; font-weight: bold;">Ir a mi Panel de Cliente</a>
+                </div>
+            </div>
+        `,
+    };
+
+    try {
+        await transporter.sendMail(mailOptions);
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error al enviar el correo de propuesta:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+
+// --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE CONFIRMACIÓN DE CITA ---
 export async function sendAppointmentConfirmationEmail(appointmentData: AppointmentEmailData) {
     const { patientEmail, patientName, doctorName, specialty, appointmentDate, consultationType } = appointmentData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
-
-    const hardcodedEmailConfig = {
-        host: "mail.astrumweb.net",
-        port: 465,
-        secure: true,
-        auth: {
-            user: "citas@credisaludve.com",
-            pass: "Clinica*25",
-        },
-    };
 
     const transporter = nodemailer.createTransport(hardcodedEmailConfig);
     
@@ -273,3 +342,5 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }
+
+    
