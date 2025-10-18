@@ -166,9 +166,10 @@ const LoadingIndicator = ({ text }: { text: string }) => (
     </div>
 );
 
-// NUEVO: Componente de Ficha de Doctor con fallback de imagen
+// SOLUCIÓN DEFINITIVA: Lógica de fallback de imagen directamente en el componente
 const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => {
-    const [imageSrc, setImageSrc] = useState(doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80');
+    // Si doctor.imageUrl no es una URL válida (está vacía o es null), usa una de reemplazo.
+    const imageSrc = doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80';
 
     return (
         <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
@@ -178,8 +179,7 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
                     alt={`${doctor.nombre} ${doctor.apellido}`} 
                     width={80} 
                     height={80} 
-                    className="rounded-lg bg-gray-200 object-cover" 
-                    onError={() => setImageSrc('https://picsum.photos/seed/doctor-fallback-error/80/80')}
+                    className="rounded-lg bg-gray-200 object-cover"
                 />
                 <div className="flex-grow">
                     <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
