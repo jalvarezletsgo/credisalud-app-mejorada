@@ -65,7 +65,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       // 4. Extract unique city names from the list of doctors using doctorInfo.city
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfile) => {
-        if (doctor.doctorInfo?.city) { // CORRECCIÓN: Usar doctorInfo.city
+        if (doctor.doctorInfo?.city) {
           citySet.add(doctor.doctorInfo.city);
         }
       });
@@ -124,12 +124,12 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
                 <Select 
                     value={selectedCity || ''} 
                     onValueChange={handleCityChange}
-                    disabled={!selectedSpecialty || isLoadingCities}
+                    disabled={!selectedSpecialty || isLoadingCities || availableCities.length === 0}
                 >
                     <SelectTrigger>
                         <div className="flex items-center">
                             {isLoadingCities ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
-                            <SelectValue placeholder={isLoadingCities ? "Buscando..." : "Ciudad"} />
+                            <SelectValue placeholder={isLoadingCities ? "Buscando..." : (selectedSpecialty ? "Ciudad" : "Elige especialidad")} />
                         </div>
                     </SelectTrigger>
                     <SelectContent>
