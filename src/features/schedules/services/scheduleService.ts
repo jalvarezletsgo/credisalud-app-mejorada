@@ -88,14 +88,14 @@ function generateScheduleForDoctor(doctor: DoctorProfile): DailySchedule[] {
 export async function getScheduleForDoctor(doctorId: string): Promise<DoctorSchedule | null> {
   await fakeNetworkDelay();
 
-  // 1. Obtener los datos del doctor
+  // 1. Obtener los datos del doctor (el servicio ya incluye la lógica de la imagen)
   const doctor = await getDoctorById(doctorId);
 
   if (!doctor) {
     return null;
   }
 
-  // REFUERZO: Asegurarse de que la imagen del Dr. Warner sea la correcta aquí también
+  // REFUERZO: Doble chequeo aquí por si acaso, aunque ya debería venir del servicio.
   if (doctor.nombre === 'Warner' && doctor.apellido === 'Martinez') {
       doctor.imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
   }

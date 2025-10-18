@@ -72,9 +72,11 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
     // 4. Mapear los resultados a la interfaz DoctorProfile
     const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
       const data = docSnapshot.data();
+      
+      // Lógica de fallback para la imagen
       let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100';
 
-      // SOLUCIÓN DEFINITIVA: Lógica específica y robusta para la imagen del Dr. Warner
+      // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
       if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
       }
@@ -121,9 +123,11 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     }
 
     const data = docSnap.data();
+    
+    // Lógica de fallback para la imagen
     let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128';
     
-    // SOLUCIÓN DEFINITIVA: Lógica específica y robusta para la imagen del Dr. Warner
+    // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para el Dr. Warner Martinez
     if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
         imageUrl = 'https://storage.googleapis.com/credisalud-agenda.appspot.com/Captura.PNGwarner.PNG?alt=media';
     }
