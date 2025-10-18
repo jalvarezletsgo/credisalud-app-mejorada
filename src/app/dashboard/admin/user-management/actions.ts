@@ -1,3 +1,4 @@
+
 'use server';
 
 import { google } from 'googleapis';
@@ -19,9 +20,11 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
     const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
     const privateKey = process.env.GOOGLE_PRIVATE_KEY;
 
+    // DEFENSA: Verificar credenciales antes de usarlas.
     if (!serviceAccountEmail || !privateKey) {
-        // Handle missing credentials
-        return { success: false, error: 'Google Service Account credentials are not configured.' };
+        const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor.';
+        console.error(errorMsg);
+        return { success: false, error: errorMsg };
     }
 
     const auth = new google.auth.GoogleAuth({
@@ -84,25 +87,19 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 }
 
 // --- ACTION TO GET GOOGLE CALENDAR EVENTS ---
-// (The rest of the file remains the same)
 interface GetCalendarEventsParams {
     timeMin: string;
     timeMax: string;
 }
 
 export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
-    // ... (existing implementation)
     const { timeMin, timeMax } = params;
     const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
     const privateKey = process.env.GOOGLE_PRIVATE_KEY;
 
-    if (!serviceAccountEmail) {
-        const errorMsg = 'Falta el email de la cuenta de servicio de Google en las variables de entorno del servidor (GOOGLE_SERVICE_ACCOUNT_EMAIL).';
-        console.error(errorMsg);
-        return { success: false, error: errorMsg };
-    }
-    if (!privateKey) {
-        const errorMsg = 'Falta la clave privada de la cuenta de servicio de Google en las variables de entorno del servidor (GOOGLE_PRIVATE_KEY).';
+    // DEFENSA: Verificar credenciales antes de usarlas.
+    if (!serviceAccountEmail || !privateKey) {
+        const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor (para leer eventos).';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }
