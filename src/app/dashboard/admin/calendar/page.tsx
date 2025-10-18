@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, startOfMonth, endOfMonth, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment as FirestoreAppointment } from '@/types';
+import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { syncGoogleCalendarEvent, getUserCalendarEvents } from '../user-management/actions';
 
 import 'react-big-calendar/lib/css/react-big-calendar.css';
@@ -16,7 +16,7 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -55,10 +55,26 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     const [isEditing, setIsEditing] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
+    const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
 
     useEffect(() => {
         setEditableResource(event?.resource);
         setIsEditing(false);
+
+        const fetchPatientProfile = async () => {
+            if (event?.resource?.type === 'firestore' && (event.resource as FirestoreAppointment).patientUid) {
+                const uid = (event.resource as FirestoreAppointment).patientUid;
+                const profileRef = doc(db, 'profiles', uid);
+                const profileSnap = await getDoc(profileRef);
+                if (profileSnap.exists()) {
+                    setPatientProfile(profileSnap.data() as UserProfile);
+                } else {
+                    setPatientProfile(null);
+                }
+            }
+        };
+
+        fetchPatientProfile();
     }, [event]);
 
     if (!event || !event.resource || event.resource.type !== 'firestore') {
@@ -163,8 +179,15 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
             return { ...prev, [name]: value };
         });
     };
+    
+    const handleCopyCode = (code: string | undefined) => {
+        if (code) {
+          navigator.clipboard.writeText(code);
+          toast({title: '¡Copiado!', description: 'El código de referido ha sido copiado.'});
+        }
+    };
 
-    const patientFullName = resource.patientName || 'No disponible';
+    const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
 
     return (
@@ -229,6 +252,15 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     <div className="flex items-center text-muted-foreground">
                         <Hash className="h-4 w-4 mr-2"/>
                         <p className="font-mono text-xs">{resource.id}</p>
+                    </div>
+                </div>
+                <div className="space-y-1">
+                    <Label>ADN Cliente (Referido)</Label>
+                    <div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary">
+                        <p className="font-mono text-sm font-bold text-primary tracking-widest">{patientProfile?.referralCode || 'Cargando...'}</p>
+                        <Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}>
+                            <Copy className="h-4 w-4" />
+                        </Button>
                     </div>
                 </div>
             </div>
