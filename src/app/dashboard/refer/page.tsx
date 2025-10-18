@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useAuth } from '@/context/AuthContext';
@@ -24,6 +23,8 @@ export default function ReferPage() {
   
   // Links para compartir
   const whatsappLink = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareMessage + ' ' + referralLink)}`;
+  const instagramLink = `https://www.instagram.com`; // Instagram no permite compartir enlaces con texto predefinido.
+  const tiktokLink = `https://www.tiktok.com`; // TikTok tampoco tiene una URL de compartición web directa.
   const telegramLink = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(shareMessage)}`;
   const facebookLink = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralLink)}`;
   const twitterLink = `https://twitter.com/intent/tweet?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(shareMessage)}`;
@@ -67,6 +68,8 @@ export default function ReferPage() {
 
   const socialButtons = [
     { name: 'WhatsApp', icon: <FaWhatsapp />, link: whatsappLink, className: 'bg-green-500 hover:bg-green-600' },
+    { name: 'Instagram', icon: <FaInstagram />, link: instagramLink, className: 'bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 hover:opacity-90' },
+    { name: 'TikTok', icon: <FaTiktok />, link: tiktokLink, className: 'bg-black hover:bg-gray-800' },
     { name: 'Facebook', icon: <FaFacebook />, link: facebookLink, className: 'bg-blue-800 hover:bg-blue-900' },
     { name: 'Telegram', icon: <FaTelegram />, link: telegramLink, className: 'bg-sky-500 hover:bg-sky-600' },
     { name: 'Twitter', icon: <FaTwitter />, link: twitterLink, className: 'bg-gray-800 hover:bg-black' },
@@ -87,8 +90,8 @@ export default function ReferPage() {
       <Card className="shadow-lg overflow-hidden">
         <div className="relative h-56 w-full">
             <Image 
-                src="https://picsum.photos/seed/smiling-people/1200/400"
-                alt="Un grupo de personas unidas y sonriendo"
+                src="https://picsum.photos/seed/people-smiling/1200/400"
+                alt="Un grupo de personas unidas sonriendo"
                 data-ai-hint="smiling people"
                 fill
                 style={{ objectFit: 'cover' }}
@@ -130,7 +133,7 @@ export default function ReferPage() {
                 </Button>
                  <Button onClick={handleNativeShare} variant="default">
                     <Share2 className="mr-2 h-4 w-4" />
-                    Más Opciones (Instagram, TikTok...)
+                    Más Opciones
                 </Button>
             </div>
         </CardFooter>
