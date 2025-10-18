@@ -53,7 +53,7 @@ export function SpecialtyList() {
         const imageSlug = specialty.slug === 'cirugia-plastica' ? 'cirugias-plasticas' : specialty.slug;
 
         return (
-          <Link href={`/dashboard/schedule-appointment/${specialty.slug}`} key={specialty.slug}>
+          <Link href={`/dashboard/book-appointment`} key={specialty.slug}>
             <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
               <div className="relative h-40 w-full">
                 <Image
