@@ -41,6 +41,14 @@ const getStatusColor = (status: string | undefined, type: 'firestore' | 'google'
   }
 };
 
+const statusTranslations: { [key: string]: string } = {
+  programada: 'Programada',
+  confirmada: 'Confirmada',
+  cancelada: 'Cancelada',
+  completada: 'Completada',
+  clinic_payment_pending: 'Pendiente de Pago en Clínica',
+};
+
 const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
@@ -157,6 +165,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     };
 
     const patientFullName = resource.patientName || 'No disponible';
+    const translatedStatus = statusTranslations[resource.status] || resource.status;
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
@@ -202,7 +211,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 </div>
                  <div className="space-y-1">
                     <Label>Estado</Label>
-                    <p className="text-muted-foreground capitalize">{resource.status}</p>
+                    <p className="text-muted-foreground capitalize">{translatedStatus}</p>
                 </div>
                 <div className="space-y-1">
                     <Label>Fecha</Label>
@@ -312,13 +321,26 @@ export default function GlobalCalendarPage() {
         const appointmentEvents: CalendarEvent[] = snapshot.docs.map(doc => {
           const apt = doc.data() as FirestoreAppointment;
           apt.id = doc.id;
+          
+          if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
+            console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
+            return null;
+          }
+
+          const startDate = apt.appointmentDate.toDate();
+          if (!isValid(startDate)) {
+            console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
+            return null;
+          }
+
           return {
             title: apt.patientName || 'Cita sin nombre',
-            start: (apt.appointmentDate as Timestamp).toDate(),
-            end: new Date((apt.appointmentDate as Timestamp).toDate().getTime() + 45 * 60000), // Duración de 45 min
+            start: startDate,
+            end: new Date(startDate.getTime() + 45 * 60000), // Duración de 45 min
             resource: { ...apt, type: 'firestore' },
           };
-        });
+        }).filter((event): event is CalendarEvent => event !== null);
+        
         setFirestoreEvents(appointmentEvents);
         setError(null);
       } catch (err: any) {
@@ -428,3 +450,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    

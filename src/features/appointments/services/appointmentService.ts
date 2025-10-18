@@ -104,3 +104,5 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     throw new Error('No se pudo guardar la cita en la base de datos.');
   }
 }
+
+    
