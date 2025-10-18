@@ -433,7 +433,8 @@ export default function GlobalCalendarPage() {
   };
 
   const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; action: 'select' | 'click' | 'doubleClick' }) => {
-    if (slotInfo.action === 'click') {
+    // Al hacer clic en una fecha, navegar a la vista de día
+    if (slotInfo.action === 'click' || slotInfo.action === 'select') {
         const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
         router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
         return;
