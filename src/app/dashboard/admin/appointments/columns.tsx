@@ -6,7 +6,7 @@ import { Timestamp, doc, runTransaction } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { ArrowUpDown, MoreHorizontal, CheckCircle, XCircle, CalendarClock, DollarSign, CheckSquare } from 'lucide-react'
+import { ArrowUpDown, MoreHorizontal, CheckCircle, XCircle, CalendarClock, DollarSign, CheckSquare, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -162,7 +162,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
         confirmada: 'Confirmada',
         cancelada: 'Cancelada',
         completada: 'Completada',
-        clinic_payment_pending: 'Pendiente de Pago en Clínica',
+        clinic_payment_pending: 'Pend. Pago Clínica',
       };
       const translatedStatus = statusTranslations[status] || status;
 
@@ -170,7 +170,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
         'bg-blue-100 text-blue-800': status === 'programada',
         'bg-green-100 text-green-800': status === 'confirmada',
         'bg-red-100 text-red-800': status === 'cancelada',
-        'bg-purple-100 text-purple-800': status === 'completada', // Color cambiado para diferenciar
+        'bg-purple-100 text-purple-800': status === 'completada',
         'bg-yellow-100 text-yellow-800': status === 'clinic_payment_pending',
       });
       
@@ -205,14 +205,16 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
             <DropdownMenuLabel>Acciones</DropdownMenuLabel>
             <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'confirmada')}
-              disabled={appointment.status !== 'programada' && appointment.status !== 'clinic_payment_pending'}
+              disabled={appointment.status === 'confirmada' || appointment.status === 'completada'}
             >
-              Confirmar Cita
+              <RotateCcw className="mr-2 h-4 w-4" />
+              {appointment.status === 'cancelada' ? 'Re-Activar Cita' : 'Confirmar Cita'}
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => handleUpdateStatus(appointment, 'completada')}
               disabled={appointment.status !== 'confirmada'}
             >
+              <CheckSquare className="mr-2 h-4 w-4" />
               Marcar como Completada
             </DropdownMenuItem>
              <DropdownMenuItem
@@ -220,6 +222,7 @@ export const columns: ColumnDef<AppointmentWithPatient>[] = [
               className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               disabled={['cancelada', 'completada'].includes(appointment.status)}
             >
+               <XCircle className="mr-2 h-4 w-4" />
               Cancelar Cita
             </DropdownMenuItem>
             <DropdownMenuSeparator />
