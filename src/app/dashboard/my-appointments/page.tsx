@@ -22,7 +22,6 @@ import { useEffect, useState } from 'react';
 import { collection, query, where, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentStatus } from '@/types';
-import { getSpecialtyBySlug } from '@/lib/doctors'; // Para obtener nombres amigables
 import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -113,9 +112,8 @@ function AppointmentCard({ appointment }: { appointment: Appointment }) {
   const currentStatus = statusDetails[statusKey] || { ...statusDetails.unknown, text: statusKey };
   const statusClasses = cn('font-semibold flex items-center gap-2 pt-2', currentStatus.color);
 
-  // Traduce el 'slug' de la especialidad al nombre completo
-  const specialtyName =
-    getSpecialtyBySlug(appointment.specialty as any) || appointment.specialty;
+  // CORRECCIÓN: Usar directamente el nombre de la especialidad del objeto de la cita.
+  const specialtyName = appointment.specialty || 'Especialidad no definida';
 
   return (
     <Card>
