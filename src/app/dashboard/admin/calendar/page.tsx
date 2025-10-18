@@ -123,15 +123,22 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
              return;
         }
         try {
-            const newProposalRef = await addDoc(collection(db, "proposals"), {
+            const proposalData: any = {
                 appointmentId: resource.id,
-                patientName: resource.patientName,
                 patientUid: resource.patientUid,
                 doctorName: resource.doctorName,
                 specialty: resource.specialty,
                 status: 'draft',
                 createdAt: Timestamp.now(),
-            });
+            };
+
+            // Añadir el nombre del paciente solo si existe
+            if (resource.patientName) {
+                proposalData.patientName = resource.patientName;
+            }
+
+            const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
+
             toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
         } catch (error) {
@@ -440,5 +447,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    

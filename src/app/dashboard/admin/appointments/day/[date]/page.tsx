@@ -34,15 +34,22 @@ const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatie
 
         try {
             const proposalsCollection = collection(db, "proposals");
-            const newProposalRef = await addDoc(proposalsCollection, {
+            const proposalData: any = {
                 appointmentId: appointment.id,
-                patientName: appointment.patientName,
                 patientUid: appointment.patientUid, // Guardamos el UID del paciente
                 doctorName: appointment.doctorName,
                 specialty: appointment.specialty,
                 status: 'draft',
                 createdAt: Timestamp.now(),
-            });
+            };
+
+            // Añadir el nombre del paciente solo si existe
+            if (appointment.patientName) {
+                proposalData.patientName = appointment.patientName;
+            }
+            
+            const newProposalRef = await addDoc(proposalsCollection, proposalData);
+
             toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
         } catch (error) {
