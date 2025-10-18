@@ -7,27 +7,29 @@ import * as nodemailer from "nodemailer";
 admin.initializeApp();
 
 // --- CONFIGURACIÓN DE CORREO (NODEMAILER) ---
-// ¡IMPORTANTE! Guarda estas credenciales en las variables de entorno de Firebase
-// para máxima seguridad. Ejecuta los siguientes comandos en tu terminal:
-// firebase functions:config:set email.host="TU_SMTP_HOST"
-// firebase functions:config:set email.port="TU_SMTP_PORT"
-// firebase functions:config:set email.user="TU_EMAIL_USUARIO"
-// firebase functions:config:set email.pass="TU_EMAIL_PASSWORD"
-const emailConfig = functions.config().email;
+// ADVERTENCIA: Solución temporal para desarrollo. NO USAR EN PRODUCCIÓN.
+// Reemplaza estos valores con tus credenciales SMTP reales.
+const hardcodedEmailConfig = {
+    host: "smtp.example.com", // Ej: smtp.sendgrid.net o smtp.mailgun.org
+    port: 587,
+    secure: false, // true para puerto 465, false para otros como 587
+    user: "apikey", // Puede ser 'apikey' para SendGrid, o tu email de usuario
+    pass: "TU_API_KEY_O_PASSWORD_SMTP", // Tu contraseña o API Key
+};
 
 let transporter: nodemailer.Transporter;
-if (emailConfig && emailConfig.host) {
+if (hardcodedEmailConfig && hardcodedEmailConfig.host !== "smtp.example.com") {
     transporter = nodemailer.createTransport({
-        host: emailConfig.host,
-        port: parseInt(emailConfig.port || "587", 10),
-        secure: parseInt(emailConfig.port || "587", 10) === 465, // true para 465, false para otros puertos
+        host: hardcodedEmailConfig.host,
+        port: hardcodedEmailConfig.port,
+        secure: hardcodedEmailConfig.port === 465,
         auth: {
-            user: emailConfig.user, 
-            pass: emailConfig.pass, 
+            user: hardcodedEmailConfig.user, 
+            pass: hardcodedEmailConfig.pass, 
         },
     });
 } else {
-    console.warn('La configuración de Nodemailer (SMTP) no está completa. Los correos no se enviarán.');
+    console.warn('La configuración de Nodemailer (SMTP) no está completa o sigue usando valores de ejemplo. Los correos no se enviarán. Por favor, edita functions/src/index.ts');
 }
 
 /**
@@ -102,7 +104,7 @@ export const sendAppointmentConfirmationEmail = functions.firestore
     // 4. Envía el correo usando Nodemailer.
     try {
         if (!transporter) {
-            console.error('Error: El transportador de Nodemailer no está configurado. El correo no puede ser enviado.');
+            console.error('Error: El transportador de Nodemailer no está configurado. El correo no puede ser enviado. Revisa las credenciales en functions/src/index.ts');
             return;
         }
         await transporter.sendMail(mailOptions);
