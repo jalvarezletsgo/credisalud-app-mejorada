@@ -54,7 +54,8 @@ export const sendAppointmentConfirmationEmail = functions.firestore
     }
 
     // 2. Formatea los datos para que sean fáciles de leer en el correo.
-    const appointmentDate = (appointmentData.appointmentDate as admin.firestore.Timestamp).toDate();
+    // CORRECCIÓN: La conversión de Timestamp en Cloud Functions es directa.
+    const appointmentDate = appointmentData.appointmentDate.toDate();
     const formattedDate = appointmentDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = appointmentDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
 
