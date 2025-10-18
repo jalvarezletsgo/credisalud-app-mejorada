@@ -2,28 +2,29 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Calendar, Clock, MapPin, AlertCircle, CheckCircle } from 'lucide-react';
+import Link from 'next/link';
+import { Calendar as CalendarIcon, Clock, MapPin, AlertCircle, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getScheduleForDoctor, type DoctorSchedule, type TimeSlot } from '../services/scheduleService';
-import { format } from 'date-fns';
+import { format, isSameDay, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { DayPicker } from 'react-day-picker';
+import 'react-day-picker/dist/style.css';
 
 interface DoctorScheduleProps {
   doctorId: string;
 }
 
-// --- Estado de la Interfaz ---
 type Status = 'loading' | 'error' | 'success' | 'notFound';
 
-/**
- * Componente principal para mostrar y seleccionar el horario de un doctor.
- */
 export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
   const [status, setStatus] = useState<Status>('loading');
   const [scheduleData, setScheduleData] = useState<DoctorSchedule | null>(null);
+  const [selectedDay, setSelectedDay] = useState<Date>(startOfDay(new Date()));
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
+  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     const fetchSchedule = async () => {
@@ -44,24 +45,26 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
     fetchSchedule();
   }, [doctorId]);
 
-  // --- Renderizado Condicional ---
   if (status === 'loading') return <ScheduleSkeleton />;
   if (status === 'error') return <ErrorMessage />;
   if (status === 'notFound') return <NotFoundMessage />;
 
   if (status === 'success' && scheduleData) {
     const { doctor, schedule } = scheduleData;
+    const imageUrl = imageError || !doctor.imageUrl ? '/logo.png' : doctor.imageUrl;
+
+    const availableSlotsForSelectedDay = schedule.find(day => isSameDay(day.date, selectedDay))?.slots || [];
 
     return (
-      <div className="max-w-4xl mx-auto p-4 md:p-6">
-        {/* Encabezado con Información del Doctor */}
+      <div className="max-w-6xl mx-auto p-4 md:p-6">
         <header className="flex flex-col md:flex-row items-center gap-6 mb-8">
-          <Image
-            src={doctor.imageUrl || ''}
+           <Image
+            src={imageUrl}
             alt={`Foto de ${doctor.nombre}`}
             width={128}
             height={128}
             className="rounded-full border-4 border-primary/20 object-cover shadow-lg"
+            onError={() => setImageError(true)}
           />
           <div>
             <h1 className="text-3xl font-bold">{`${doctor.nombre} ${doctor.apellido}`}</h1>
@@ -73,51 +76,59 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
           </div>
         </header>
 
-        {/* Selector de Horarios */}
-        <main>
-          <h2 className="text-2xl font-semibold mb-4 text-center">Selecciona un horario</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {schedule.map(({ date, slots }) => (
-              <Card key={date.toISOString()} className={slots.length === 0 ? 'opacity-50' : ''}>
-                <CardContent className="p-4">
-                  <p className="font-bold text-center mb-3 capitalize">
-                    {format(date, 'EEEE, d 'de' MMMM', { locale: es })}
-                  </p>
-                  {slots.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {slots.map(slot => (
-                        <Button
-                          key={slot.time.toISOString()}
-                          variant={selectedSlot?.time === slot.time ? 'default' : (slot.isAvailable ? 'outline' : 'secondary')}
-                          disabled={!slot.isAvailable}
-                          onClick={() => setSelectedSlot(slot)}
-                          className="text-sm"
-                        >
-                          <Clock className="h-4 w-4 mr-2" />
-                          {format(slot.time, 'HH:mm')}
-                        </Button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-center text-muted-foreground">No disponible</p>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+        <main className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10">
+          {/* Columna del Calendario */}
+          <div className="flex justify-center">
+             <DayPicker
+                mode="single"
+                selected={selectedDay}
+                onSelect={(day) => day && setSelectedDay(startOfDay(day))}
+                locale={es}
+                modifiers={{
+                  available: schedule.filter(d => d.slots.length > 0).map(d => d.date),
+                }}
+                modifiersStyles={{
+                  available: { fontWeight: 'bold', color: '#2563eb' },
+                }}
+              />
+          </div>
+
+          {/* Columna de Horarios Disponibles */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4 text-center md:text-left">
+              Horarios para el {format(selectedDay, "d 'de' MMMM", { locale: es })}
+            </h2>
+            {availableSlotsForSelectedDay.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {availableSlotsForSelectedDay.map(slot => (
+                  <Button
+                    key={slot.time.toISOString()}
+                    variant={selectedSlot?.time === slot.time ? 'default' : (slot.isAvailable ? 'outline' : 'secondary')}
+                    disabled={!slot.isAvailable}
+                    onClick={() => setSelectedSlot(slot)}
+                    className="text-sm"
+                  >
+                    <Clock className="h-4 w-4 mr-2" />
+                    {format(slot.time, 'HH:mm')}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-center md:text-left text-muted-foreground">No hay horarios disponibles para este día.</p>
+            )}
+
+            {selectedSlot && isSameDay(selectedSlot.time, selectedDay) && (
+              <footer className="mt-8 p-4 bg-background border rounded-lg shadow-sm text-center">
+                  <p className="text-lg font-semibold">Cita seleccionada:</p>
+                  <p className="text-primary text-xl capitalize">{format(selectedSlot.time, "EEEE, d 'de' MMMM 'a las' HH:mm", { locale: es })}</p>
+                  <Button size="lg" className="mt-4">
+                      <CheckCircle className="mr-2 h-5 w-5" />
+                      Confirmar Cita
+                  </Button>
+              </footer>
+            )}
           </div>
         </main>
-
-        {/* Footer con Acción de Confirmación */}
-        {selectedSlot && (
-            <footer className="mt-8 p-4 bg-background border-t rounded-lg shadow-sm text-center">
-                <p className="text-lg font-semibold">Cita seleccionada:</p>
-                <p className="text-primary text-xl capitalize">{format(selectedSlot.time, "EEEE, d 'de' MMMM 'a las' HH:mm", { locale: es })}</p>
-                <Button size="lg" className="mt-4">
-                    <CheckCircle className="mr-2 h-5 w-5" />
-                    Confirmar Cita
-                </Button>
-            </footer>
-        )}
       </div>
     );
   }
@@ -125,7 +136,8 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
   return null;
 }
 
-// --- Componentes de Estado ---
+// ... (el resto del archivo no cambia)
+
 
 const ScheduleSkeleton = () => (
   <div className="max-w-4xl mx-auto p-6">

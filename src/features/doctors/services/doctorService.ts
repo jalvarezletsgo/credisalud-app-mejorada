@@ -1,4 +1,6 @@
 
+import { db } from '@/lib/firebase/config';
+import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { 
   getAllSpecialties, 
   type SpecialtySlug 
@@ -6,7 +8,6 @@ import {
 
 // --- Tipos de Datos (Reflejo de Firestore) ---
 
-// Este tipo representa la estructura del documento de un doctor en la colección `profiles`
 export interface DoctorProfile {
   id: string; // UID del documento
   nombre: string;
@@ -15,43 +16,16 @@ export interface DoctorProfile {
   role: 'doctor';
   specialty: string; // Ej: "Urología"
   doctorInfo: {
-    specialty: string; // Se repite, usamos esta como la fuente principal
+    specialty: string;
     medicalLicense: string;
     consultationPrice: number;
     clinicAddress: string;
     isActive: boolean;
-    // ...y otros campos relevantes
   };
-  // Añadimos un campo opcional para la URL de la imagen que construiremos
   imageUrl?: string;
 }
 
-// --- SIMULACIÓN DE LA BASE DE DATOS DE FIRESTORE ---
-// Un array que simula la colección `profiles` con los datos que me proporcionaste.
-const profilesFromDB: DoctorProfile[] = [
-  {
-    id: 'pOoaiWqu26TCjsCW87e9BCrjjQo1',
-    nombre: 'Antonio José',
-    apellido: 'Escobar Domínguez',
-    email: 'urologoescobar@gmail.com',
-    role: 'doctor',
-    specialty: 'Urología', // Dato a nivel raíz
-    doctorInfo: {
-      specialty: 'Urología', // Dato anidado, fuente de verdad
-      medicalLicense: 'MPPS 67890',
-      consultationPrice: 57,
-      clinicAddress: 'Hospital Clínicas Caracas',
-      isActive: true,
-    },
-  },
-  // Aquí se añadirían los otros perfiles de doctores de Firestore
-  // Por ejemplo, el Dr. Warner, Dr. Soto, etc. cuando tengamos sus datos.
-];
-
-/** Simula una demora de red */
-const fakeNetworkDelay = () => new Promise(res => setTimeout(res, 350));
-
-// --- Funciones del Servicio Asíncronas (adaptadas a Firestore) ---
+// --- Funciones del Servicio Asíncronas (Conectadas a Firestore) ---
 
 interface DoctorsBySpecialtyResponse {
   specialtyName: string | null;
@@ -59,52 +33,90 @@ interface DoctorsBySpecialtyResponse {
 }
 
 /**
- * Obtiene los doctores activos para una especialidad específica.
- * @param slug El slug de la especialidad (ej: 'urologia').
+ * Obtiene los doctores activos para una especialidad específica desde Firestore.
+ * @param slug El slug de la especialidad (ej: 'cirugia-plastica').
  * @returns Una promesa que resuelve a un objeto con el nombre de la especialidad y la lista de doctores.
  */
 export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
-  await fakeNetworkDelay();
+  try {
+    // 1. Mapear slug a nombre de especialidad
+    const specialties = await getAllSpecialties();
+    const targetSpecialty = specialties.find(s => s.slug === slug);
 
-  // 1. Obtener todas las especialidades para mapear slug a nombre (ej: 'urologia' -> 'Urología')
-  const specialties = await getAllSpecialties();
-  const targetSpecialty = specialties.find(s => s.slug === slug);
+    if (!targetSpecialty) {
+      console.warn(`No se encontró una especialidad para el slug: ${slug}`);
+      return { specialtyName: null, doctors: [] };
+    }
 
-  if (!targetSpecialty) {
-    return { specialtyName: null, doctors: [] };
+    // 2. Construir la consulta a Firestore
+    const profilesCollection = collection(db, 'profiles');
+    const q = query(
+      profilesCollection,
+      where('role', '==', 'doctor'),
+      where('doctorInfo.isActive', '==', true),
+      where('doctorInfo.specialty', '==', targetSpecialty.name)
+    );
+
+    // 3. Ejecutar la consulta
+    const querySnapshot = await getDocs(q);
+
+    // 4. Mapear los resultados
+    const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
+      const data = docSnapshot.data();
+      return {
+        id: docSnapshot.id,
+        nombre: data.nombre,
+        apellido: data.apellido,
+        email: data.email,
+        role: 'doctor',
+        specialty: data.specialty,
+        doctorInfo: data.doctorInfo,
+        imageUrl: data.imageUrl || '/logo.png',
+      } as DoctorProfile;
+    });
+
+    return {
+      specialtyName: targetSpecialty.name,
+      doctors: filteredDoctors,
+    };
+
+  } catch (error) {
+    console.error(`Error al obtener doctores de Firestore para la especialidad '${slug}':`, error);
+    throw new Error('No se pudieron obtener los doctores desde la base de datos.');
   }
-
-  // 2. Filtrar los doctores de la "base de datos"
-  // En Firestore, esto sería una consulta: where("doctorInfo.specialty", "==", targetSpecialty.name)
-  const filteredDoctors = profilesFromDB.filter(profile => 
-    profile.role === 'doctor' && 
-    profile.doctorInfo.isActive &&
-    profile.doctorInfo.specialty === targetSpecialty.name
-  ).map(doc => ({...doc, imageUrl: '/img/doctors/doc-placeholder-m.jpg' })); // Añadir placeholder de imagen
-
-  return {
-    specialtyName: targetSpecialty.name,
-    doctors: filteredDoctors,
-  };
 }
 
 /**
- * Obtiene el perfil de un doctor específico por su ID (UID).
+ * Obtiene el perfil de un doctor específico por su ID (UID) desde Firestore.
  * @param id El UID del doctor.
  * @returns Una promesa que resuelve al perfil del doctor o `null` si no se encuentra.
  */
 export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
-  await fakeNetworkDelay();
+  try {
+    const docRef = doc(db, 'profiles', id);
+    const docSnap = await getDoc(docRef);
 
-  // En Firestore, esto sería: await getDoc(doc(db, "profiles", id));
-  const doctor = profilesFromDB.find(profile => profile.id === id && profile.role === 'doctor');
+    if (!docSnap.exists() || docSnap.data().role !== 'doctor') {
+      console.warn(`No se encontró un doctor con el ID: ${id}`);
+      return null;
+    }
 
-  if (!doctor) {
-    return null;
+    const data = docSnap.data();
+    const doctor: DoctorProfile = {
+      id: docSnap.id,
+      nombre: data.nombre,
+      apellido: data.apellido,
+      email: data.email,
+      role: 'doctor',
+      specialty: data.specialty,
+      doctorInfo: data.doctorInfo,
+      imageUrl: data.imageUrl || '/logo.png',
+    };
+
+    return doctor;
+
+  } catch (error) {
+    console.error(`Error al obtener el doctor con ID '${id}' desde Firestore:`, error);
+    throw new Error('No se pudo obtener la información del doctor.');
   }
-
-  return {
-    ...doctor,
-    imageUrl: '/img/doctors/doc-placeholder-m.jpg' // Añadir placeholder de imagen
-  };
 }
