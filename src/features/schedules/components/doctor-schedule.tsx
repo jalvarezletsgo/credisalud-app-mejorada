@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -68,7 +69,7 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
           />
           <div>
             <h1 className="text-3xl font-bold">{`${doctor.nombre} ${doctor.apellido}`}</h1>
-            <p className="text-xl text-muted-foreground">{doctor.specialty}</p>
+            <p className="text-xl text-muted-foreground">{doctor.doctorInfo.specialty}</p>
             <div className="flex items-center text-muted-foreground mt-2">
               <MapPin className="h-4 w-4 mr-2" />
               <span>{doctor.doctorInfo.clinicAddress}</span>
