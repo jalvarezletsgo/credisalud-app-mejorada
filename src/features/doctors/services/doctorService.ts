@@ -85,7 +85,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
             consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
         },
         // --- INICIO LÓGICA DE FALLBACK ---
-        // Si no hay imageUrl, usamos una imagen de placeholder (que puede ser tu logo)
+        // Si no hay imageUrl o está vacía, usamos una imagen de placeholder.
         imageUrl: data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100',
         // --- FIN LÓGICA DE FALLBACK ---
       } as DoctorProfile;
