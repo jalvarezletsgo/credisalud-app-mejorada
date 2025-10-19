@@ -124,13 +124,18 @@ export interface Proposal {
   patientUid: string;
   doctorName?: string;
   specialty?: string;
-  status: 'draft' | 'sent' | 'approved' | 'rejected';
+  status: 'draft' | 'sent' | 'approved' | 'rejected' | 'negotiation'; // Añadido 'negotiation'
   createdAt: Timestamp;
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
   doctorSuggestedMonths?: number;
   treatmentDescription?: string;
   ccEmail?: string; // Correo en copia
+
+  // Campos para la contra-propuesta del paciente
+  patientInitialOffer?: number;
+  patientMonthlyOffer?: number;
+  proposalStage?: 'initial' | 'negotiation' | 'approved' | 'rejected'; // Etapa de la propuesta
 }
 
 

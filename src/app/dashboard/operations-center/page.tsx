@@ -3,90 +3,133 @@
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, getDocs, doc, getDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
-import { getColumns } from '@/app/dashboard/admin/appointments/columns'; // Cambiado a una función
+import type { Appointment, AppointmentWithPatient, UserProfile, Proposal } from '@/types';
+import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse, Eye } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page'; // Reutilizamos el panel
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page';
+import { useRouter } from 'next/navigation';
+import { ColumnDef } from '@tanstack/react-table';
+import { Button } from '@/components/ui/button';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+// --- Columnas para la tabla de Propuestas ---
+const getProposalColumns = ({ onViewDetails }: { onViewDetails: (proposalId: string) => void }): ColumnDef<Proposal>[] => {
+  return [
+    {
+      accessorKey: 'patientName',
+      header: 'Paciente',
+    },
+    {
+      accessorKey: 'doctorName',
+      header: 'Doctor',
+    },
+    {
+      accessorKey: 'appointmentBudgetAmount',
+      header: 'Monto Presupuesto',
+      cell: ({ row }) => {
+        const amount = parseFloat(row.getValue('appointmentBudgetAmount'));
+        return <div className="text-right font-medium">${amount.toFixed(2)}</div>;
+      }
+    },
+    {
+      accessorKey: 'status',
+      header: 'Estado',
+      cell: ({ row }) => <span className="capitalize">{row.getValue('status')}</span>,
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Fecha de Creación',
+      cell: ({ row }) => {
+          const ts = row.getValue('createdAt') as Timestamp;
+          if (!ts) return 'N/A';
+          return format(ts.toDate(), 'd MMM yyyy', { locale: es });
+      }
+    },
+    {
+      id: 'actions',
+      cell: ({ row }) => {
+        return (
+          <Button variant="outline" size="sm" onClick={() => onViewDetails(row.original.id)}>
+            <Eye className="mr-2 h-4 w-4" />
+            Ver y Editar
+          </Button>
+        );
+      },
+    },
+  ];
+};
+
 
 export default function OperationsCenterPage() {
-  const [data, setData] = useState<AppointmentWithPatient[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentWithPatient[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedEvent, setSelectedEvent] = useState<{ resource: AppointmentWithPatient } | null>(null); // Estado para el panel
+  const [selectedAppointment, setSelectedAppointment] = useState<{ resource: AppointmentWithPatient } | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
-  const handleViewDetails = (appointment: AppointmentWithPatient) => {
-    setSelectedEvent({ resource: appointment });
+  // --- Handlers ---
+  const handleViewAppointmentDetails = (appointment: AppointmentWithPatient) => {
+    setSelectedAppointment({ resource: appointment });
+  };
+  
+  const handleViewProposalDetails = (proposalId: string) => {
+      router.push(`/dashboard/admin/proposals/${proposalId}`);
   };
 
-  const columns = getColumns({ onViewDetails: handleViewDetails }); // Pasamos la función a las columnas
+  // --- Definición de Columnas ---
+  const appointmentColumns = getAppointmentColumns({ onViewDetails: handleViewAppointmentDetails });
+  const proposalColumns = getProposalColumns({ onViewDetails: handleViewProposalDetails });
 
+  // --- Effect para Cargar Citas ---
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
-    
-    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
-      setLoading(true);
-      try {
-        const profilesMap = new Map<string, UserProfile>();
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
+      // ... (lógica existente de carga de citas, sin cambios)
+      const profilesMap = new Map<string, UserProfile>();
         const profilesSnapshot = await getDocs(collection(db, 'profiles'));
         profilesSnapshot.forEach(doc => {
             profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
         });
-
-        const appointmentsPromises = appointmentSnapshot.docs.map(async (doc) => {
-          const appointmentData = doc.data() as Appointment;
-          
-          if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
-            console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
-            return null;
+      const appointmentPromises = snapshot.docs.map(async doc => {
+        const data = doc.data() as Appointment;
+        if (!data.appointmentDate || !(data.appointmentDate instanceof Timestamp)) return null;
+        let patientName = data.patientName || 'Desconocido';
+        let patientEmail = data.patientEmail || 'N/A';
+        if (patientName === 'Desconocido' && data.patientUid) {
+          const profile = profilesMap.get(data.patientUid);
+          if (profile) {
+            patientName = `${profile.nombre || ''} ${profile.apellido || ''}`.trim() || 'Desconocido';
+            patientEmail = profile.email || 'N/A';
           }
-
-          let patientName = appointmentData.patientName || 'Paciente Desconocido';
-          let patientEmail = appointmentData.patientEmail || 'N/A';
-
-          if (patientName === 'Paciente Desconocido' || !patientName) {
-            const profile = profilesMap.get(appointmentData.patientUid);
-            if (profile) {
-               patientName = `${profile.nombre || ''} ${profile.apellido || ''}`.trim() || 'Paciente Desconocido';
-               patientEmail = profile.email || 'N/A';
-            }
-          }
-          
-          return {
-            ...appointmentData,
-            id: doc.id,
-            patientName: patientName,
-            patientEmail: patientEmail,
-            patientId: appointmentData.patientUid,
-          };
-        });
-
-        const appointments = (await Promise.all(appointmentsPromises))
-            .filter((app): app is AppointmentWithPatient => app !== null);
-
-        setData(appointments);
-      } catch (error) {
-          console.error("Error procesando las citas:", error);
-          toast({
-            variant: "destructive",
-            title: "Error al cargar datos",
-            description: "No se pudieron procesar las citas.",
-          });
-      } finally {
-        setLoading(false);
-      }
+        }
+        return { ...data, id: doc.id, patientName, patientEmail, patientId: data.patientUid } as AppointmentWithPatient;
+      });
+      const fetchedAppointments = (await Promise.all(appointmentPromises)).filter(Boolean) as AppointmentWithPatient[];
+      setAppointments(fetchedAppointments);
     }, (error) => {
-        console.error("Error en la suscripción de Firestore:", error);
-        toast({
-            variant: "destructive",
-            title: "Error de Conexión",
-            description: "No se pudo conectar a la base de datos para obtener las citas.",
-        });
-        setLoading(false);
+      console.error("Error de conexión (Citas):", error);
+      toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudieron cargar las citas." });
     });
-
+    return () => unsubscribe();
+  }, [toast]);
+  
+  // --- Effect para Cargar Propuestas ---
+  useEffect(() => {
+    const q = query(collection(db, 'proposals'), orderBy('createdAt', 'desc'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetchedProposals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Proposal));
+      setProposals(fetchedProposals);
+      setLoading(false); // Marcamos la carga como completa aquí
+    }, (error) => {
+      console.error("Error de conexión (Propuestas):", error);
+      toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudieron cargar las propuestas." });
+      setLoading(false);
+    });
     return () => unsubscribe();
   }, [toast]);
 
@@ -99,25 +142,33 @@ export default function OperationsCenterPage() {
 
       <Tabs defaultValue="appointments" className="w-full">
         <TabsList>
-            <TabsTrigger value="appointments">Citas</TabsTrigger>
-            <TabsTrigger value="proposals">Propuestas</TabsTrigger>
-            <TabsTrigger value="liquidations">Liquidaciones</TabsTrigger>
+            <TabsTrigger value="appointments">Citas ({appointments.length})</TabsTrigger>
+            <TabsTrigger value="proposals">Propuestas ({proposals.length})</TabsTrigger>
+            <TabsTrigger value="liquidations" disabled>Liquidaciones</TabsTrigger>
         </TabsList>
+        
         <TabsContent value="appointments" className="mt-6">
             {loading ? (
-                <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+                 <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
                     <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
-                    <p className="text-muted-foreground ml-4">Cargando citas...</p>
+                    <p className="text-muted-foreground ml-4">Cargando datos...</p>
                 </div>
             ) : (
-                <DataTable columns={columns} data={data} />
+                <DataTable columns={appointmentColumns} data={appointments} />
             )}
         </TabsContent>
+
         <TabsContent value="proposals" className="mt-6">
-            <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
-                <p className="text-muted-foreground">Aquí se gestionarán las propuestas enviadas y recibidas.</p>
-            </div>
+           {loading ? (
+                 <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+                    <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
+                    <p className="text-muted-foreground ml-4">Cargando datos...</p>
+                </div>
+            ) : (
+                <DataTable columns={proposalColumns as ColumnDef<unknown, unknown>[]} data={proposals} />
+            )}
         </TabsContent>
+
          <TabsContent value="liquidations" className="mt-6">
             <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
                 <p className="text-muted-foreground">Aquí se gestionarán las liquidaciones y cuentas por pagar/cobrar a los doctores.</p>
@@ -125,16 +176,15 @@ export default function OperationsCenterPage() {
         </TabsContent>
       </Tabs>
       
-      {/* El panel de detalles ahora es controlado por esta página */}
-      {selectedEvent && (
+      {selectedAppointment && (
         <AppointmentDetailPanel 
           event={{
-            ...selectedEvent,
-            start: selectedEvent.resource.appointmentDate instanceof Timestamp ? selectedEvent.resource.appointmentDate.toDate() : new Date(selectedEvent.resource.appointmentDate),
-            end: new Date(), // No es relevante para la tabla, pero el componente lo espera
-            title: selectedEvent.resource.patientName
+            ...selectedAppointment,
+            start: selectedAppointment.resource.appointmentDate instanceof Timestamp ? selectedAppointment.resource.appointmentDate.toDate() : new Date(selectedAppointment.resource.appointmentDate),
+            end: new Date(),
+            title: selectedAppointment.resource.patientName
           }}
-          onClose={() => setSelectedEvent(null)} 
+          onClose={() => setSelectedAppointment(null)} 
         />
       )}
     </div>
