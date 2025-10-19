@@ -119,7 +119,7 @@ export function DataTable<TData, TValue>({
        <div className="flex items-center justify-end space-x-2 p-4 border-t">
          <div className="flex-1 text-sm text-muted-foreground">
             {table.getFilteredSelectedRowModel().rows.length} de{' '}
-            {table.getFilteredRowModel().rows.length} fila(s) seleccionadas.
+            {table.getFilteredRowModel().rows.length} fila(s) seleccionada(s).
         </div>
         <Button
           variant="outline"
