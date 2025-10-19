@@ -35,14 +35,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 interface DataTableProps<TData extends UserProfile, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
-  onSendCampaign: (selectedUsers?: TData[]) => void;
+  onOpenCampaignDialog: (selectedUsers?: TData[]) => void;
   isSendingCampaign: boolean;
 }
 
 export function DataTable<TData extends UserProfile, TValue>({
   columns: originalColumns,
   data,
-  onSendCampaign,
+  onOpenCampaignDialog,
   isSendingCampaign,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -131,11 +131,11 @@ export function DataTable<TData extends UserProfile, TValue>({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onSendCampaign(selectedRows)} disabled={selectedRows.length === 0 || isSendingCampaign}>
+                <DropdownMenuItem onClick={() => onOpenCampaignDialog(selectedRows)} disabled={selectedRows.length === 0 || isSendingCampaign}>
                     Enviar a {selectedRows.length} usuario(s) seleccionado(s)
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onSendCampaign()} disabled={isSendingCampaign}>
+                <DropdownMenuItem onClick={() => onOpenCampaignDialog()} disabled={isSendingCampaign}>
                     Enviar a Todos ({data.length} usuarios)
                 </DropdownMenuItem>
             </DropdownMenuContent>

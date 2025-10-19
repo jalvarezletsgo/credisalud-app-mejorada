@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
 import { useToast } from '@/components/ui/use-toast';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 
 export default function UserManagementPage() {
@@ -21,6 +23,11 @@ export default function UserManagementPage() {
   const [isSendingCampaign, setIsSendingCampaign] = useState(false);
   const { user } = useAuth();
   const { toast } = useToast();
+
+  // --- NUEVO: Estados para el diálogo de campaña ---
+  const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
+  const [campaignTargetUsers, setCampaignTargetUsers] = useState<UserProfile[]>([]);
+  const [campaignImageUrl, setCampaignImageUrl] = useState('');
 
   useEffect(() => {
     const q = query(collection(db, 'profiles'));
@@ -79,26 +86,37 @@ export default function UserManagementPage() {
     }
   };
 
-  const handleSendMarketingCampaign = async (selectedUsers?: UserProfile[]) => {
-    const usersToSend = selectedUsers && selectedUsers.length > 0 ? selectedUsers : data;
-
-    if (usersToSend.length === 0) {
+  const openCampaignDialog = (selectedUsers?: UserProfile[]) => {
+    const users = selectedUsers && selectedUsers.length > 0 ? selectedUsers : data;
+    if (users.length === 0) {
+      toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay destinatarios para la campaña.' });
+      return;
+    }
+    setCampaignTargetUsers(users);
+    setCampaignImageUrl(''); // Resetear la URL
+    setCampaignDialogOpen(true);
+  };
+  
+  const handleSendMarketingCampaign = async () => {
+    if (campaignTargetUsers.length === 0) {
         toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay usuarios a quienes enviar la campaña.' });
         return;
     }
 
     setIsSendingCampaign(true);
-    toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${usersToSend.length} usuario(s). Esto puede tardar.` });
+    setCampaignDialogOpen(false); // Cierra el diálogo
+    toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${campaignTargetUsers.length} usuario(s). Esto puede tardar.` });
 
     let successCount = 0;
     let errorCount = 0;
 
-    for (const profile of usersToSend) {
+    for (const profile of campaignTargetUsers) {
         if (profile.email) {
             try {
                 await sendMarketingCampaignEmail({
                     patientEmail: profile.email,
                     patientName: profile.nombre || profile.email.split('@')[0],
+                    imageUrl: campaignImageUrl, // Pasar la URL de la imagen
                 });
                 successCount++;
             } catch (error) {
@@ -146,10 +164,37 @@ export default function UserManagementPage() {
         <DataTable 
             columns={columns} 
             data={data}
-            onSendCampaign={handleSendMarketingCampaign}
+            onOpenCampaignDialog={openCampaignDialog}
             isSendingCampaign={isSendingCampaign}
         />
       )}
+
+      {/* DIÁLOGO PARA CAMPAÑA DE MARKETING */}
+      <AlertDialog open={campaignDialogOpen} onOpenChange={setCampaignDialogOpen}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Preparar Campaña de Marketing</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      Se enviará un correo a {campaignTargetUsers.length} usuario(s). Pega la URL de la imagen que deseas usar para esta campaña. Si dejas el campo en blanco, se usará la imagen por defecto.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="py-4">
+                  <Label htmlFor="image-url">URL de la Imagen de Campaña</Label>
+                  <Input 
+                      id="image-url"
+                      placeholder="https://ejemplo.com/imagen.png"
+                      value={campaignImageUrl}
+                      onChange={(e) => setCampaignImageUrl(e.target.value)}
+                  />
+              </div>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleSendMarketingCampaign} disabled={isSendingCampaign}>
+                      {isSendingCampaign ? 'Enviando...' : 'Confirmar y Enviar'}
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

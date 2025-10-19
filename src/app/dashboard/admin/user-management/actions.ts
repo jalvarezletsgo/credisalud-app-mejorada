@@ -43,6 +43,7 @@ interface ProposalEmailData {
 interface MarketingEmailData {
     patientEmail?: string;
     patientName?: string;
+    imageUrl?: string; // URL de la imagen de la campaña
 }
 
 
@@ -63,7 +64,7 @@ const emailConfig = {
 
 // --- NUEVA ACCIÓN DE SERVIDOR PARA CAMPAÑAS DE MARKETING ---
 export async function sendMarketingCampaignEmail(data: MarketingEmailData) {
-    const { patientEmail, patientName } = data;
+    const { patientEmail, patientName, imageUrl } = data;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del destinatario es requerido.' };
@@ -72,6 +73,9 @@ export async function sendMarketingCampaignEmail(data: MarketingEmailData) {
     const transporter = nodemailer.createTransport(emailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'miembro de CrediSalud');
     
+    const finalImageUrl = imageUrl || "https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/web.PNG?alt=media&token=3f692d00-2a45-471e-b65a-bc9ce861dad8";
+
+
     const mailOptions: nodemailer.SendMailOptions = {
         from: { 
             name: 'Equipo CrediSalud', 
@@ -93,7 +97,7 @@ export async function sendMarketingCampaignEmail(data: MarketingEmailData) {
                 <!-- IMAGEN PRINCIPAL -->
                 <tr>
                     <td align="center" style="padding: 0 20px;">
-                         <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/web.PNG?alt=media&token=3f692d00-2a45-471e-b65a-bc9ce861dad8" data-ai-hint="smiling doctor phone" alt="Cuida tu salud y paga en cuotas" style="width:100%; height:auto; border-radius:10px; display:block;">
+                         <img src="${finalImageUrl}" data-ai-hint="smiling doctor phone" alt="Cuida tu salud y paga en cuotas" style="width:100%; height:auto; border-radius:10px; display:block;">
                     </td>
                 </tr>
                 <!-- CONTENIDO -->
