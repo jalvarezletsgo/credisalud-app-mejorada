@@ -31,6 +31,7 @@ interface Proposal {
 
 const CREDIPULSE_BENEFIT_THRESHOLD = 150;
 const SERVICE_FEE_PERCENTAGE = 0.15; // 15%
+const ADMIN_FEE_PERCENTAGE = 0.04; // 4%
 
 export default function ProposalEditPage() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -164,7 +165,8 @@ export default function ProposalEditPage() {
     const doctorBudget = proposal?.appointmentBudgetAmount || 0;
     const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
     const finalTotal = doctorBudget + serviceFee;
-    return { doctorBudget, serviceFee, finalTotal };
+    const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
+    return { doctorBudget, serviceFee, finalTotal, adminFee };
   };
 
   const calculateInitialPayment = () => {
@@ -185,7 +187,7 @@ export default function ProposalEditPage() {
   };
 
   const { regularAmount: initialPaymentRegular, finalAmount: initialPaymentFinal, hasBenefit } = calculateInitialPayment();
-  const { doctorBudget, serviceFee, finalTotal } = calculateFinalAmount();
+  const { doctorBudget, serviceFee, finalTotal, adminFee } = calculateFinalAmount();
   const amountToFinance = finalTotal - initialPaymentFinal;
   const monthlyPayment = proposal?.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
     ? amountToFinance / proposal.doctorSuggestedMonths
@@ -286,6 +288,10 @@ export default function ProposalEditPage() {
                     <div className="flex justify-between items-center"><span className="text-muted-foreground">Presupuesto Doctor:</span> <span className="font-semibold">${doctorBudget.toFixed(2)}</span></div>
                     <div className="flex justify-between items-center"><span className="text-muted-foreground">Comisión Servicio (15%):</span> <span className="font-semibold">${serviceFee.toFixed(2)}</span></div>
                     <div className="flex justify-between items-center text-lg font-bold border-t pt-2 mt-2"><span className="text-foreground">Monto Final Cliente:</span> <span className="text-primary">${finalTotal.toFixed(2)}</span></div>
+                    <div className="border-t pt-2 mt-2">
+                      <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">+ G. Adm (4%):</span> <span className="font-semibold">${adminFee.toFixed(2)}</span></div>
+                      <p className="text-xs text-muted-foreground text-right">A pagar al formalizar.</p>
+                    </div>
                 </CardContent>
             </Card>
 
@@ -342,5 +348,3 @@ export default function ProposalEditPage() {
     </div>
   );
 }
-
-    
