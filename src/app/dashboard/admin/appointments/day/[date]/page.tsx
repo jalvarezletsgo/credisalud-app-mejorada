@@ -27,36 +27,37 @@ const AppointmentDayCard = ({ appointment }: { appointment: AppointmentWithPatie
   if (!date || !isValid(date)) return null;
 
   const handleCreateProposal = async () => {
-        if (!appointment.id) {
-             toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
-             return;
+    if (!appointment.id) {
+         toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
+         return;
+    }
+    try {
+        // Lógica corregida y robusta para crear la propuesta
+        const proposalData: { [key: string]: any } = {
+            appointmentId: appointment.id,
+            patientUid: appointment.patientUid,
+            doctorName: appointment.doctorName,
+            status: 'draft',
+            createdAt: Timestamp.now(),
+        };
+
+        if (appointment.patientName) {
+            proposalData.patientName = appointment.patientName;
         }
-
-        try {
-            const proposalsCollection = collection(db, "proposals");
-            const proposalData: any = {
-                appointmentId: appointment.id,
-                patientUid: appointment.patientUid, // Guardamos el UID del paciente
-                doctorName: appointment.doctorName,
-                specialty: appointment.specialty,
-                status: 'draft',
-                createdAt: Timestamp.now(),
-            };
-
-            // Añadir el nombre del paciente solo si existe
-            if (appointment.patientName) {
-                proposalData.patientName = appointment.patientName;
-            }
-            
-            const newProposalRef = await addDoc(proposalsCollection, proposalData);
-
-            toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
-            router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
-        } catch (error) {
-            console.error("Error al crear la propuesta:", error);
-            toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
+        if (appointment.specialty) {
+            proposalData.specialty = appointment.specialty;
         }
-    };
+        
+        const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
+
+        toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
+        router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
+    } catch (error) {
+        console.error("Error al crear la propuesta:", error);
+        toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
+    }
+  };
+
 
   return (
     <Card className="shadow-md hover:shadow-lg transition-shadow">
