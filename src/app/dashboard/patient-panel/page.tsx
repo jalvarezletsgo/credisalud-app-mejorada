@@ -2,10 +2,11 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet } from "lucide-react";
+import { ArrowRight, Bot, MessageSquare, HeartPulse, Wallet } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
+import CustomerProgressPanel from './customer-progress-panel'; // IMPORTAMOS EL NUEVO COMPONENTE
 
 // --- Tarjeta de Acción Reutilizable ---
 const ActionCard = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
@@ -77,6 +78,10 @@ export default function PatientPanelPage() {
     const { userProfile } = useAuth();
     const userName = userProfile?.nombre || 'Usuario';
 
+    // TODO: La lógica para determinar el 'currentStep' será más compleja
+    // y se basará en el estado de las citas y propuestas del usuario.
+    const currentStep = 2; // Por ahora, lo fijamos en 2 para visualización
+
     const actionCards = [
         {
             title: "Médico Virtual IA",
@@ -90,18 +95,6 @@ export default function PatientPanelPage() {
             icon: <MessageSquare className="h-6 w-6" />,
             href: "https://wa.me/584125345610",
             external: true
-        },
-        {
-            title: "Mis Citas",
-            description: "Revisa tus próximas citas, consulta el historial y gestiona tus recordatorios en un solo lugar.",
-            icon: <Calendar className="h-6 w-6" />,
-            href: "/dashboard/my-appointments"
-        },
-        {
-            title: "Mi Plan de Pago",
-            description: "Consulta el estado de tu financiamiento, próximas cuotas y realiza pagos de forma segura y rápida.",
-            icon: <CreditCard className="h-6 w-6" />,
-            href: "/dashboard/my-plan"
         }
     ];
 
@@ -125,6 +118,9 @@ export default function PatientPanelPage() {
             </div>
 
             <CrediPulseBanner />
+
+            {/* PANEL DE PROGRESO CENTRAL */}
+            <CustomerProgressPanel currentStep={currentStep} />
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
                 {actionCards.map(card => (
