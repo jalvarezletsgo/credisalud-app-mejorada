@@ -17,9 +17,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/use-toast';
 import { useRouter } from 'next/navigation'
+
+const capitalizeWords = (str: string | undefined): string => {
+  if (!str) return 'N/A';
+  return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+};
 
 
 // Lógica de actualización de estado de cita y Credi-Pulso
@@ -68,11 +73,13 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
             });
         }
       } else if ((status === 'completada' || status === 'paid_at_clinic') && currentStatus !== 'completada') {
-        const newPulse = currentPulse + 30;
+        // Unificamos el aumento de puntos para pago y completada
+        const pointsToAdd = status === 'paid_at_clinic' ? 15 : 30; // +15 por pagar, +30 por asistir
+        const newPulse = currentPulse + pointsToAdd;
         transaction.update(profileRef, { crediPulse: newPulse });
          toast({
             title: status === 'completada' ? "Cita Completada" : "Pago Registrado",
-            description: `Se han sumado 30 puntos al paciente. Nuevo pulso: ${newPulse}`,
+            description: `Se han sumado ${pointsToAdd} puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
         if (referrerId) {
              toast({
@@ -157,14 +164,17 @@ export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: App
     {
       accessorKey: 'patientName',
       header: 'Paciente',
+      cell: ({ row }) => capitalizeWords(row.getValue('patientName')),
     },
     {
       accessorKey: 'specialty',
       header: 'Especialidad',
+      cell: ({ row }) => capitalizeWords(row.getValue('specialty')),
     },
     {
       accessorKey: 'doctorName',
       header: 'Doctor',
+      cell: ({ row }) => capitalizeWords(row.getValue('doctorName')),
     },
     {
       accessorKey: 'appointmentDate',
