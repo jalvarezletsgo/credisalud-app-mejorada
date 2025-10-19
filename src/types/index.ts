@@ -58,7 +58,6 @@ export interface DoctorInfo {
   consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
   consultationStartHour: number;
   consultationEndHour: number;
-  // --- CAMPOS AMPLIADOS ---
   personalEmail?: string;
   calendarEmail?: string;
   whatsappNumber?: string;

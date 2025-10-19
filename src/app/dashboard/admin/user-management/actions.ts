@@ -38,13 +38,6 @@ interface ProposalEmailData {
     ccEmail?: string;
 }
 
-// --- NUEVA INTERFAZ PARA CORREO DE MARKETING ---
-interface MarketingCampaignEmailData {
-    patientEmail: string;
-    patientName: string;
-    imageUrl?: string;
-}
-
 const capitalizeName = (name: string) => {
     if (!name) return '';
     return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
@@ -60,48 +53,6 @@ const emailConfig = {
     },
 };
 
-// --- NUEVA ACCIÓN DE SERVIDOR PARA CAMPAÑAS DE MARKETING ---
-export async function sendMarketingCampaignEmail(data: MarketingCampaignEmailData) {
-    const { patientEmail, patientName, imageUrl } = data;
-
-    const transporter = nodemailer.createTransport(emailConfig);
-    const capitalizedPatientName = capitalizeName(patientName);
-    
-    // Usamos una imagen por defecto si no se proporciona una
-    const finalImageUrl = imageUrl || "https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/marketing%2Fdefault-campaign.png?alt=media&token=c1a5d6a8-a2c9-43c3-b8f2-27b01d3a6d47";
-
-    const mailOptions: nodemailer.SendMailOptions = {
-        from: { 
-            name: 'CrediSalud', 
-            address: emailConfig.auth.user
-        },
-        to: patientEmail,
-        subject: `¡Hola ${capitalizedPatientName}! Tenemos algo especial para ti`,
-        html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="${finalImageUrl}" alt="Campaña CrediSalud" style="width: 100%; border-radius: 10px;"/>
-                </div>
-                <h1 style="color: #2c3e50; text-align: center;">Una Oportunidad Única te Espera</h1>
-                <p style="font-size: 16px; line-height: 1.6;">Hola ${capitalizedPatientName},</p>
-                <p style="font-size: 16px; line-height: 1.6;">En CrediSalud, estamos comprometidos con tu bienestar. Por eso, te traemos promociones y oportunidades exclusivas para que alcances esa mejor versión de ti.</p>
-                <div style="text-align: center; margin-top: 30px;">
-                    <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #16a085; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">Descubre Más</a>
-                </div>
-            </div>
-        `,
-    };
-
-    try {
-        await transporter.sendMail(mailOptions);
-        return { success: true };
-    } catch (error: any) {
-        console.error(`Error al enviar correo de campaña a ${patientEmail}:`, error);
-        return { success: false, error: error.message };
-    }
-}
-
-
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
 
@@ -112,6 +63,9 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const transporter = nodemailer.createTransport(emailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
+    
+    // El enlace ahora apunta a la página de negociación del cliente
+    const negotiationLink = "https://www.credisaludve.com/dashboard/my-plan";
 
     const mailOptions: nodemailer.SendMailOptions = {
         from: { 
@@ -168,13 +122,13 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                         <div style="background-color: #fff8e1; border: 1px solid #ffecb3; padding: 15px; border-radius: 8px; margin-top: 25px; text-align: center;">
                             <h3 style="color: #c07d00; margin-top:0;">¿Necesitas un plan diferente?</h3>
                             <p style="font-size: 14px; line-height: 1.6; color: #555;">Entendemos que cada situación es única. Si este plan no se ajusta a tus posibilidades, puedes hacernos una contra-propuesta.</p>
-                            <a href="https://www.credisaludve.com/dashboard/my-plan" style="display: inline-block; background-color: #f57f17; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Hacer una Contra-propuesta</a>
+                            <a href="${negotiationLink}" style="display: inline-block; background-color: #f57f17; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Hacer una Contra-propuesta</a>
                         </div>
 
 
                         <!-- CALL TO ACTION -->
                         <div style="text-align: center; margin-top: 30px;">
-                            <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Aprobar y Formalizar mi Plan</a>
+                            <a href="${negotiationLink}" style="display: inline-block; background-color: #e67e22; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Aprobar y Formalizar mi Plan</a>
                         </div>
                     </td>
                 </tr>
