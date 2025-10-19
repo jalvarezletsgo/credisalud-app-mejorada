@@ -24,6 +24,7 @@ export interface Appointment {
   createdAt: Timestamp;
   doctorName: string;
   doctorId?: string;
+  clinicAddress?: string; // NUEVO CAMPO
   patientEmail: string;
   patientLastName: string;
   patientName: string;

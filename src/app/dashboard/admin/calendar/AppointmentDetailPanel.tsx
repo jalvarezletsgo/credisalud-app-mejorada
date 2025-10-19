@@ -19,12 +19,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
-// Esta interfaz se necesita aquí también
 interface CalendarEvent extends BigCalendarEvent {
     resource: FirestoreAppointment & { type: 'firestore' };
 }
 
-// Copiado de la página principal, ya que se necesita para el estado.
 const statusTranslations: { [key: string]: string } = {
   programada: 'Programada',
   confirmada: 'Confirmada',
@@ -155,16 +153,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
         setIsSyncing(true);
 
-        const appointmentToSync = {
-            id: resource.id,
-            patientName: resource.patientName,
-            doctorName: resource.doctorName,
-            specialty: resource.specialty,
-            appointmentDate: event.start,
-            googleEventId: resource.googleEventId,
-        };
-
-        const result = await syncGoogleCalendarEvent(appointmentToSync as any);
+        const result = await syncGoogleCalendarEvent(resource as any);
 
         if (result.success && result.googleEventId) {
             toast({
@@ -195,6 +184,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             specialty: resource.specialty,
             appointmentDate: event.start,
             consultationType: resource.consultationType,
+            clinicAddress: resource.clinicAddress, // Enviar la dirección
         });
 
         if (result.success) {
