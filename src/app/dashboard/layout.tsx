@@ -115,22 +115,16 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
 
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin } = useAuth();
+  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin, realUserProfile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
-  
-  // Mantenemos una referencia al perfil real del administrador
-  const [adminProfile, setAdminProfile] = useState<UserProfile | null>(null);
 
   useEffect(() => {
-     if (!loading && !user) router.push('/login');
-     if (userProfile && !impersonatedUser && (isAdmin || isSuperAdmin)) {
-        setAdminProfile(userProfile); // Guardamos el perfil del admin si no está suplantando
+     if (!loading && !user) {
+        router.push('/login');
      }
-  }, [user, loading, router, userProfile, impersonatedUser, isAdmin, isSuperAdmin]);
-
-  const canSwitchRoles = isSuperAdmin;
+  }, [user, loading, router]);
 
   useEffect(() => {
     if (impersonatedUser) {
@@ -140,7 +134,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         if (roleSpecificLinks[userActualRole]) {
           setViewRole(userActualRole);
         } else {
-          // Fallback a un rol por defecto si el rol no es válido
           setViewRole('guest');
         }
     }
@@ -148,9 +141,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   
   // --- GUARDIA DE RUTAS ---
   useEffect(() => {
-    if (loading || !userProfile) return; // No hacer nada mientras carga
+    if (loading || !userProfile) return;
     
-    // Si el usuario real no es admin y trata de entrar a rutas de admin
     if (!isAdmin && pathname.includes('/admin')) {
       console.warn(`Acceso denegado para rol '${userProfile.role}' a la ruta '${pathname}'. Redirigiendo.`);
       router.replace(roleRootPaths[userProfile.role as Role] || '/dashboard');
@@ -171,7 +163,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return <div className="flex items-center justify-center min-h-screen">Cargando...</div>;
   }
 
-  // Si estamos suplantando, el perfil mostrado es el del suplantado. Si no, el del usuario logueado.
   const displayedProfile = impersonatedUser || userProfile;
 
   const userName = displayedProfile.nombre || user.email?.split('@')[0] || 'Usuario';
@@ -184,7 +175,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     userRoleDisplay = 'Administrador';
   }
 
-
+  const canSwitchRoles = !loading && isSuperAdmin;
+  
   const navLinks = canSwitchRoles && !impersonatedUser 
     ? roleSpecificLinks[viewRole] 
     : roleSpecificLinks[(displayedProfile.role as Role)] || [];
@@ -221,8 +213,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="flex-1 flex flex-col">
-          {impersonatedUser && adminProfile && (
-              <ImpersonationBar adminName={adminProfile.nombre || 'Admin'} stopImpersonating={stopImpersonating} />
+          {impersonatedUser && realUserProfile && (
+              <ImpersonationBar adminName={realUserProfile.nombre || 'Admin'} stopImpersonating={stopImpersonating} />
           )}
            <header className="bg-background border-b flex items-center px-6 justify-end h-16">
                 {/* Header content can go here, e.g. user menu */}
