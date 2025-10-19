@@ -24,7 +24,7 @@ export interface Appointment {
   createdAt: Timestamp;
   doctorName: string;
   doctorId?: string;
-  clinicAddress?: string; // NUEVO CAMPO
+  clinicAddress?: string; // Dirección del consultorio al momento de la cita
   patientEmail: string;
   patientLastName: string;
   patientName: string;
@@ -58,9 +58,12 @@ export interface DoctorInfo {
   consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
   consultationStartHour: number;
   consultationEndHour: number;
+  // --- CAMPOS AMPLIADOS ---
+  personalEmail?: string;
   calendarEmail?: string;
-  socialMediaUrl?: string;
-  maxConsultationsPerDay?: number;
+  whatsappNumber?: string;
+  instagramUrl?: string;
+  tiktokUrl?: string;
 }
 
 /**

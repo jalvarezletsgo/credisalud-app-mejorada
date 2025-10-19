@@ -13,8 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
-import { toast } from 'react-hot-toast'; // Usar react-hot-toast para promesas
-import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin, TrendingUp, FileText, CheckCircle, Pencil, Save, Trash2, UserPlus, ShieldCheck } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin, TrendingUp, FileText, CheckCircle, Pencil, Save, Trash2, UserPlus, ShieldCheck, Mail, Phone, Instagram, AtSign } from 'lucide-react';
 import { collection, query, where, onSnapshot, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { format } from 'date-fns';
@@ -22,6 +22,8 @@ import { es } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
+import { FaTiktok } from 'react-icons/fa6';
+
 
 const getInitials = (name: string, lastName: string) => {
   if (!name && !lastName) return 'SB';
@@ -128,11 +130,17 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [isPending, startTransition] = useTransition();
 
+  const initialDoctorInfo: Partial<DoctorInfo> = {
+      isActive: false, consultationPrice: 0, consultationStartHour: 8,
+      consultationEndHour: 17, consultationDays: [], personalEmail: '',
+      calendarEmail: '', whatsappNumber: '', instagramUrl: '', tiktokUrl: ''
+  };
+
   useEffect(() => {
     if (user) {
       setEditedUser({
           ...user,
-          doctorInfo: user.doctorInfo ? { ...user.doctorInfo } : { isActive: false, consultationPrice: 0, consultationStartHour: 8, consultationEndHour: 17, consultationDays: [] }
+          doctorInfo: user.doctorInfo ? { ...initialDoctorInfo, ...user.doctorInfo } : initialDoctorInfo,
       });
       setIsEditing(false);
     }
@@ -146,7 +154,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   if (!user) return null;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     setEditedUser(prev => ({ ...prev, [name]: value }));
   };
 
@@ -191,7 +199,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
           "doctorInfo.consultationStartHour": Number(editedUser.doctorInfo?.consultationStartHour || 8),
           "doctorInfo.consultationEndHour": Number(editedUser.doctorInfo?.consultationEndHour || 17),
           "numberOfChildren": Number(editedUser.numberOfChildren || 0),
-          // También guardamos los campos de paciente
           "edad": editedUser.edad || '',
           "estatura": editedUser.estatura || '',
           "peso": editedUser.peso || '',
@@ -236,7 +243,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
             </div>
         </SheetHeader>
         
-        {/* --- Contenido con Pestañas --- */}
         <div className="flex-1 overflow-y-auto">
             <Tabs defaultValue={defaultTab} className="flex flex-col h-full">
                 <TabsList className="m-4">
@@ -255,7 +261,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                     )}
                 </TabsList>
                 
-                {/* --- CONTENIDO DE PESTAÑAS (PACIENTE/VENDEDOR) --- */}
                 {!isDoctor && (
                     <>
                         <TabsContent value="profile" className="flex-1 px-6 space-y-6">
@@ -315,21 +320,12 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                     </>
                 )}
 
-                {/* --- CONTENIDO DE PESTAÑAS (DOCTOR) --- */}
                 {isDoctor && (
                   <>
                     <TabsContent value="professional" className="flex-1 px-6 space-y-6">
-                        <Card><CardHeader><CardTitle>Estado del Doctor</CardTitle></CardHeader>
-                            <CardContent className="flex items-center justify-between">
-                                <Label htmlFor="isActive" className="flex flex-col space-y-1">
-                                    <span>Activo en la Plataforma</span>
-                                    <span className="font-normal leading-snug text-muted-foreground">Permite que los pacientes agenden citas con este doctor.</span>
-                                </Label>
-                                <Switch id="isActive" name="isActive" checked={editedUser.doctorInfo?.isActive} onCheckedChange={(checked) => handleDoctorInfoSwitchChange('isActive', checked)} disabled={!isEditing || isPending} />
-                            </CardContent>
-                        </Card>
-                        <Card><CardHeader><CardTitle>Datos Profesionales</CardTitle></CardHeader>
-                            <CardContent className="space-y-4">
+                        <Card>
+                            <CardHeader><CardTitle>Datos Profesionales</CardTitle></CardHeader>
+                            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                <div className="space-y-1"><Label htmlFor="specialty">Especialidad</Label>
                                     <Select value={editedUser.doctorInfo?.specialty} onValueChange={(value) => handleDoctorInfoSelectChange('specialty', value)} disabled={!isEditing || isPending}>
                                         <SelectTrigger><SelectValue placeholder="Selecciona una especialidad" /></SelectTrigger>
@@ -338,12 +334,40 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="space-y-1"><Label htmlFor="medicalLicense">Licencia Médica</Label><Input id="medicalLicense" name="medicalLicense" value={editedUser.doctorInfo?.medicalLicense || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                                <div className="space-y-1"><Label htmlFor="medicalLicense">Licencia Médica (MPPS)</Label><Input id="medicalLicense" name="medicalLicense" value={editedUser.doctorInfo?.medicalLicense || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                                <div className="md:col-span-2 space-y-1"><Label htmlFor="clinicAddress">Dirección del Consultorio</Label><Input id="clinicAddress" name="clinicAddress" value={editedUser.doctorInfo?.clinicAddress || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
                                 <div className="space-y-1"><Label htmlFor="city">Ciudad de Consulta</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
                             </CardContent>
                         </Card>
+
+                        <Card>
+                            <CardHeader><CardTitle>Información de Contacto y Calendario</CardTitle></CardHeader>
+                            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                               <div className="space-y-1"><Label htmlFor="personalEmail">Email de Contacto</Label><Input id="personalEmail" name="personalEmail" type="email" value={editedUser.doctorInfo?.personalEmail || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                               <div className="space-y-1"><Label htmlFor="calendarEmail">Email para Google Calendar</Label><Input id="calendarEmail" name="calendarEmail" type="email" value={editedUser.doctorInfo?.calendarEmail || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                               <div className="space-y-1"><Label htmlFor="whatsappNumber">Número de WhatsApp</Label><Input id="whatsappNumber" name="whatsappNumber" type="tel" value={editedUser.doctorInfo?.whatsappNumber || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                            </CardContent>
+                        </Card>
+                        
+                         <Card>
+                            <CardHeader><CardTitle>Redes Sociales</CardTitle></CardHeader>
+                            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                               <div className="space-y-1"><Label htmlFor="instagramUrl">Instagram</Label><Input id="instagramUrl" name="instagramUrl" placeholder="https://instagram.com/usuario" value={editedUser.doctorInfo?.instagramUrl || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                               <div className="space-y-1"><Label htmlFor="tiktokUrl">TikTok</Label><Input id="tiktokUrl" name="tiktokUrl" placeholder="https://tiktok.com/@usuario" value={editedUser.doctorInfo?.tiktokUrl || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
+                            </CardContent>
+                        </Card>
                     </TabsContent>
+
                     <TabsContent value="schedule" className="flex-1 px-6 space-y-6">
+                        <Card><CardHeader><CardTitle>Estado del Doctor</CardTitle></CardHeader>
+                            <CardContent className="flex items-center justify-between">
+                                <Label htmlFor="isActive" className="flex flex-col space-y-1">
+                                    <span>Activo en la Plataforma</span>
+                                    <span className="font-normal leading-snug text-muted-foreground">Permite que los pacientes agenden citas contigo.</span>
+                                </Label>
+                                <Switch id="isActive" name="isActive" checked={editedUser.doctorInfo?.isActive} onCheckedChange={(checked) => handleDoctorInfoSwitchChange('isActive', checked)} disabled={!isEditing || isPending} />
+                            </CardContent>
+                        </Card>
                          <Card><CardHeader><CardTitle>Configuración de Consultas</CardTitle></CardHeader>
                             <CardContent className="space-y-4">
                                 <div className="space-y-1"><Label htmlFor="consultationPrice">Precio de Consulta ($)</Label><Input type="number" id="consultationPrice" name="consultationPrice" value={editedUser.doctorInfo?.consultationPrice || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
