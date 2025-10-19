@@ -35,8 +35,10 @@ interface ProposalEmailData {
     suggestedMonths: number;
     monthlyPayment: number;
     adminFee: number;
-    treatmentDescription?: string; // NUEVO CAMPO
+    treatmentDescription?: string;
+    ccEmail?: string; // Correo en copia
 }
+
 
 const capitalizeName = (name: string) => {
     if (!name) return '';
@@ -65,7 +67,7 @@ const proposalEmailConfig = {
 
 // --- ACCIÓN DE SERVIDOR ACTUALIZADA PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
-    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription } = proposalData;
+    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -79,28 +81,26 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     // Convertir saltos de línea en <br> para HTML
     const formattedDescription = treatmentDescription?.replace(/\n/g, '<br />') || 'No especificado.';
 
-    const mailOptions = {
+    const mailOptions: nodemailer.SendMailOptions = {
         from: { 
             name: 'Planes CrediSalud', 
             address: 'planes@credisaludve.com'
         },
         to: patientEmail,
-        subject: `¡Hola ${capitalizedPatientName}! Felicitaciones, tu presupuesto está listo`,
+        subject: `¡${capitalizedPatientName}, estás a un paso de tu nueva versión!`,
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
-                <h1 style="color: #2c3e50; text-align: center;">Tu Plan de Bienestar está a un Paso</h1>
+                <h1 style="color: #2c3e50; text-align: center;">¡Felicidades! Tu plan de bienestar está listo.</h1>
                 <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Hemos preparado tu presupuesto personalizado para que puedas dar el siguiente paso hacia tu bienestar. Aquí están los detalles:</p>
                 
-                ${treatmentDescription ? `
                 <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px; margin-bottom: 20px;">
                     <h3 style="color: #2c3e50; margin-top:0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Detalles del Tratamiento Incluido</h3>
                     <p style="font-size: 14px; line-height: 1.6;">${formattedDescription}</p>
                 </div>
-                ` : ''}
 
                 <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left;">
                     <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
@@ -115,22 +115,23 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                     <p style="font-size: 14px; line-height: 1.6;">
                         Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
                     </p>
-                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Ver mi propuesta</a>
+                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Ver mi propuesta y formalizar</a>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
-
-                <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                    <h2 style="color: #2c3e50; margin-top:0;">Próximos Pasos</h2>
-                    <p style="font-size: 16px; line-height: 1.6;">
-                        A medida que vayas avanzando en el proceso de formalización, nuestro equipo validará los requisitos necesarios para la aprobación final de tu plan. 
-                        ¡Estás cada vez más cerca!
-                    </p>
-                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #16a085; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 20px; font-weight: bold;">Ir a mi Panel de Cliente</a>
+                
+                <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
+                    <p>Instagram | Facebook | TikTok</p>
+                    <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
+                    <p>&copy; 2024 CrediSalud. Todos los derechos reservados.</p>
                 </div>
             </div>
         `,
     };
+
+    if (ccEmail) {
+        mailOptions.cc = ccEmail;
+    }
 
     try {
         await transporter.sendMail(mailOptions);
@@ -164,14 +165,13 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
             address: 'citas@credisaludve.com'
         },
         to: patientEmail,
-        subject: `✅ ¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
+        subject: `✅ ¡Hola ${capitalizedPatientName}, has dado el primer paso! Tu Cita está Confirmada.`,
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
-                <h1 style="color: #2c3e50; text-align: center;">¡Cita Agendada con Éxito!</h1>
-                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
+                <h1 style="color: #2c3e50; text-align: center;">¡Felicidades, ${capitalizedPatientName}! Estás en camino a tu nueva versión.</h1>
                 <p style="font-size: 16px;">Gracias por unirte a la comunidad CrediSalud. Hemos confirmado tu cita. Aquí están los detalles:</p>
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid #10b981;">
                     <p style="margin: 5px 0;"><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
@@ -184,15 +184,19 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
 
                 <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                    <h2 style="color: #3498db; margin-top:0;">¡Felicidades! Has activado tu CrediPulso ❤️</h2>
-                    <p style="font-size: 16px;">Tu CrediPulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
+                    <h2 style="color: #3498db; margin-top:0;">¡Has activado tu Credi-Pulso ❤️!</h2>
+                    <p style="font-size: 16px;">Tu Credi-Pulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
                     <p style="color: #7f8c8d; font-size: 14px;">
                         <b>Asistir</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo tu pulso.
                         <br>
                         <b>No asistir</b> o cancelar a última hora restará <strong>-50 puntos</strong>.
                     </p>
-                    <p style="margin-top: 15px; font-size: 14px;">Un CrediPulso saludable te da acceso a mejores condiciones de financiamiento y recompensas exclusivas.</p>
-                    <a href="#" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Descubre más sobre CrediPulso</a>
+                    <a href="#" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">SUMA PUNTOS EN TU CREDI-PULSO COMPLETANDO TU PERFIL</a>
+                </div>
+                 <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
+                    <p>Instagram | Facebook | TikTok</p>
+                    <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
+                    <p>&copy; 2024 CrediSalud. Todos los derechos reservados.</p>
                 </div>
             </div>
         `,
@@ -300,7 +304,7 @@ export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
     
     // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1QfI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
+    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1-fI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
     // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
 
     if (!serviceAccountEmail || !privateKey) {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { doc, getDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useParams, useRouter } from 'next/navigation';
-import type { UserProfile, Proposal } from '@/types'; // Se importa Proposal
+import type { UserProfile, Proposal } from '@/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,8 +15,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { sendProposalEmail } from '../../../admin/user-management/actions';
 import { calculateFinancials, CREDIPULSE_BENEFIT_THRESHOLD } from '@/features/finance/services/financialService';
-import { Textarea } from '@/components/ui/textarea'; // Se importa Textarea
-
+import { Textarea } from "@/components/ui/textarea";
 
 export default function ProposalEditPage() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -68,7 +67,7 @@ export default function ProposalEditPage() {
     fetchProposalAndPatient();
   }, [id]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { // Acepta Textarea
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     if (proposal) {
         const parsedValue = name === 'appointmentBudgetAmount' || name === 'doctorMinimumUpfrontPercent' || name === 'doctorSuggestedMonths' 
@@ -90,7 +89,8 @@ export default function ProposalEditPage() {
         appointmentBudgetAmount: proposal.appointmentBudgetAmount || 0,
         doctorMinimumUpfrontPercent: proposal.doctorMinimumUpfrontPercent || 0,
         doctorSuggestedMonths: proposal.doctorSuggestedMonths || 0,
-        treatmentDescription: proposal.treatmentDescription || '', // Guardar el nuevo campo
+        treatmentDescription: proposal.treatmentDescription || '',
+        ccEmail: proposal.ccEmail || '',
       };
 
       if (andSend) {
@@ -107,8 +107,6 @@ export default function ProposalEditPage() {
           months: proposal.doctorSuggestedMonths,
         });
 
-        // La función de envío de correo aún no maneja la descripción,
-        // pero la lógica de guardado sí. La actualización del correo es un paso siguiente.
         const emailResult = await sendProposalEmail({
             patientEmail: patientProfile.email,
             patientName: proposal.patientName,
@@ -118,7 +116,8 @@ export default function ProposalEditPage() {
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
             monthlyPayment: financials.monthlyPayment,
             adminFee: financials.adminFee,
-            treatmentDescription: proposal.treatmentDescription, // Pasamos el nuevo dato
+            treatmentDescription: proposal.treatmentDescription,
+            ccEmail: proposal.ccEmail,
         });
 
         if (emailResult.success) {
@@ -216,8 +215,7 @@ export default function ProposalEditPage() {
                     <p><strong>Estado:</strong> <span className="font-mono bg-secondary px-2 py-1 rounded text-secondary-foreground">{formattedStatus[proposal.status] || proposal.status}</span></p>
                 </CardContent>
             </Card>
-            
-            {/* NUEVO CAMPO DE DESCRIPCIÓN */}
+
             <Card>
                 <CardHeader>
                     <CardTitle>Descripción del Tratamiento</CardTitle>
@@ -258,6 +256,10 @@ export default function ProposalEditPage() {
                             <Label htmlFor="doctorSuggestedMonths">Meses de Financiación</Label>
                             <Input id="doctorSuggestedMonths" name="doctorSuggestedMonths" type="number" placeholder="Ej: 12" value={proposal.doctorSuggestedMonths || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="ccEmail">Enviar copia a (CC)</Label>
+                        <Input id="ccEmail" name="ccEmail" type="email" placeholder="correo@ejemplo.com (opcional)" value={proposal.ccEmail || ''} onChange={handleInputChange} disabled={isProcessing} />
                     </div>
                 </CardContent>
                 <CardFooter className="flex-col sm:flex-row items-center gap-4">

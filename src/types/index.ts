@@ -125,7 +125,8 @@ export interface Proposal {
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
   doctorSuggestedMonths?: number;
-  treatmentDescription?: string; // NUEVO CAMPO
+  treatmentDescription?: string;
+  ccEmail?: string; // Correo en copia
 }
 
 
