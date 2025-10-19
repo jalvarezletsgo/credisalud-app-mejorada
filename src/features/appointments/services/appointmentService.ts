@@ -40,7 +40,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     createdAt: serverTimestamp(),
     doctorName: `${doctor.nombre} ${doctor.apellido}`,
     doctorId: doctor.id,
-    clinicAddress: doctor.doctorInfo.clinicAddress || 'Dirección no especificada', // Guardar dirección
+    clinicAddress: doctor.doctorInfo.clinicAddress || 'Dirección no especificada', // <-- ¡AQUÍ ESTÁ LA CORRECCIÓN!
     patientEmail: patient.email,
     patientName: patientFullName,
     patientUid: patient.uid,
