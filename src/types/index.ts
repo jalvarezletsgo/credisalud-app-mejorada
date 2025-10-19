@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Timestamp } from 'firebase/firestore';
@@ -33,6 +34,13 @@ export interface Appointment {
   specialty: string;
   status: AppointmentStatus | string;
   googleEventId?: string; // ID del evento de Google Calendar
+  
+  // Campos de pago
+  paymentMethod?: 'cash_usd' | 'cash_ves' | 'transfer' | 'zelle'; // Métodos de pago
+  exchangeRate?: number; // Tasa de cambio si el pago fue en Bs.
+  paymentNotes?: string; // Notas adicionales sobre el pago
+  paidAt?: Timestamp; // Fecha y hora en que se registró el pago
+
   // Campos que pueden no estar en todos los documentos
   paymentImageUrl?: string;
 }

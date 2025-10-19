@@ -20,7 +20,8 @@ import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, 
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { getColumns } from '../appointments/columns';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 const locales = { 'es': es };
@@ -49,6 +50,84 @@ const statusTranslations: { [key: string]: string } = {
   clinic_payment_pending: 'Pendiente de Pago en Clínica',
 };
 
+
+const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: FirestoreAppointment, onConfirm: (details: any) => void, onClose: () => void }) => {
+    const [paymentMethod, setPaymentMethod] = useState<'cash_usd' | 'cash_ves'>('cash_usd');
+    const [exchangeRate, setExchangeRate] = useState<string>('');
+    const [notes, setNotes] = useState<string>('');
+
+    const handleSubmit = () => {
+        if (paymentMethod === 'cash_ves' && (!exchangeRate || parseFloat(exchangeRate) <= 0)) {
+            alert('Por favor, introduce una tasa de cambio válida.');
+            return;
+        }
+        onConfirm({
+            paymentMethod,
+            exchangeRate: paymentMethod === 'cash_ves' ? parseFloat(exchangeRate) : null,
+            notes,
+        });
+    };
+
+    return (
+        <Dialog open={true} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Procesar Pago en Clínica</DialogTitle>
+                    <DialogDescription>
+                        Confirma los detalles del pago recibido para la cita de <strong>{appointment.patientName}</strong>.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="p-4 rounded-lg bg-secondary text-center">
+                        <Label>Monto Total de la Consulta</Label>
+                        <p className="text-3xl font-bold text-primary">${(appointment.consultationPrice || 0).toFixed(2)}</p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="payment-method">Método de Pago</Label>
+                        <Select value={paymentMethod} onValueChange={(value: 'cash_usd' | 'cash_ves') => setPaymentMethod(value)}>
+                            <SelectTrigger id="payment-method">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="cash_usd">Efectivo (USD)</SelectItem>
+                                <SelectItem value="cash_ves">Efectivo (Bolívares)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {paymentMethod === 'cash_ves' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="exchange-rate">Tasa de Cambio (Bs. por USD)</Label>
+                            <Input 
+                                id="exchange-rate" 
+                                type="number" 
+                                placeholder="Ej: 36.50" 
+                                value={exchangeRate}
+                                onChange={(e) => setExchangeRate(e.target.value)}
+                            />
+                        </div>
+                    )}
+                    <div className="space-y-2">
+                        <Label htmlFor="payment-notes">Notas o Referencia (Opcional)</Label>
+                        <Input 
+                            id="payment-notes" 
+                            placeholder="Ej: Pago parcial, billete de..."
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="outline">Cancelar</Button>
+                    </DialogClose>
+                    <Button type="button" onClick={handleSubmit}>Confirmar Pago</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
 // Se exporta para poder usarlo en otras páginas como /dashboard/operations-center
 export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
     const router = useRouter();
@@ -57,6 +136,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const [isSyncing, setIsSyncing] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
+    const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     useEffect(() => {
         setEditableResource(event?.resource);
@@ -178,7 +258,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
     };
 
-    const handleProcessPayment = async () => {
+    const handleProcessPayment = async (paymentDetails: any) => {
         if (!resource || !resource.id || !resource.patientUid) {
             toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
             return;
@@ -196,17 +276,23 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 const profileData = profileDoc.data();
                 const currentPulse = (profileData.crediPulse || 0) as number;
                 
-                // Unificamos la lógica. 'completada' es el estado final de una cita asistida.
-                // Y sumamos los puntos por pago/asistencia.
-                transaction.update(appointmentRef, { status: 'completada' });
-                transaction.update(profileRef, { crediPulse: currentPulse + 15 }); // +15 por pagar/asistir
+                transaction.update(appointmentRef, { 
+                    status: 'completada',
+                    paymentMethod: paymentDetails.paymentMethod,
+                    exchangeRate: paymentDetails.exchangeRate,
+                    paymentNotes: paymentDetails.notes,
+                    paidAt: Timestamp.now(),
+                });
+                transaction.update(profileRef, { crediPulse: currentPulse + 15 });
             });
 
-            toast({ title: "Pago Procesado", description: "La cita se marcó como completada y el Credi-Pulso ha sido actualizado." });
+            toast({ title: "Pago Procesado", description: "La cita se marcó como completada y la información de pago fue guardada." });
+            setIsProcessingPayment(false);
             onClose();
         } catch (error: any) {
             console.error("Error al procesar el pago:", error);
             toast({ variant: 'destructive', title: "Error en la transacción", description: error.message || "No se pudo registrar el pago." });
+            setIsProcessingPayment(false);
         }
     };
 
@@ -232,6 +318,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const consultationPrice = resource.consultationPrice || 0;
 
     return (
+        <>
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold">Detalles de la Cita</h2>
@@ -308,29 +395,9 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
                  {canProcessPayment && (
-                     <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                             <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing}>
-                                <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Confirmar Procesamiento de Pago</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    Esto marcará la cita como completada y actualizará el Credi-Pulso del paciente.
-                                    Monto de la consulta: <strong>${consultationPrice.toFixed(2)}</strong>.
-                                    Esta acción es irreversible.
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                <AlertDialogAction onClick={handleProcessPayment} className="bg-green-600 hover:bg-green-700">
-                                    Sí, confirmar pago
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
+                     <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing} onClick={() => setIsProcessingPayment(true)}>
+                        <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
+                    </Button>
                  )}
                  <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || isSyncing}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -367,6 +434,14 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </AlertDialog>
             </div>
         </div>
+        {isProcessingPayment && (
+            <ProcessPaymentForm 
+                appointment={resource}
+                onConfirm={handleProcessPayment}
+                onClose={() => setIsProcessingPayment(false)}
+            />
+        )}
+        </>
     );
 };
 
@@ -532,5 +607,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
