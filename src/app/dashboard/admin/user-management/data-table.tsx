@@ -11,6 +11,7 @@ import {
   SortingState,
   ColumnFiltersState,
   useReactTable,
+  RowSelectionState,
 } from '@tanstack/react-table';
 
 import {
@@ -26,28 +27,55 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { UserDetailPanel } from './user-detail-panel'; // Importamos el nuevo panel
 import { UserProfile } from '@/types';
-import { Eye } from 'lucide-react';
+import { Eye, Send } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Checkbox } from '@/components/ui/checkbox';
+
 
 interface DataTableProps<TData extends UserProfile, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  onSendCampaign: (selectedUsers?: TData[]) => void;
+  isSendingCampaign: boolean;
 }
 
 export function DataTable<TData extends UserProfile, TValue>({
   columns: originalColumns,
   data,
+  onSendCampaign,
+  isSendingCampaign,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
   const handleViewDetails = (user: UserProfile) => {
     setSelectedUser(user);
     setIsPanelOpen(true);
   };
-
+  
   const columns: ColumnDef<TData, TValue>[] = [
+    {
+      id: 'select',
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
     ...originalColumns.filter(c => c.id !== 'actions'), // Excluimos la columna de acciones original
     {
         id: 'actions',
@@ -63,6 +91,7 @@ export function DataTable<TData extends UserProfile, TValue>({
       }
   ]
 
+
   const table = useReactTable({
     data,
     columns,
@@ -72,15 +101,20 @@ export function DataTable<TData extends UserProfile, TValue>({
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
     getFilteredRowModel: getFilteredRowModel(),
+    onRowSelectionChange: setRowSelection,
     state: {
       sorting,
       columnFilters,
+      rowSelection,
     },
   });
+  
+  const selectedRows = table.getFilteredSelectedRowModel().rows.map(row => row.original as TData);
+
 
   return (
     <div>
-      <div className="flex items-center py-4">
+      <div className="flex items-center justify-between py-4">
         <Input
           placeholder="Filtrar por nombre, correo..."
           value={(table.getColumn('fullName')?.getFilterValue() as string) ?? ''}
@@ -89,6 +123,23 @@ export function DataTable<TData extends UserProfile, TValue>({
           }
           className="max-w-sm"
         />
+         <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={isSendingCampaign}>
+                    <Send className="mr-2 h-4 w-4" /> 
+                    {isSendingCampaign ? 'Enviando...' : 'Campaña de Marketing'}
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onSendCampaign(selectedRows)} disabled={selectedRows.length === 0 || isSendingCampaign}>
+                    Enviar a {selectedRows.length} usuario(s) seleccionado(s)
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onSendCampaign()} disabled={isSendingCampaign}>
+                    Enviar a Todos ({data.length} usuarios)
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <div className="rounded-md border bg-card">
         <Table>
@@ -133,6 +184,9 @@ export function DataTable<TData extends UserProfile, TValue>({
         </Table>
       </div>
       <div className="flex items-center justify-end space-x-2 py-4">
+        <div className="flex-1 text-sm text-muted-foreground">
+            {table.getFilteredSelectedRowModel().rows.length} de {table.getFilteredRowModel().rows.length} fila(s) seleccionadas.
+        </div>
         <Button
           variant="outline"
           size="sm"

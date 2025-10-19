@@ -6,11 +6,13 @@ import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
-import { HeartPulse, UserPlus, Trash2, ShieldCheck, Send } from 'lucide-react';
+import { HeartPulse, UserPlus, ShieldCheck, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
 import { useToast } from '@/components/ui/use-toast';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+
 
 export default function UserManagementPage() {
   const [data, setData] = useState<UserProfile[]>([]);
@@ -77,19 +79,21 @@ export default function UserManagementPage() {
     }
   };
 
-  const handleSendMarketingCampaign = async () => {
-    if (data.length === 0) {
+  const handleSendMarketingCampaign = async (selectedUsers?: UserProfile[]) => {
+    const usersToSend = selectedUsers && selectedUsers.length > 0 ? selectedUsers : data;
+
+    if (usersToSend.length === 0) {
         toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay usuarios a quienes enviar la campaña.' });
         return;
     }
 
     setIsSendingCampaign(true);
-    toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${data.length} usuarios. Esto puede tardar unos minutos.` });
+    toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${usersToSend.length} usuario(s). Esto puede tardar.` });
 
     let successCount = 0;
     let errorCount = 0;
 
-    for (const profile of data) {
+    for (const profile of usersToSend) {
         if (profile.email) {
             try {
                 await sendMarketingCampaignEmail({
@@ -122,10 +126,6 @@ export default function UserManagementPage() {
             </p>
         </div>
         <div className="flex gap-2">
-            <Button variant="outline" onClick={handleSendMarketingCampaign} disabled={isSendingCampaign}>
-                <Send className="mr-2 h-4 w-4" />
-                {isSendingCampaign ? 'Enviando Campaña...' : 'Campaña de Marketing'}
-            </Button>
             <Button onClick={handleFixPermissions} disabled={isFixing}>
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {isFixing ? 'Corrigiendo...' : 'Corregir Permisos'}
@@ -143,7 +143,12 @@ export default function UserManagementPage() {
             <p className="text-muted-foreground ml-4">Cargando usuarios...</p>
           </div>
       ) : (
-        <DataTable columns={columns} data={data} />
+        <DataTable 
+            columns={columns} 
+            data={data}
+            onSendCampaign={handleSendMarketingCampaign}
+            isSendingCampaign={isSendingCampaign}
+        />
       )}
     </div>
   )
