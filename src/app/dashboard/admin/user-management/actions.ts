@@ -2,20 +2,20 @@
 
 import { google } from 'googleapis';
 import { Timestamp, doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/config'; // Import db instance
-import * as nodemailer from 'nodemailer'; // Importar Nodemailer
+import { db } from '@/lib/firebase/config';
+import * as nodemailer from 'nodemailer';
 
-// Define the structure of an appointment from your app
+// Define la estructura de una cita desde tu aplicación
 interface Appointment {
-  id: string; // ID is now mandatory
+  id: string;
   patientName: string;
   doctorName: string;
   specialty: string;
   appointmentDate: Date | Timestamp;
-  googleEventId?: string; // Optional: The ID of the Google Calendar event
+  googleEventId?: string;
 }
 
-// Define la estructura completa de los datos que la función de correo necesita
+// Define la estructura completa de los datos que la función de correo de cita necesita
 interface AppointmentEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -25,7 +25,7 @@ interface AppointmentEmailData {
     consultationType?: string;
 }
 
-// NUEVA INTERFAZ PARA CORREO DE PRESUPUESTO
+// Define la estructura completa de los datos que la función de correo de propuesta necesita
 interface ProposalEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -33,9 +33,10 @@ interface ProposalEmailData {
     initialPayment: number;
     amountToFinance: number;
     suggestedMonths: number;
+    monthlyPayment: number;
     adminFee: number;
     treatmentDescription?: string;
-    ccEmail?: string; // Correo en copia
+    ccEmail?: string;
 }
 
 const capitalizeName = (name: string) => {
@@ -43,7 +44,7 @@ const capitalizeName = (name: string) => {
     return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
 
-const appointmentEmailConfig = {
+const emailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
     secure: true,
@@ -53,17 +54,7 @@ const appointmentEmailConfig = {
     },
 };
 
-const proposalEmailConfig = {
-    host: "mail.astrumweb.net",
-    port: 465,
-    secure: true,
-    auth: {
-        user: "planes@credisaludve.com",
-        pass: "Clinica*25",
-    },
-};
-
-// --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
+// --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
 
@@ -71,49 +62,75 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(proposalEmailConfig);
-    
+    const transporter = nodemailer.createTransport(emailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
     const mailOptions: nodemailer.SendMailOptions = {
         from: { 
             name: 'Planes CrediSalud', 
-            address: 'planes@credisaludve.com'
+            address: emailConfig.auth.user
         },
         to: patientEmail,
         subject: `¡${capitalizedPatientName}, tu plan de bienestar está listo!`,
         html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
-                </div>
-                <h1 style="color: #2c3e50; text-align: center;">¡Estás a un solo paso de tu mejor versión!</h1>
-                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
-                <p style="font-size: 16px;">Basado en la valoración de tu especialista, hemos preparado el presupuesto para tu plan de bienestar. Este es el **Paso 3** de tu viaje. ¡Ya casi lo logras!</p>
-                
-                ${treatmentDescription ? `
-                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px;">
-                    <h3 style="color: #2c3e50; margin-top:0;">Descripción del Tratamiento</h3>
-                    <p style="font-size: 14px; line-height: 1.6;">${treatmentDescription.replace(/\n/g, '<br>')}</p>
-                </div>` : ''}
+<table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f2f3f5;">
+    <tr>
+        <td align="center">
+            <table width="600" border="0" cellspacing="0" cellpadding="0" style="background-color:#ffffff; margin:20px 0;">
+                <!-- LOGO -->
+                <tr>
+                    <td align="center" style="padding: 20px 0;">
+                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" width="150">
+                    </td>
+                </tr>
+                <!-- CONTENT -->
+                <tr>
+                    <td style="padding: 20px 40px; font-family: Arial, sans-serif;">
+                        <!-- STEP INDICATOR -->
+                        <p style="text-align:center; font-size:14px; color:#555; margin-bottom:20px; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block; margin-left:auto; margin-right:auto;">
+                            <b>Paso 3 de 5:</b> Tu Propuesta Financiera
+                        </p>
 
-                <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left; margin-top: 20px;">
-                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
-                    <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
-                    <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Pago Inicial Requerido: <strong style="float: right; color: #16a085;">${formatCurrency(initialPayment)}</strong></p>
-                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto a Financiar: <strong style="float: right; color: #2c3e50;">${formatCurrency(amountToFinance)}</strong></p>
-                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Cuota Mensual Sugerida: <strong style="float: right; color: #2c3e50;">${formatCurrency(monthlyPayment)} x ${suggestedMonths} meses</strong></p>
-                </div>
+                        <h1 style="color: #2c3e50; text-align: center; font-size:24px;">¡Estás a un solo paso de tu mejor versión!</h1>
+                        <p style="font-size: 16px; color: #555;">Hola ${capitalizedPatientName},</p>
+                        <p style="font-size: 16px; line-height: 1.6; color: #555;">Basado en la valoración de tu especialista, hemos preparado el presupuesto para tu plan de bienestar. Este es un paso crucial en tu viaje. ¡Ya casi lo logras!</p>
+                        
+                        ${treatmentDescription ? `
+                        <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px;">
+                            <h3 style="color: #2c3e50; margin-top:0; font-size:18px;">Descripción del Tratamiento</h3>
+                            <p style="font-size: 14px; line-height: 1.6; color: #555;">${treatmentDescription.replace(/\n/g, '<br>')}</p>
+                        </div>` : ''}
 
-                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: center;">
-                    <h3 style="color: #2c3e50; margin-top:0;">¡Acelera tu Bienestar y Ahorra!</h3>
-                    <p style="font-size: 14px; line-height: 1.6;">
-                        Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
-                    </p>
-                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Aprobar y Formalizar mi Plan</a>
-                </div>
-            </div>
+                        <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; margin-top: 25px;">
+                            <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
+                            <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
+                            <div style="clear:both;"></div>
+                            <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Pago Inicial Requerido: <strong style="float: right; color: #16a085; font-size: 18px;">${formatCurrency(initialPayment)}</strong></p>
+                            <div style="clear:both;"></div>
+                            <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto a Financiar: <strong style="float: right; color: #2c3e50;">${formatCurrency(amountToFinance)}</strong></p>
+                            <div style="clear:both;"></div>
+                            <p style="margin: 5px 0; font-size: 16px; color: #555;">Cuota Mensual Sugerida: <strong style="float: right; color: #2c3e50;">${formatCurrency(monthlyPayment)} x ${suggestedMonths} meses</strong></p>
+                            <div style="clear:both;"></div>
+                        </div>
+
+                        <!-- CALL TO ACTION -->
+                        <div style="text-align: center; margin-top: 30px;">
+                            <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Aprobar y Formalizar mi Plan</a>
+                        </div>
+                    </td>
+                </tr>
+                 <!-- FOOTER -->
+                <tr>
+                    <td style="padding: 20px 40px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #999;">
+                        <p>Copyright © ${new Date().getFullYear()} CrediSalud. Todos los derechos reservados.</p>
+                        <p><a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; <a href="#" style="color: #999; text-decoration: none;">TikTok</a></p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
         `,
     };
     
@@ -139,60 +156,77 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(appointmentEmailConfig);
+    const transporter = nodemailer.createTransport(emailConfig);
     
     const formattedDate = new Date(appointmentDate).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = new Date(appointmentDate).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
-
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
 
     const mailOptions = {
         from: { 
             name: 'CrediSalud', 
-            address: 'citas@credisaludve.com'
+            address: emailConfig.auth.user
         },
         to: patientEmail,
         subject: `✅ ¡Felicidades! Has dado un paso crucial hacia tu bienestar`,
         html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
-                </div>
-                <h1 style="color: #2c3e50; text-align: center;">¡Felicidades, ${capitalizedPatientName}! Has agendado tu cita.</h1>
-                <p style="font-size: 16px;">Este es el **Paso 2** en tu viaje hacia tu nueva versión. Confirmar tu cita de valoración es la decisión más importante.</p>
-                
-                <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid #10b981;">
-                    <p style="margin: 5px 0;"><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
-                    <p style="margin: 5px 0;"><strong>Especialidad:</strong> ${specialty || 'N/A'}</p>
-                    <p style="margin: 5px 0;"><strong>Fecha:</strong> ${formattedDate}</p>
-                    <p style="margin: 5px 0;"><strong>Hora:</strong> ${formattedTime}</p>
-                    <p style="margin: 5px 0;"><strong>Tipo:</strong> ${consultationType ? consultationType.charAt(0).toUpperCase() + consultationType.slice(1) : 'N/A'}</p>
-                </div>
+<table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f2f3f5;">
+    <tr>
+        <td align="center">
+            <table width="600" border="0" cellspacing="0" cellpadding="0" style="background-color:#ffffff; margin:20px 0;">
+                <!-- LOGO -->
+                <tr>
+                    <td align="center" style="padding: 20px 0;">
+                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" width="150">
+                    </td>
+                </tr>
+                <!-- CONTENT -->
+                <tr>
+                    <td style="padding: 20px 40px; font-family: Arial, sans-serif;">
+                        <!-- STEP INDICATOR -->
+                         <p style="text-align:center; font-size:14px; color:#555; margin-bottom:20px; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block; margin-left:auto; margin-right:auto;">
+                            <b>Paso 2 de 5:</b> Tu Cita de Valoración
+                        </p>
+                        
+                        <h1 style="color: #2c3e50; text-align: center; font-size:24px;">¡Felicidades, ${capitalizedPatientName}! Has agendado tu cita.</h1>
+                        <p style="font-size: 16px; line-height: 1.6; color: #555;">Este es un paso muy importante en tu viaje hacia tu nueva versión. Confirmar tu cita de valoración es la decisión clave para comenzar.</p>
+                        
+                        <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid #10b981; margin-top:25px;">
+                            <p style="margin: 5px 0; color: #555;"><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
+                            <p style="margin: 5px 0; color: #555;"><strong>Especialidad:</strong> ${specialty || 'N/A'}</p>
+                            <p style="margin: 5px 0; color: #555;"><strong>Fecha:</strong> ${formattedDate}</p>
+                            <p style="margin: 5px 0; color: #555;"><strong>Hora:</strong> ${formattedTime}</p>
+                            <p style="margin: 5px 0; color: #555;"><strong>Tipo:</strong> ${consultationType ? consultationType.charAt(0).toUpperCase() + consultationType.slice(1) : 'N/A'}</p>
+                        </div>
 
-                <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
+                        <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px; margin-top:25px;">
+                            <h2 style="color: #3498db; margin-top:0; font-size:20px;">Tu CrediPulso se ha fortalecido ❤️</h2>
+                            <p style="font-size: 16px; color: #555;">Has ganado <strong>+10 puntos</strong> por agendar. ¡Y esto es solo el comienzo!</p>
+                            <p style="color: #7f8c8d; font-size: 14px; line-height:1.5;">
+                                <b>Asistir puntualmente</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo aún más tu pulso.
+                                <br>
+                                Recuerda que no asistir o cancelar a última hora restará <strong>-50 puntos</strong>.
+                            </p>
+                        </div>
 
-                <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                    <h2 style="color: #3498db; margin-top:0;">Tu CrediPulso se ha fortalecido ❤️</h2>
-                    <p style="font-size: 16px;">Has ganado <strong>+10 puntos</strong> por agendar. ¡Y esto es solo el comienzo!</p>
-                    <p style="color: #7f8c8d; font-size: 14px;">
-                        <b>Asistir puntualmente</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo aún más tu pulso.
-                        <br>
-                        Recuerda que no asistir o cancelar a última hora restará <strong>-50 puntos</strong>.
-                    </p>
-                </div>
-
-                <div style="text-align: center; margin-top: 25px;">
-                    <h3 style="color: #2c3e50;">¿Qué sigue? El Paso 3...</h3>
-                    <p style="font-size: 16px; line-height: 1.6;">
-                        Después de tu consulta, recibirás el presupuesto de tu plan. ¡Estamos ansiosos por ayudarte a armar tu plan financiero!
-                    </p>
-                    <p style="font-size: 18px; font-weight: bold; margin-top: 15px;">¡TE ESPERAMOS!</p>
-                </div>
-                 <div style="text-align: center; padding: 20px; font-size: 12px; color: #7f8c8d; border-top: 1px solid #eee; margin-top: 20px;">
-                    <p>Copyright © 2025 CrediSalud. Todos los derechos reservados.</p>
-                    <p><a href="#" style="color: #7f8c8d;">Instagram</a> | <a href="#" style="color: #7f8c8d;">Facebook</a> | <a href="#" style="color: #7f8c8d;">TikTok</a></p>
-                </div>
-            </div>
+                        <div style="text-align: center; margin-top: 30px;">
+                             <h3 style="color: #2c3e50; font-size:18px;">¿Qué sigue? El Paso 3...</h3>
+                             <p style="font-size: 16px; line-height: 1.6; color: #555;">Después de tu consulta, recibirás el presupuesto de tu plan.</p>
+                             <p style="font-size: 18px; font-weight: bold; margin-top: 15px; color: #16a085;">¡TE ESPERAMOS!</p>
+                        </div>
+                    </td>
+                </tr>
+                 <!-- FOOTER -->
+                <tr>
+                    <td style="padding: 20px 40px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #999;">
+                        <p>Copyright © ${new Date().getFullYear()} CrediSalud. Todos los derechos reservados.</p>
+                        <p><a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; <a href="#" style="color: #999; text-decoration: none;">TikTok</a></p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
         `,
     };
 
@@ -206,15 +240,13 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 }
 
 
-// --- ACTION TO SYNC (CREATE/UPDATE) A GOOGLE CALENDAR EVENT ---
+// --- ACCIÓN PARA SINCRONIZAR EVENTO CON GOOGLE CALENDAR ---
 export async function syncGoogleCalendarEvent(appointment: Appointment) {
-    // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1-fI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
-    // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
+    const privateKey = process.env.GOOGLE_CALENDAR_PRIVATE_KEY;
 
-    if (!serviceAccountEmail || !privateKey) {
-        const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor.';
+    if (!privateKey) {
+        const errorMsg = 'La clave privada de Google Calendar no está configurada en el servidor.';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
     }
@@ -229,12 +261,10 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 
     const calendar = google.calendar({ version: 'v3', auth });
 
-    // CORRECCIÓN: Lógica de conversión de fecha robustecida
     const startDate = appointment.appointmentDate instanceof Timestamp
         ? appointment.appointmentDate.toDate()
         : new Date(appointment.appointmentDate);
 
-    // Si después de la conversión la fecha no es válida, detenemos la ejecución.
     if (isNaN(startDate.getTime())) {
         const errorMsg = "La fecha de la cita proporcionada no es válida.";
         console.error(errorMsg, "Valor recibido:", appointment.appointmentDate);
@@ -245,7 +275,7 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 
     const eventDetails = {
         summary: `Cita: ${appointment.patientName} - Dr. ${appointment.doctorName}`,
-        description: `Especialidad: ${appointment.specialty}\\nID de la Cita en App: ${appointment.id}`,
+        description: `Especialidad: ${appointment.specialty}\nID de la Cita en App: ${appointment.id}`,
         start: { dateTime: startDate.toISOString(), timeZone: 'America/Caracas' },
         end: { dateTime: endDate.toISOString(), timeZone: 'America/Caracas' },
     };
@@ -253,14 +283,12 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
     try {
         let googleEvent;
         if (appointment.googleEventId) {
-            // If event ID exists, update it
             googleEvent = await calendar.events.update({
                 calendarId: 'primary',
                 eventId: appointment.googleEventId,
                 requestBody: eventDetails,
             });
         } else {
-            // Otherwise, create a new event
             googleEvent = await calendar.events.insert({
                 calendarId: 'primary',
                 requestBody: eventDetails,
@@ -269,10 +297,9 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 
         const eventId = googleEvent.data.id;
         if (!eventId) {
-            throw new Error("No event ID returned from Google Calendar API.");
+            throw new Error("No se devolvió ID del evento desde la API de Google Calendar.");
         }
 
-        // If the local appointment doesn't have the eventId, update it in Firestore
         if (!appointment.googleEventId) {
             const appointmentRef = doc(db, 'appointments', appointment.id);
             await updateDoc(appointmentRef, { googleEventId: eventId });
@@ -281,93 +308,8 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
         return { success: true, googleEventId: eventId };
 
     } catch (error: any) {
-        console.error("Error syncing Google Calendar event:", error);
-        const detailedError = error.response?.data?.error?.message || error.message || 'Unknown error.';
-        return { success: false, error: `Sync failed. Detail: ${detailedError}` };
-    }
-}
-
-// --- ACTION TO GET GOOGLE CALENDAR EVENTS ---
-interface GetCalendarEventsParams {
-    timeMin: string;
-    timeMax: string;
-}
-
-export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
-    const { timeMin, timeMax } = params;
-    
-    // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
-    const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1-fI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
-    // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
-
-    if (!serviceAccountEmail || !privateKey) {
-        const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor (para leer eventos).';
-        console.error(errorMsg);
-        return { success: false, error: errorMsg };
-    }
-
-    try {
-        const auth = new google.auth.GoogleAuth({
-            credentials: {
-                client_email: serviceAccountEmail,
-                private_key: privateKey.replace(/\\n/g, '\n'),
-            },
-            scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
-        });
-
-        const calendar = google.calendar({
-            version: 'v3',
-            auth: auth,
-        });
-
-        const response = await calendar.events.list({
-            calendarId: 'primary',
-            timeMin,
-            timeMax,
-            maxResults: 2500,
-            singleEvents: true,
-            orderBy: 'startTime',
-        });
-
-        const events = response.data.items;
-        return { success: true, events: events };
-
-    } catch (error: any) {
-        console.error("Error al obtener eventos de Google Calendar:", error);
+        console.error("Error al sincronizar evento con Google Calendar:", error);
         const detailedError = error.response?.data?.error?.message || error.message || 'Error desconocido.';
-        return { success: false, error: `No se pudieron obtener los eventos del calendario. Detalle: ${detailedError}` };
-    }
-}
-
-// --- ACTION TO ENSURE A USER HAS THE ADMIN ROLE ---
-export async function ensureAdminRole(userId: string) {
-    if (!userId) {
-        return { success: false, error: 'User ID is required.' };
-    }
-
-    const profileRef = doc(db, 'profiles', userId);
-
-    try {
-        const profileSnap = await getDoc(profileRef);
-
-        if (profileSnap.exists()) {
-            // El perfil existe, verificar el rol
-            const currentRole = profileSnap.data().role;
-            if (currentRole === 'admin') {
-                return { success: true, message: `User ${userId} already has the admin role.` };
-            } else {
-                // El rol no es admin, actualizarlo
-                await setDoc(profileRef, { role: 'admin' }, { merge: true });
-                return { success: true, message: `Role for user ${userId} updated to admin.` };
-            }
-        } else {
-            // El perfil no existe, crearlo
-            await setDoc(profileRef, { role: 'admin' });
-            return { success: true, message: `Admin profile created for user ${userId}.` };
-        }
-    } catch (error: any) {
-        console.error("Error ensuring admin role:", error);
-        return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
+        return { success: false, error: `La sincronización falló. Detalle: ${detailedError}` };
     }
 }
