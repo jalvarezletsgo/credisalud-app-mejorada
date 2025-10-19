@@ -14,6 +14,7 @@ import { Loader2, Save, HeartPulse, Sparkles, TrendingDown, ArrowLeft, Send } fr
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { sendProposalEmail } from '../../../admin/user-management/actions';
+import { calculateFinancials, CREDIPULSE_BENEFIT_THRESHOLD } from '@/features/finance/services/financialService';
 
 interface Proposal {
   id: string;
@@ -29,9 +30,6 @@ interface Proposal {
   doctorSuggestedMonths?: number;
 }
 
-const CREDIPULSE_BENEFIT_THRESHOLD = 150;
-const SERVICE_FEE_PERCENTAGE = 0.15; // 15%
-const ADMIN_FEE_PERCENTAGE = 0.04; // 4%
 
 export default function ProposalEditPage() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -114,22 +112,22 @@ export default function ProposalEditPage() {
       await updateDoc(proposalRef, dataToUpdate);
 
       if (andSend) {
-        const { finalTotal, adminFee } = calculateFinalAmount();
-        const { finalAmount: initialPayment } = calculateInitialPayment();
-        const amountToFinance = finalTotal - initialPayment;
-        const monthlyPayment = proposal.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
-            ? amountToFinance / proposal.doctorSuggestedMonths 
-            : 0;
+        const financials = calculateFinancials({
+          doctorBudget: proposal.appointmentBudgetAmount,
+          initialPercent: proposal.doctorMinimumUpfrontPercent,
+          crediPulse: patientProfile?.crediPulse,
+          months: proposal.doctorSuggestedMonths,
+        });
 
         const emailResult = await sendProposalEmail({
             patientEmail: patientProfile.email,
             patientName: proposal.patientName,
-            totalAmount: finalTotal,
-            initialPayment: initialPayment,
-            amountToFinance: amountToFinance,
+            totalAmount: financials.finalTotal,
+            initialPayment: financials.initialPayment.finalAmount,
+            amountToFinance: financials.amountToFinance,
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
-            monthlyPayment: monthlyPayment,
-            adminFee: adminFee, // Pasamos los gastos administrativos al correo
+            monthlyPayment: financials.monthlyPayment,
+            adminFee: financials.adminFee,
         });
 
         if (emailResult.success) {
@@ -162,37 +160,20 @@ export default function ProposalEditPage() {
     }
   };
   
-  const calculateFinalAmount = () => {
-    const doctorBudget = proposal?.appointmentBudgetAmount || 0;
-    const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
-    const finalTotal = doctorBudget + serviceFee;
-    const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
-    return { doctorBudget, serviceFee, finalTotal, adminFee };
-  };
-
-  const calculateInitialPayment = () => {
-      const { finalTotal } = calculateFinalAmount();
-      if (!finalTotal || !proposal?.doctorMinimumUpfrontPercent) return { regularAmount: 0, finalAmount: 0, hasBenefit: false };
-      
-      const initialPercent = proposal.doctorMinimumUpfrontPercent / 100;
-      const regularAmount = finalTotal * initialPercent;
-      let finalAmount = regularAmount;
-      let hasBenefit = false;
-
-      if (patientProfile && patientProfile.crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD) {
-          finalAmount *= 0.5; // Aplicar el 50% de descuento
-          hasBenefit = true;
-      }
-
-      return { regularAmount, finalAmount, hasBenefit };
-  };
-
-  const { regularAmount: initialPaymentRegular, finalAmount: initialPaymentFinal, hasBenefit } = calculateInitialPayment();
-  const { doctorBudget, serviceFee, finalTotal, adminFee } = calculateFinalAmount();
-  const amountToFinance = finalTotal - initialPaymentFinal;
-  const monthlyPayment = proposal?.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
-    ? amountToFinance / proposal.doctorSuggestedMonths
-    : 0;
+  const { 
+    doctorBudget, 
+    serviceFee, 
+    finalTotal, 
+    adminFee,
+    initialPayment,
+    amountToFinance,
+    monthlyPayment,
+  } = calculateFinancials({
+      doctorBudget: proposal?.appointmentBudgetAmount,
+      initialPercent: proposal?.doctorMinimumUpfrontPercent,
+      crediPulse: patientProfile?.crediPulse,
+      months: proposal?.doctorSuggestedMonths,
+  });
 
   const isProcessing = isSaving || isSending;
 
@@ -304,7 +285,7 @@ export default function ProposalEditPage() {
                     <p className="text-sm opacity-80">Puntuación del Paciente</p>
                     <p className="text-4xl font-bold">{patientProfile?.crediPulse ?? '...'}</p>
                     {patientProfile ? (
-                        hasBenefit ? (
+                        initialPayment.hasBenefit ? (
                              <div className="mt-4 flex items-start gap-3 bg-white/20 p-3 rounded-lg">
                                 <Sparkles className="h-6 w-6 text-yellow-300 flex-shrink-0 mt-1" />
                                 <div>
@@ -331,8 +312,8 @@ export default function ProposalEditPage() {
                 <CardContent className="space-y-4">
                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Pago Inicial</p>
-                        {hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPaymentRegular.toFixed(2)})</p>}
-                        <p className="text-3xl font-bold text-green-600">${initialPaymentFinal.toFixed(2)}</p>
+                        {initialPayment.hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPayment.regularAmount.toFixed(2)})</p>}
+                        <p className="text-3xl font-bold text-green-600">${initialPayment.finalAmount.toFixed(2)}</p>
                     </div>
                     <div className="border-t pt-4 space-y-2">
                         <p className="text-sm text-muted-foreground">Monto a Financiar</p>
