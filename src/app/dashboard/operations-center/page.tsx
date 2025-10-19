@@ -4,16 +4,24 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, getDocs, doc, getDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
-import { columns } from '@/app/dashboard/admin/appointments/columns';
+import { getColumns } from '@/app/dashboard/admin/appointments/columns'; // Cambiado a una función
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
 import { HeartPulse } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-
+import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page'; // Reutilizamos el panel
 
 export default function OperationsCenterPage() {
   const [data, setData] = useState<AppointmentWithPatient[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedEvent, setSelectedEvent] = useState<{ resource: AppointmentWithPatient } | null>(null); // Estado para el panel
+  const { toast } = useToast();
+
+  const handleViewDetails = (appointment: AppointmentWithPatient) => {
+    setSelectedEvent({ resource: appointment });
+  };
+
+  const columns = getColumns({ onViewDetails: handleViewDetails }); // Pasamos la función a las columnas
 
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
@@ -21,7 +29,6 @@ export default function OperationsCenterPage() {
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
       setLoading(true);
       try {
-        // Obtenemos todos los perfiles de una vez para optimizar lecturas
         const profilesMap = new Map<string, UserProfile>();
         const profilesSnapshot = await getDocs(collection(db, 'profiles'));
         profilesSnapshot.forEach(doc => {
@@ -33,13 +40,12 @@ export default function OperationsCenterPage() {
           
           if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
             console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
-            return null; // Omitir citas con fecha corrupta
+            return null;
           }
 
           let patientName = appointmentData.patientName || 'Paciente Desconocido';
           let patientEmail = appointmentData.patientEmail || 'N/A';
 
-          // Si el nombre es genérico, intentamos buscar el real en el perfil
           if (patientName === 'Paciente Desconocido' || !patientName) {
             const profile = profilesMap.get(appointmentData.patientUid);
             if (profile) {
@@ -82,10 +88,10 @@ export default function OperationsCenterPage() {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
 
   return (
-    <div>
+    <div className="relative">
       <h1 className="text-3xl font-bold mb-4">Centro de Operaciones</h1>
       <p className="text-muted-foreground mb-8">
         Visualiza y administra todas las citas, propuestas y operaciones de la plataforma.
@@ -118,6 +124,19 @@ export default function OperationsCenterPage() {
             </div>
         </TabsContent>
       </Tabs>
+      
+      {/* El panel de detalles ahora es controlado por esta página */}
+      {selectedEvent && (
+        <AppointmentDetailPanel 
+          event={{
+            ...selectedEvent,
+            start: selectedEvent.resource.appointmentDate instanceof Timestamp ? selectedEvent.resource.appointmentDate.toDate() : new Date(selectedEvent.resource.appointmentDate),
+            end: new Date(), // No es relevante para la tabla, pero el componente lo espera
+            title: selectedEvent.resource.patientName
+          }}
+          onClose={() => setSelectedEvent(null)} 
+        />
+      )}
     </div>
   )
 }

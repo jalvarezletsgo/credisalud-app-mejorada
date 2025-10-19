@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc, getDocs, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 import { syncGoogleCalendarEvent } from '../user-management/actions';
@@ -16,7 +16,7 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -48,7 +48,8 @@ const statusTranslations: { [key: string]: string } = {
   clinic_payment_pending: 'Pendiente de Pago en Clínica',
 };
 
-const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
+// Se exporta para poder usarlo en otras páginas como /dashboard/operations-center
+export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
@@ -125,7 +126,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
              return;
         }
         try {
-            // SOLUCIÓN: Construir el objeto de datos de forma dinámica
             const proposalData: { [key: string]: any } = {
                 appointmentId: resource.id,
                 patientUid: resource.patientUid,
@@ -134,13 +134,8 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 createdAt: Timestamp.now(),
             };
 
-            // Añadir campos opcionales solo si existen, para evitar errores en Firestore
-            if (resource.patientName) {
-                proposalData.patientName = resource.patientName;
-            }
-            if (resource.specialty) {
-                proposalData.specialty = resource.specialty;
-            }
+            if (resource.patientName) proposalData.patientName = resource.patientName;
+            if (resource.specialty) proposalData.specialty = resource.specialty;
             
             const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
 
@@ -173,7 +168,6 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
     const handleDeleteAppointment = async () => {
         if (!resource.id) return;
         try {
-            // TODO: Agregar lógica para eliminar el evento de Google Calendar si existe
             await deleteDoc(doc(db, 'appointments', resource.id));
             toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
             onClose();
@@ -200,6 +194,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
 
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
+    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
@@ -249,7 +244,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                 </div>
                 <div className="space-y-1">
                     <Label>Fecha</Label>
-                    <p className="text-muted-foreground">{event.start ? format(event.start, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+                    <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
                 </div>
                 <div className="space-y-1">
                     <Label>Tipo de Consulta</Label>
@@ -282,7 +277,7 @@ const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | nul
                     {isSyncing ? 'Sincronizando...' : (resource.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
                 </Button>
                  <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
-                    Agregar Presupuesto
+                    <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
                 </Button>
                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
                     {isEditing ? 'Cancelar Edición' : 'Cerrar'}
@@ -333,7 +328,6 @@ export default function GlobalCalendarPage() {
     const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
         let processingErrorOccurred = false;
         
-        // 1. Obtener todos los perfiles de usuario una sola vez
         const profilesMap = new Map<string, UserProfile>();
         try {
             const profilesSnapshot = await getDocs(collection(db, 'profiles'));
@@ -345,18 +339,15 @@ export default function GlobalCalendarPage() {
             setError("No se pudieron cargar los perfiles de usuario, los nombres pueden no aparecer.");
         }
 
-        // 2. Procesar las citas
         const appointmentEvents = appointmentSnapshot.docs.map(doc => {
             const apt = doc.data() as FirestoreAppointment;
             
-            // DEFENSA: Validar que el campo de fecha exista y sea un Timestamp de Firestore.
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
                 console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
                 processingErrorOccurred = true;
                 return null;
             }
 
-            // DEFENSA: Convertir a Date de JS y validar que el resultado sea una fecha real.
             const startDate = apt.appointmentDate.toDate();
             if (!isValid(startDate)) {
                 console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
@@ -364,9 +355,7 @@ export default function GlobalCalendarPage() {
                 return null;
             }
 
-            // 3. Obtener el nombre del paciente de forma segura
             let patientName = apt.patientName || '';
-            // Si el nombre está vacío o es un placeholder, intentar buscar el perfil real.
             if ((!patientName || patientName === 'Paciente Sin Nombre') && apt.patientUid) {
                 const profile = profilesMap.get(apt.patientUid);
                 if (profile) {
@@ -374,7 +363,6 @@ export default function GlobalCalendarPage() {
                 }
             }
 
-            // Si aún no hay nombre, usar un fallback claro.
             if (!patientName) {
                 patientName = 'Cita sin nombre';
             }
@@ -386,7 +374,7 @@ export default function GlobalCalendarPage() {
                 end: new Date(startDate.getTime() + 45 * 60000), // Duración de 45 min
                 resource: { ...apt, id: doc.id, patientName: patientName, type: 'firestore' },
             };
-        }).filter((event): event is CalendarEvent => event !== null); // Filtrar los nulos
+        }).filter((event): event is CalendarEvent => event !== null);
         
         setEvents(appointmentEvents);
         
@@ -484,5 +472,3 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
-
-    
