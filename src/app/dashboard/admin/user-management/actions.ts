@@ -249,6 +249,19 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     const formattedTime = new Date(appointmentDate).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
 
+    // --- LÓGICA PARA EL ENLACE DE GOOGLE CALENDAR ---
+    const startDate = new Date(appointmentDate);
+    const endDate = new Date(startDate.getTime() + 45 * 60000); // Asume 45 min de duración
+    const formatGoogleDate = (date: Date) => date.toISOString().replace(/-|:|\.\d{3}/g, '');
+
+    const googleCalendarLink = new URL('https://www.google.com/calendar/render');
+    googleCalendarLink.searchParams.append('action', 'TEMPLATE');
+    googleCalendarLink.searchParams.append('text', `Cita CrediSalud: ${specialty} con Dr. ${doctorName}`);
+    googleCalendarLink.searchParams.append('dates', `${formatGoogleDate(startDate)}/${formatGoogleDate(endDate)}`);
+    googleCalendarLink.searchParams.append('details', `Detalles de tu cita de ${specialty} con el Dr. ${doctorName}. ¡Recuerda ser puntual!`);
+    googleCalendarLink.searchParams.append('location', 'Consultorio CrediSalud (ver detalles en la app)');
+
+
     const mailOptions = {
         from: { 
             name: 'CrediSalud', 
@@ -285,6 +298,12 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                             <p style="margin: 5px 0; color: #555;"><strong>Hora:</strong> ${formattedTime}</p>
                             <p style="margin: 5px 0; color: #555;"><strong>Tipo:</strong> ${consultationType ? consultationType.charAt(0).toUpperCase() + consultationType.slice(1) : 'N/A'}</p>
                         </div>
+
+                         <!-- CALL TO ACTION: AÑADIR A CALENDARIO -->
+                        <div style="text-align: center; margin: 30px 0;">
+                            <a href="${googleCalendarLink.toString()}" target="_blank" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Añadir a mi Google Calendar</a>
+                        </div>
+                        <p style="text-align:center; font-size:12px; color:#777; margin-top:-15px;">Recibirás recordatorios 24h y 5h antes de tu cita.</p>
 
                         <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px; margin-top:25px;">
                             <h2 style="color: #3498db; margin-top:0; font-size:20px;">Tu CrediPulso se ha fortalecido ❤️</h2>
