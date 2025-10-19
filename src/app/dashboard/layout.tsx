@@ -139,18 +139,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
   }, [impersonatedUser, userProfile]);
   
-  // --- GUARDIA DE RUTAS ---
-  useEffect(() => {
-    if (loading || !userProfile) return;
-    
-    if (!isAdmin && pathname.includes('/admin')) {
-      console.warn(`Acceso denegado para rol '${userProfile.role}' a la ruta '${pathname}'. Redirigiendo.`);
-      router.replace(roleRootPaths[userProfile.role as Role] || '/dashboard');
-      return;
-    }
-
-  }, [pathname, userProfile, loading, router, isAdmin]);
-
 
   const handleSetViewRole = (newRole: Role) => {
       if (impersonatedUser) stopImpersonating();
@@ -159,14 +147,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       router.push(targetPath);
   };
 
-  if (loading || !user || !userProfile) {
+  if (loading || !userProfile) {
     return <div className="flex items-center justify-center min-h-screen">Cargando...</div>;
   }
 
   const displayedProfile = impersonatedUser || userProfile;
 
-  const userName = displayedProfile.nombre || user.email?.split('@')[0] || 'Usuario';
-  let userRoleDisplay: string = displayedProfile.role;
+  const userName = displayedProfile?.nombre || displayedProfile.email?.split('@')[0] || 'Usuario';
+  let userRoleDisplay: string = displayedProfile?.role || 'invitado';
+
   if (impersonatedUser) {
     userRoleDisplay = `Cliente (Suplantado)`;
   } else if (isSuperAdmin) {
@@ -175,11 +164,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     userRoleDisplay = 'Administrador';
   }
 
-  const canSwitchRoles = !loading && isSuperAdmin;
+  const canSwitchRoles = (isSuperAdmin || isAdmin) && !impersonatedUser;
   
-  const navLinks = canSwitchRoles && !impersonatedUser 
+  const navLinks = canSwitchRoles
     ? roleSpecificLinks[viewRole] 
-    : roleSpecificLinks[(displayedProfile.role as Role)] || [];
+    : roleSpecificLinks[(displayedProfile?.role as Role)] || [];
 
 
   return (
@@ -202,7 +191,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                  <SidebarLink key={link.href} {...link} currentPath={pathname} />
               ))}
             </nav>
-            {canSwitchRoles && !impersonatedUser && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} />}
+            {canSwitchRoles && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} />}
           </div>
           <div className="p-4 border-t">
              <Button onClick={logOut} variant="ghost" className="w-full justify-start text-muted-foreground">
