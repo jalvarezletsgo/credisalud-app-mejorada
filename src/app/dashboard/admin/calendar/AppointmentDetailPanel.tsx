@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -7,16 +6,18 @@ import { Event as BigCalendarEvent } from 'react-big-calendar';
 import { Timestamp, doc, getDoc, addDoc, collection, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
-import { syncGoogleCalendarEvent } from '../user-management/actions';
+import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail } from '../user-management/actions';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign } from 'lucide-react';
+import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 // Esta interfaz se necesita aquí también
 interface CalendarEvent extends BigCalendarEvent {
@@ -113,6 +114,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isSendingReminder, setIsSendingReminder] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -180,6 +182,29 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         setIsSyncing(false);
     };
     
+    const handleSendReminder = async () => {
+        if (!resource?.patientEmail || !event?.start) {
+            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede enviar un recordatorio sin un email y una fecha de cita." });
+            return;
+        }
+        setIsSendingReminder(true);
+        const result = await sendAppointmentConfirmationEmail({
+            patientEmail: resource.patientEmail,
+            patientName: resource.patientName,
+            doctorName: resource.doctorName,
+            specialty: resource.specialty,
+            appointmentDate: event.start,
+            consultationType: resource.consultationType,
+        });
+
+        if (result.success) {
+            toast({ title: "Recordatorio Enviado", description: `Se ha enviado un correo de recordatorio a ${resource.patientName}.`});
+        } else {
+            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error || "No se pudo enviar el correo."});
+        }
+        setIsSendingReminder(false);
+    };
+
     const handleCreateProposal = async () => {
         if (!resource.id) {
              toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
@@ -344,7 +369,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </div>
                 <div className="space-y-1">
                     <Label>Fecha</Label>
-                    <p className="text-muted-foreground">{new Date(startDate).toLocaleString()}</p>
+                    <p className="text-muted-foreground">{format(startDate, "d MMM yyyy, h:mm a", { locale: es })}</p>
                 </div>
                 <div className="space-y-1">
                     <Label>Tipo de Consulta</Label>
@@ -383,6 +408,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </Button>
                  <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
                     <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
+                </Button>
+                <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}>
+                    <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
+                    {isSendingReminder ? 'Enviando...' : 'Recordar Cita'}
                 </Button>
                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
                     {isEditing ? 'Cancelar Edición' : 'Cerrar'}
