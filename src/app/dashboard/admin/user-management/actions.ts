@@ -25,7 +25,7 @@ interface AppointmentEmailData {
     consultationType?: string;
 }
 
-// INTERFAZ ACTUALIZADA PARA CORREO DE PRESUPUESTO
+// NUEVA INTERFAZ PARA CORREO DE PRESUPUESTO
 interface ProposalEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -34,11 +34,8 @@ interface ProposalEmailData {
     amountToFinance: number;
     suggestedMonths: number;
     monthlyPayment: number;
-    adminFee: number;
-    treatmentDescription?: string;
-    ccEmail?: string; // Correo en copia
+    adminFee: number; // NUEVO: Gasto Administrativo
 }
-
 
 const capitalizeName = (name: string) => {
     if (!name) return '';
@@ -65,9 +62,9 @@ const proposalEmailConfig = {
     },
 };
 
-// --- ACCIÓN DE SERVIDOR ACTUALIZADA PARA ENVIAR CORREO DE PROPUESTA ---
+// --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
-    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
+    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee } = proposalData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -77,31 +74,23 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
-    
-    // Convertir saltos de línea en <br> para HTML
-    const formattedDescription = treatmentDescription?.replace(/\n/g, '<br />') || 'No especificado.';
 
-    const mailOptions: nodemailer.SendMailOptions = {
+    const mailOptions = {
         from: { 
             name: 'Planes CrediSalud', 
             address: 'planes@credisaludve.com'
         },
         to: patientEmail,
-        subject: `¡${capitalizedPatientName}, estás a un paso de tu nueva versión!`,
+        subject: `¡Hola ${capitalizedPatientName}! Felicitaciones, tu presupuesto está listo`,
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
-                <h1 style="color: #2c3e50; text-align: center;">¡Felicidades! Tu plan de bienestar está listo.</h1>
+                <h1 style="color: #2c3e50; text-align: center;">Tu Plan de Bienestar está a un Paso</h1>
                 <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Hemos preparado tu presupuesto personalizado para que puedas dar el siguiente paso hacia tu bienestar. Aquí están los detalles:</p>
                 
-                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px; margin-bottom: 20px;">
-                    <h3 style="color: #2c3e50; margin-top:0; border-bottom: 1px solid #eee; padding-bottom: 10px;">Detalles del Tratamiento Incluido</h3>
-                    <p style="font-size: 14px; line-height: 1.6;">${formattedDescription}</p>
-                </div>
-
                 <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left;">
                     <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
                     <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
@@ -115,23 +104,22 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                     <p style="font-size: 14px; line-height: 1.6;">
                         Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
                     </p>
-                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Ver mi propuesta y formalizar</a>
+                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Ver mi propuesta</a>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
-                
-                <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
-                    <p>Instagram | Facebook | TikTok</p>
-                    <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
-                    <p>&copy; 2025 CrediSalud. Todos los derechos reservados.</p>
+
+                <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
+                    <h2 style="color: #2c3e50; margin-top:0;">Próximos Pasos</h2>
+                    <p style="font-size: 16px; line-height: 1.6;">
+                        A medida que vayas avanzando en el proceso de formalización, nuestro equipo validará los requisitos necesarios para la aprobación final de tu plan. 
+                        ¡Estás cada vez más cerca!
+                    </p>
+                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #16a085; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 20px; font-weight: bold;">Ir a mi Panel de Cliente</a>
                 </div>
             </div>
         `,
     };
-
-    if (ccEmail) {
-        mailOptions.cc = ccEmail;
-    }
 
     try {
         await transporter.sendMail(mailOptions);
@@ -165,13 +153,14 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
             address: 'citas@credisaludve.com'
         },
         to: patientEmail,
-        subject: `✅ ¡Hola ${capitalizedPatientName}, has dado el primer paso! Tu Cita está Confirmada.`,
+        subject: `✅ ¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #fdfdfd;">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" style="width: 150px;"/>
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
                 </div>
-                <h1 style="color: #2c3e50; text-align: center;">¡Felicidades, ${capitalizedPatientName}! Estás en camino a tu nueva versión.</h1>
+                <h1 style="color: #2c3e50; text-align: center;">¡Cita Agendada con Éxito!</h1>
+                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Gracias por unirte a la comunidad CrediSalud. Hemos confirmado tu cita. Aquí están los detalles:</p>
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; border-left: 5px solid #10b981;">
                     <p style="margin: 5px 0;"><strong>Doctor:</strong> ${doctorName || 'N/A'}</p>
@@ -184,19 +173,15 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
 
                 <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
-                    <h2 style="color: #3498db; margin-top:0;">¡Has activado tu Credi-Pulso ❤️!</h2>
-                    <p style="font-size: 16px;">Tu Credi-Pulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
+                    <h2 style="color: #3498db; margin-top:0;">¡Felicidades! Has activado tu CrediPulso ❤️</h2>
+                    <p style="font-size: 16px;">Tu CrediPulso inicial por agendar es de <strong>+10 puntos</strong>. ¡Estás en camino a grandes beneficios!</p>
                     <p style="color: #7f8c8d; font-size: 14px;">
                         <b>Asistir</b> a tu cita te dará <strong>+30 puntos</strong>, fortaleciendo tu pulso.
                         <br>
                         <b>No asistir</b> o cancelar a última hora restará <strong>-50 puntos</strong>.
                     </p>
-                    <a href="#" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">SUMA PUNTOS EN TU CREDI-PULSO COMPLETANDO TU PERFIL</a>
-                </div>
-                 <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
-                    <p>Instagram | Facebook | TikTok</p>
-                    <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
-                    <p>&copy; 2025 CrediSalud. Todos los derechos reservados.</p>
+                    <p style="margin-top: 15px; font-size: 14px;">Un CrediPulso saludable te da acceso a mejores condiciones de financiamiento y recompensas exclusivas.</p>
+                    <a href="#" style="display: inline-block; background-color: #3498db; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Descubre más sobre CrediPulso</a>
                 </div>
             </div>
         `,
