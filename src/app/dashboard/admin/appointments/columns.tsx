@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from '@tanstack/react-table'
 import type { AppointmentWithPatient } from '@/types'
-import { Timestamp, doc, runTransaction } from 'firebase/firestore'
+import { Timestamp, doc, runTransaction, collection, addDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -113,10 +113,7 @@ const handleCreateProposal = async (appointment: AppointmentWithPatient, toast: 
         if (appointment.patientName) proposalData.patientName = appointment.patientName;
         if (appointment.specialty) proposalData.specialty = appointment.specialty;
         
-        const newProposalRef = await doc(collection(db, "proposals"));
-        await runTransaction(db, async (transaction) => {
-            transaction.set(newProposalRef, proposalData);
-        });
+        const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
 
         toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
         router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
@@ -269,7 +266,7 @@ export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: App
               >
                 <XCircle className="mr-2 h-4 w-4" />
                 Cancelar Cita
-              </D ropdownMenuItem>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => navigator.clipboard.writeText(appointment.patientEmail)}
