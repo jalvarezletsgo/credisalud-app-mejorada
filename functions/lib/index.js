@@ -1,4 +1,3 @@
-
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -25,15 +24,14 @@ var __importStar = (this && this.__importStar) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendAppointmentConfirmationEmail = void 0;
-const functions = __importStar(require("firebase-functions"));
+const firestore_1 = require("firebase-functions/v2/firestore");
 const admin = __importStar(require("firebase-admin"));
-// La función ya no es necesaria, la lógica se movió a una Server Action.
-// Dejamos el archivo vacío para deshabilitarla.
+const logger = __importStar(require("firebase-functions/logger"));
+// La sintaxis de la función ha sido actualizada a la v2 de Cloud Functions.
+// La lógica original, que está deshabilitada, se mantiene.
 admin.initializeApp();
-exports.sendAppointmentConfirmationEmail = functions.firestore
-    .document('appointments/{appointmentId}')
-    .onCreate(async (snap, context) => {
-    console.log('Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.');
+exports.sendAppointmentConfirmationEmail = (0, firestore_1.onDocumentCreated)("appointments/{appointmentId}", (event) => {
+    logger.log("Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.");
     return;
 });
 //# sourceMappingURL=index.js.map

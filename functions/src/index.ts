@@ -1,15 +1,14 @@
 
-import * as functions from "firebase-functions";
+import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import * as admin from "firebase-admin";
+import * as logger from "firebase-functions/logger";
 
-// La función ya no es necesaria, la lógica se movió a una Server Action.
-// Dejamos el archivo vacío para deshabilitarla.
+// La sintaxis de la función ha sido actualizada a la v2 de Cloud Functions.
+// La lógica original, que está deshabilitada, se mantiene.
 
 admin.initializeApp();
 
-export const sendAppointmentConfirmationEmail = functions.firestore
-  .document('appointments/{appointmentId}')
-  .onCreate(async (snap, context) => {
-      console.log('Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.');
-      return;
-  });
+export const sendAppointmentConfirmationEmail = onDocumentCreated("appointments/{appointmentId}", (event) => {
+    logger.log("Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.");
+    return;
+});

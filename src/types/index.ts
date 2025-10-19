@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Timestamp } from 'firebase/firestore';
@@ -24,6 +23,7 @@ export interface Appointment {
   consultationType?: string;
   createdAt: Timestamp;
   doctorName: string;
+  doctorId?: string;
   patientEmail: string;
   patientLastName: string;
   patientName: string;
@@ -108,6 +108,24 @@ export interface UserProfile {
 
   // --- NUEVO: Información de Vital-Express ---
   vitalExpress?: VitalExpressInfo;
+}
+
+/**
+ * Representa la estructura de un documento en la colección 'proposals' de Firestore.
+ */
+export interface Proposal {
+  id: string;
+  appointmentId: string;
+  patientName: string;
+  patientUid: string;
+  doctorName?: string;
+  specialty?: string;
+  status: 'draft' | 'sent' | 'approved' | 'rejected';
+  createdAt: Timestamp;
+  appointmentBudgetAmount?: number;
+  doctorMinimumUpfrontPercent?: number;
+  doctorSuggestedMonths?: number;
+  treatmentDescription?: string; // NUEVO CAMPO
 }
 
 

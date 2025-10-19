@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { doc, getDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useParams, useRouter } from 'next/navigation';
-import type { UserProfile } from '@/types';
+import type { UserProfile, Proposal } from '@/types'; // Se importa Proposal
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,20 +15,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { sendProposalEmail } from '../../../admin/user-management/actions';
 import { calculateFinancials, CREDIPULSE_BENEFIT_THRESHOLD } from '@/features/finance/services/financialService';
-
-interface Proposal {
-  id: string;
-  appointmentId: string;
-  patientName: string;
-  patientUid: string;
-  doctorName?: string;
-  specialty?: string;
-  status: 'draft' | 'sent' | 'approved' | 'rejected';
-  createdAt: Timestamp;
-  appointmentBudgetAmount?: number;
-  doctorMinimumUpfrontPercent?: number;
-  doctorSuggestedMonths?: number;
-}
+import { Textarea } from '@/components/ui/textarea'; // Se importa Textarea
 
 
 export default function ProposalEditPage() {
@@ -81,7 +68,7 @@ export default function ProposalEditPage() {
     fetchProposalAndPatient();
   }, [id]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { // Acepta Textarea
     const { name, value } = e.target;
     if (proposal) {
         const parsedValue = name === 'appointmentBudgetAmount' || name === 'doctorMinimumUpfrontPercent' || name === 'doctorSuggestedMonths' 
@@ -103,6 +90,7 @@ export default function ProposalEditPage() {
         appointmentBudgetAmount: proposal.appointmentBudgetAmount || 0,
         doctorMinimumUpfrontPercent: proposal.doctorMinimumUpfrontPercent || 0,
         doctorSuggestedMonths: proposal.doctorSuggestedMonths || 0,
+        treatmentDescription: proposal.treatmentDescription || '', // Guardar el nuevo campo
       };
 
       if (andSend) {
@@ -119,6 +107,8 @@ export default function ProposalEditPage() {
           months: proposal.doctorSuggestedMonths,
         });
 
+        // La función de envío de correo aún no maneja la descripción,
+        // pero la lógica de guardado sí. La actualización del correo es un paso siguiente.
         const emailResult = await sendProposalEmail({
             patientEmail: patientProfile.email,
             patientName: proposal.patientName,
@@ -223,6 +213,28 @@ export default function ProposalEditPage() {
                     <p><strong>Especialidad:</strong> {proposal.specialty || 'No especificada'}</p>
                     <p><strong>Fecha Creación:</strong> {format(proposal.createdAt.toDate(), "d MMM yyyy", { locale: es })}</p>
                     <p><strong>Estado:</strong> <span className="font-mono bg-secondary px-2 py-1 rounded text-secondary-foreground">{formattedStatus[proposal.status] || proposal.status}</span></p>
+                </CardContent>
+            </Card>
+            
+            {/* NUEVO CAMPO DE DESCRIPCIÓN */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Descripción del Tratamiento</CardTitle>
+                    <CardDescription>Detalla qué procedimientos, consultas o materiales están incluidos en este presupuesto para evitar malentendidos.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-2">
+                        <Label htmlFor="treatmentDescription">Descripción detallada</Label>
+                        <Textarea
+                            id="treatmentDescription"
+                            name="treatmentDescription"
+                            placeholder="Ej: Incluye honorarios médicos por rinoplastia, costos de quirófano, anestesia y 2 consultas post-operatorias."
+                            value={proposal.treatmentDescription || ''}
+                            onChange={handleInputChange}
+                            disabled={isProcessing}
+                            rows={4}
+                        />
+                    </div>
                 </CardContent>
             </Card>
 
