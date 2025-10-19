@@ -1,4 +1,4 @@
-'use client'
+'use client';
 
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, getDocs, doc, getDoc, Timestamp } from 'firebase/firestore';
@@ -7,7 +7,7 @@ import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
 import { columns } from '@/app/dashboard/admin/appointments/columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
 import { HeartPulse } from 'lucide-react';
-import { toast } from '@/components/ui/use-toast';
+import { useToast } from '@/components/ui/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 
