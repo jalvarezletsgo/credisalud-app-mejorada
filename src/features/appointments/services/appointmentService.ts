@@ -99,7 +99,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
       specialty: newAppointmentDataForFirestore.specialty,
       appointmentDate: newAppointmentDataForFirestore.appointmentDate,
       clinicAddress: newAppointmentDataForFirestore.clinicAddress, // Pasar dirección a G-Calendar
-    }).then(result => {
+    } as any).then(result => {
         if (result.success) console.log(`Sincronización con Google Calendar para cita ${appointmentRef.id} iniciada.`);
         else console.error(`Error en la sincronización con Google Calendar para cita ${appointmentRef.id}:`, result.error);
     });
