@@ -116,27 +116,49 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+    
+    // --- NUEVO: Estado para almacenar la dirección del doctor ---
+    const [doctorAddress, setDoctorAddress] = useState<string | null>(null);
+
 
     useEffect(() => {
         setEditableResource(event?.resource);
         setIsEditing(false);
+        setDoctorAddress(event?.resource?.clinicAddress || null); // Inicializa con la dirección si existe
 
-        const fetchPatientProfile = async () => {
-            if (event?.resource?.patientUid) {
-                const uid = event.resource.patientUid;
-                const profileRef = doc(db, 'profiles', uid);
-                const profileSnap = await getDoc(profileRef);
-                if (profileSnap.exists()) {
-                    setPatientProfile(profileSnap.data() as UserProfile);
+        const fetchExtraData = async () => {
+            if (event?.resource) {
+                const resource = event.resource;
+                
+                // 1. Obtener perfil del paciente
+                if (resource.patientUid) {
+                    const profileRef = doc(db, 'profiles', resource.patientUid);
+                    const profileSnap = await getDoc(profileRef);
+                    if (profileSnap.exists()) {
+                        setPatientProfile(profileSnap.data() as UserProfile);
+                    } else {
+                        setPatientProfile(null);
+                    }
                 } else {
                     setPatientProfile(null);
                 }
-            } else {
-                setPatientProfile(null);
+
+                // 2. Lógica de "autocompletado" para la dirección
+                if (!resource.clinicAddress && resource.doctorId) {
+                    const doctorRef = doc(db, 'profiles', resource.doctorId);
+                    const doctorSnap = await getDoc(doctorRef);
+                    if (doctorSnap.exists()) {
+                        const doctorData = doctorSnap.data() as UserProfile;
+                        const address = doctorData.doctorInfo?.clinicAddress || 'Dirección no disponible en perfil';
+                        setDoctorAddress(address);
+                        // Opcional: Actualizar el estado local para que el objeto tenga la dirección
+                        setEditableResource(prev => prev ? { ...prev, clinicAddress: address } : prev);
+                    }
+                }
             }
         };
 
-        fetchPatientProfile();
+        fetchExtraData();
     }, [event]);
 
     if (!event || !editableResource) {
@@ -152,8 +174,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
 
         setIsSyncing(true);
+        // Usamos la dirección del estado, que puede haber sido autocompletada
+        const finalResource = { ...resource, clinicAddress: doctorAddress };
 
-        const result = await syncGoogleCalendarEvent(resource as any);
+        const result = await syncGoogleCalendarEvent(finalResource as any);
 
         if (result.success && result.googleEventId) {
             toast({
@@ -184,7 +208,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             specialty: resource.specialty,
             appointmentDate: event.start,
             consultationType: resource.consultationType,
-            clinicAddress: resource.clinicAddress, // ENVIAR LA DIRECCIÓN
+            clinicAddress: doctorAddress || 'Dirección no especificada', // Usamos la dirección del estado
         });
 
         if (result.success) {
@@ -368,12 +392,11 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                         <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
                     </div>
                 </div>
-                {/* === NUEVO CAMPO DE UBICACIÓN === */}
                 <div className="space-y-1">
                     <Label>Ubicación</Label>
                     <div className="flex items-center text-muted-foreground">
                         <MapPin className="h-4 w-4 mr-2"/>
-                        <p>{resource.clinicAddress || 'Dirección no especificada'}</p>
+                        <p>{doctorAddress || 'Cargando dirección...'}</p>
                     </div>
                 </div>
                 <div className="space-y-1">
