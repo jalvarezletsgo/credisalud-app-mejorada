@@ -135,9 +135,11 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 <tr>
                     <td style="padding: 20px 40px; font-family: Arial, sans-serif;">
                         <!-- STEP INDICATOR -->
-                        <p style="text-align:center; font-size:14px; color:#555; margin-bottom:20px; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block; margin-left:auto; margin-right:auto;">
-                            <b>Paso 3 de 5:</b> Tu Propuesta Financiera
-                        </p>
+                        <div style="text-align:center; margin-bottom:20px;">
+                            <p style="font-size:14px; color:#555; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block;">
+                                <b>Paso 3 de 5:</b> Tu Propuesta Financiera
+                            </p>
+                        </div>
 
                         <h1 style="color: #2c3e50; text-align: center; font-size:24px;">¡Estás a un solo paso de tu mejor versión!</h1>
                         <p style="font-size: 16px; line-height: 1.6; color: #555;">Hola ${capitalizedPatientName},</p>
@@ -151,6 +153,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
 
                         <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; margin-top: 25px;">
                             <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
+                            <div style="clear:both;"></div>
                             <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
                             <div style="clear:both;"></div>
                             <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Pago Inicial Requerido: <strong style="float: right; color: #16a085; font-size: 18px;">${formatCurrency(initialPayment)}</strong></p>
@@ -251,9 +254,11 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                 </tr>
                 <tr>
                     <td style="padding: 20px 40px; font-family: Arial, sans-serif;">
-                         <p style="text-align:center; font-size:14px; color:#555; margin-bottom:20px; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block; margin-left:auto; margin-right:auto;">
-                            <b>Paso 2 de 5:</b> Tu Cita de Valoración
-                        </p>
+                         <div style="text-align:center; margin-bottom:20px;">
+                            <p style="font-size:14px; color:#555; border:1px solid #ddd; padding:8px 12px; border-radius: 20px; display:inline-block;">
+                                <b>Paso 2 de 5:</b> Tu Cita de Valoración
+                            </p>
+                        </div>
                         
                         <h1 style="color: #2c3e50; text-align: center; font-size:24px;">¡Felicidades, ${capitalizedPatientName}! Has agendado tu cita.</h1>
                         <p style="font-size: 16px; line-height: 1.6; color: #555;">Este es un paso muy importante en tu viaje hacia tu nueva versión. Confirmar tu cita de valoración es la decisión clave para comenzar.</p>
