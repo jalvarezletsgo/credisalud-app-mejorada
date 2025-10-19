@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -118,7 +117,8 @@ export default function ProposalEditPage() {
 
       if (andSend) {
         const { finalTotal } = calculateFinalAmount();
-        const { amount: initialPayment } = calculateInitialPayment();
+        // CORRECCIÓN: Leer `finalAmount` en lugar de `amount`
+        const { finalAmount: initialPayment } = calculateInitialPayment();
         const emailResult = await sendProposalEmail({
             patientEmail: patientProfile?.email,
             patientName: proposal.patientName,
@@ -333,5 +333,3 @@ export default function ProposalEditPage() {
     </div>
   );
 }
-
-    

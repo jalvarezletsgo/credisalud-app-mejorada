@@ -1,4 +1,3 @@
-
 'use server';
 
 import { google } from 'googleapis';
@@ -66,8 +65,8 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
 
     const mailOptions = {
         from: { 
-            name: 'CrediSalud', 
-            address: 'citas@credisaludve.com'
+            name: 'Planes CrediSalud', 
+            address: 'planes@credisaludve.com'
         },
         to: patientEmail,
         subject: `¡Hola ${capitalizedPatientName}! Felicitaciones, tu presupuesto está listo`,
@@ -342,5 +341,3 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }
-
-    
