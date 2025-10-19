@@ -99,5 +99,3 @@ export interface AppointmentWithPatient extends Appointment {
   patientEmail: string;
   patientId: string;
 }
-
-    
