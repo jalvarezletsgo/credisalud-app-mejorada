@@ -349,12 +349,14 @@ export default function GlobalCalendarPage() {
         const appointmentEvents = appointmentSnapshot.docs.map(doc => {
             const apt = doc.data() as FirestoreAppointment;
             
+            // DEFENSA: Validar que el campo de fecha exista y sea un Timestamp de Firestore.
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
                 console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
                 processingErrorOccurred = true;
                 return null;
             }
 
+            // DEFENSA: Convertir a Date de JS y validar que el resultado sea una fecha real.
             const startDate = apt.appointmentDate.toDate();
             if (!isValid(startDate)) {
                 console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
@@ -362,8 +364,9 @@ export default function GlobalCalendarPage() {
                 return null;
             }
 
-            // 3. Buscar el nombre del paciente en el mapa de perfiles
+            // 3. Obtener el nombre del paciente de forma segura
             let patientName = apt.patientName || '';
+            // Si el nombre está vacío o es un placeholder, intentar buscar el perfil real.
             if ((!patientName || patientName === 'Paciente Sin Nombre') && apt.patientUid) {
                 const profile = profilesMap.get(apt.patientUid);
                 if (profile) {
@@ -371,17 +374,24 @@ export default function GlobalCalendarPage() {
                 }
             }
 
+            // Si aún no hay nombre, usar un fallback claro.
+            if (!patientName) {
+                patientName = 'Cita sin nombre';
+            }
+
+
             return {
-                title: patientName || 'Cita sin nombre',
+                title: patientName,
                 start: startDate,
                 end: new Date(startDate.getTime() + 45 * 60000), // Duración de 45 min
-                resource: { ...apt, id: doc.id, type: 'firestore' },
+                resource: { ...apt, id: doc.id, patientName: patientName, type: 'firestore' },
             };
-        }).filter((event): event is CalendarEvent => event !== null);
+        }).filter((event): event is CalendarEvent => event !== null); // Filtrar los nulos
         
         setEvents(appointmentEvents);
+        
         if (processingErrorOccurred) {
-            setError("Algunas citas no se pudieron cargar debido a datos de fecha incorrectos. Revise la consola para más detalles.");
+            setError("Algunas citas no se pudieron cargar debido a datos de fecha incorrectos. Revisa la consola para más detalles.");
         } else {
             setError(null);
         }
@@ -475,3 +485,4 @@ export default function GlobalCalendarPage() {
   );
 }
 
+    
