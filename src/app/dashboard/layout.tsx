@@ -115,7 +115,7 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
 
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating, isSuperAdmin } = useAuth();
+  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
@@ -125,44 +125,39 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
      if (!loading && !user) router.push('/login');
-     if (userProfile && !impersonatedUser) {
+     if (userProfile && !impersonatedUser && (isAdmin || isSuperAdmin)) {
         setAdminProfile(userProfile); // Guardamos el perfil del admin si no está suplantando
      }
-  }, [user, loading, router, userProfile, impersonatedUser]);
+  }, [user, loading, router, userProfile, impersonatedUser, isAdmin, isSuperAdmin]);
 
   const canSwitchRoles = isSuperAdmin;
 
   useEffect(() => {
     if (impersonatedUser) {
         setViewRole('patient');
-    } else if (adminProfile) {
-        const adminRole = adminProfile.role as Role;
-        if (roleSpecificLinks[adminRole]) {
-          setViewRole(adminRole);
+    } else if (userProfile) {
+        const userActualRole = userProfile.role as Role;
+        if (roleSpecificLinks[userActualRole]) {
+          setViewRole(userActualRole);
         } else {
-          setViewRole('admin');
+          // Fallback a un rol por defecto si el rol no es válido
+          setViewRole('guest');
         }
     }
-  }, [impersonatedUser, adminProfile]);
+  }, [impersonatedUser, userProfile]);
   
   // --- GUARDIA DE RUTAS ---
   useEffect(() => {
     if (loading || !userProfile) return; // No hacer nada mientras carga
     
-    const userRole = userProfile.role;
-    const isUserAdmin = userRole === 'admin' || userRole === 'superadmin';
-
-    // Si un no-admin intenta acceder a una ruta de admin, redirigir
-    if (!isUserAdmin && pathname.includes('/admin')) {
-      console.warn(`Acceso denegado para rol '${userRole}' a la ruta '${pathname}'. Redirigiendo.`);
-      router.replace(roleRootPaths[userRole] || '/dashboard');
+    // Si el usuario real no es admin y trata de entrar a rutas de admin
+    if (!isAdmin && pathname.includes('/admin')) {
+      console.warn(`Acceso denegado para rol '${userProfile.role}' a la ruta '${pathname}'. Redirigiendo.`);
+      router.replace(roleRootPaths[userProfile.role as Role] || '/dashboard');
       return;
     }
-    
-    // Si un admin está viendo como otro rol, pero intenta acceder a una página de admin,
-    // lo dejamos pasar (ya que su rol real es admin). No hacemos nada.
 
-  }, [pathname, userProfile, loading, router]);
+  }, [pathname, userProfile, loading, router, isAdmin]);
 
 
   const handleSetViewRole = (newRole: Role) => {
@@ -183,9 +178,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   let userRoleDisplay: string = displayedProfile.role;
   if (impersonatedUser) {
     userRoleDisplay = `Cliente (Suplantado)`;
-  } else if (adminProfile?.role === 'superadmin') {
+  } else if (isSuperAdmin) {
     userRoleDisplay = 'Super Admin';
-  } else if (adminProfile?.role === 'admin') {
+  } else if (isAdmin) {
     userRoleDisplay = 'Administrador';
   }
 
