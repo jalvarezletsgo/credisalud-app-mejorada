@@ -1,21 +1,26 @@
 
+import { isAfter, isBefore, subDays, differenceInDays } from 'date-fns';
 
 // --- Constantes Financieras Centralizadas ---
 export const SERVICE_FEE_PERCENTAGE = 0.15; // 15% de comisión de servicio sobre presupuesto de tratamiento
 export const ADMIN_FEE_PERCENTAGE = 0.04;   // 4% de gastos administrativos sobre el total
-export const EARLY_PAYMENT_DISCOUNT_PERCENTAGE = 0.05; // 5% de descuento por pronto pago
 export const CREDIPULSE_BENEFIT_THRESHOLD = 150; // Puntos necesarios para el beneficio en la inicial
 
-// --- NUEVO: Constantes para Comisión de Consulta ---
+// --- NUEVO: Constantes para Liquidación de Pagos ---
+export const DOCTOR_SHARE_PERCENTAGE = 0.85; // 85% del ingreso del plan para el doctor
+export const CREDISALUD_SHARE_PERCENTAGE = 0.15; // 15% del ingreso del plan para CrediSalud
+export const EARLY_PAYMENT_DISCOUNT_PERCENTAGE = 0.05; // 5% de descuento por pronto pago
+export const LATE_FEE_PERCENTAGE = 0.03; // 3% de recargo por mora
+export const EARLY_PAYMENT_WINDOW_DAYS = 3; // Días antes del vencimiento para aplicar descuento
+
+// --- Constantes para Comisión de Consulta ---
 export const DOCTOR_SHARE_DIRECT = 0.70; // 70% para el doctor si el cliente es directo
 export const DOCTOR_SHARE_REFERRAL = 0.90; // 90% para el doctor si el cliente es referido por él
 export const REFERRER_COMMISSION_ON_FEE = 0.20; // 20% de la comisión de CrediSalud va al referido
 
 // --- Conceptos Pendientes de Definir ---
-// - Lógica de Mora (intereses por pago tardío)
 // - Wallet (billetera virtual para comisiones)
-// - Comisión por generar consulta (el monto base de la consulta)
-// - Comisión por generar un cierre de plan
+// - Sistema de Cuentas Corrientes y Liquidación
 
 // --- Interfaces de Datos ---
 
@@ -40,7 +45,6 @@ interface FinancialsOutput {
     monthlyPayment: number;
 }
 
-// --- NUEVO: Interfaces para Cálculo de Consulta ---
 export type ReferralType = 'direct' | 'doctor' | 'vendor_or_patient';
 
 interface ConsultationFeeInput {
@@ -55,8 +59,24 @@ interface ConsultationFeeOutput {
     referrerShare: number;
 }
 
+interface ProcessedPaymentInput {
+    baseAmount: number;
+    paymentDate: Date;
+    dueDate: Date;
+}
 
-// --- Función de Cálculo Principal ---
+interface ProcessedPaymentOutput {
+    originalAmount: number;
+    discountApplied: number;
+    lateFeeApplied: number;
+    finalAmount: number;
+    doctorShare: number;
+    credisaludShare: number;
+    status: 'early' | 'on_time' | 'late';
+}
+
+
+// --- Funciones de Cálculo ---
 
 /**
  * Calcula todos los valores financieros para una propuesta basándose en la lógica de negocio centralizada.
@@ -69,20 +89,15 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const crediPulse = input.crediPulse || 0;
     const months = input.months || 0;
 
-    // 1. Calcular Monto Final para el Cliente
     const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
     const finalTotal = doctorBudget + serviceFee;
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
 
-    // 2. Calcular Pago Inicial (con posible beneficio)
     const regularInitialAmount = finalTotal * (initialPercent / 100);
     const hasBenefit = crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD;
     const finalInitialAmount = hasBenefit ? regularInitialAmount * 0.5 : regularInitialAmount;
 
-    // 3. Calcular Monto a Financiar
     const amountToFinance = finalTotal - finalInitialAmount;
-
-    // 4. Calcular Cuota Mensual
     const monthlyPayment = months > 0 ? amountToFinance / months : 0;
 
     return {
@@ -100,9 +115,8 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     };
 }
 
-
 /**
- * NUEVO: Calcula la distribución de ingresos para una consulta.
+ * Calcula la distribución de ingresos para una consulta.
  * @param input - Objeto con el precio de la consulta y el tipo de referido.
  * @returns La distribución del dinero para cada parte.
  */
@@ -119,10 +133,10 @@ export function calculateConsultationFees(input: ConsultationFeeInput): Consulta
         doctorShare = consultationPrice * DOCTOR_SHARE_REFERRAL;
         credisaludShare = consultationPrice * (1 - DOCTOR_SHARE_REFERRAL);
     } else if (referralType === 'vendor_or_patient') {
-        doctorShare = consultationPrice * DOCTOR_SHARE_DIRECT; // El doctor mantiene su 70%
-        const credisaludInitialShare = consultationPrice * (1 - DOCTOR_SHARE_DIRECT); // El 30% inicial de CrediSalud
-        referrerShare = credisaludInitialShare * REFERRER_COMMISSION_ON_FEE; // El 20% de ese 30% va al referido
-        credisaludShare = credisaludInitialShare - referrerShare; // El resto es para CrediSalud
+        doctorShare = consultationPrice * DOCTOR_SHARE_DIRECT;
+        const credisaludInitialShare = consultationPrice * (1 - DOCTOR_SHARE_DIRECT);
+        referrerShare = credisaludInitialShare * REFERRER_COMMISSION_ON_FEE;
+        credisaludShare = credisaludInitialShare - referrerShare;
     }
 
     return {
@@ -130,5 +144,48 @@ export function calculateConsultationFees(input: ConsultationFeeInput): Consulta
         doctorShare,
         credisaludShare,
         referrerShare,
+    };
+}
+
+/**
+ * Procesa un pago (cuota o abono), aplicando descuentos por pronto pago o cargos por mora.
+ * Luego, calcula el desglose 85/15 sobre el monto final.
+ * @param input - Objeto con el monto base, fecha de pago y fecha de vencimiento.
+ * @returns Un objeto con el desglose completo del pago procesado.
+ */
+export function calculateProcessedPayment(input: ProcessedPaymentInput): ProcessedPaymentOutput {
+    const { baseAmount, paymentDate, dueDate } = input;
+    
+    let finalAmount = baseAmount;
+    let discountApplied = 0;
+    let lateFeeApplied = 0;
+    let status: 'early' | 'on_time' | 'late' = 'on_time';
+    
+    const earlyPaymentThresholdDate = subDays(dueDate, EARLY_PAYMENT_WINDOW_DAYS);
+
+    if (isBefore(paymentDate, earlyPaymentThresholdDate)) {
+        // --- Aplica Descuento por Pronto Pago ---
+        status = 'early';
+        discountApplied = baseAmount * EARLY_PAYMENT_DISCOUNT_PERCENTAGE;
+        finalAmount = baseAmount - discountApplied;
+    } else if (isAfter(paymentDate, dueDate)) {
+        // --- Aplica Cargo por Mora ---
+        status = 'late';
+        lateFeeApplied = baseAmount * LATE_FEE_PERCENTAGE;
+        finalAmount = baseAmount + lateFeeApplied;
+    }
+
+    // --- Calcula el desglose 85/15 sobre el monto final ---
+    const doctorShare = finalAmount * DOCTOR_SHARE_PERCENTAGE;
+    const credisaludShare = finalAmount * CREDISALUD_SHARE_PERCENTAGE;
+
+    return {
+        originalAmount: baseAmount,
+        discountApplied,
+        lateFeeApplied,
+        finalAmount,
+        doctorShare,
+        credisaludShare,
+        status,
     };
 }
