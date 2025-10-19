@@ -1,38 +1,16 @@
-
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { 
-  getAllSpecialties, 
   getSpecialtyBySlug as getSpecialtyNameBySlug,
-  type Specialty,
   type SpecialtySlug 
 } from '@/features/specialties/services/specialtyService';
+import type { UserProfile, DoctorInfo } from '@/types';
 
-// --- Tipos de Datos (Reflejo de Firestore según la "chuleta") ---
-export interface DoctorProfile {
-  id: string; // UID del documento
-  nombre: string;
-  apellido: string;
-  email: string;
+// --- Tipos de Datos (Reflejo de Firestore) ---
+// Usamos la interfaz unificada de 'types' y la extendemos si es necesario
+export interface DoctorProfile extends UserProfile {
   role: 'doctor';
-  city: string; // Campo de ciudad en el nivel superior
-  doctorInfo: {
-    specialty: string; // Nombre completo de la especialidad
-    medicalLicense: string;
-    consultationPrice: number;
-    clinicAddress: string;
-    isActive: boolean;
-    consultationDays: string[];
-    consultationStartHour: number;
-    consultationEndHour: number;
-    city: string; // También existe aquí, mantenemos consistencia
-  };
-  googleCalendarEmail?: string;
-  socialMedia?: {
-    instagram?: string;
-    tiktok?: string;
-  };
-  imageUrl?: string;
+  doctorInfo: DoctorInfo;
 }
 
 // --- Funciones del Servicio Asíncronas (Conectadas a Firestore) ---
@@ -57,45 +35,31 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       return { specialtyName: null, doctors: [] };
     }
 
-    // 2. Construir la consulta a Firestore usando el NOMBRE de la especialidad
+    // 2. Construir la consulta a Firestore
     const profilesCollection = collection(db, 'profiles');
     const q = query(
       profilesCollection,
       where('role', '==', 'doctor'),
       where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialty', '==', specialtyName) // CORRECCIÓN: Filtrar por el nombre
+      where('doctorInfo.specialty', '==', specialtyName)
     );
 
     // 3. Ejecutar la consulta
     const querySnapshot = await getDocs(q);
 
-    // 4. Mapear los resultados a la interfaz DoctorProfile
+    // 4. Mapear los resultados
     const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
-      const data = docSnapshot.data();
+      const data = docSnapshot.data() as UserProfile;
       
-      // Lógica de fallback para la imagen
-      let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/100/100';
-
-      // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para los doctores especificados
-      if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
-        imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
-      }
-      if (data.nombre === 'Luis' && data.apellido === 'Soto') {
-        imageUrl = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUzHVuVb5nOzjgLQgFRw0GKIYUPxea9qmw9Q&s';
-      }
-
       return {
+        ...data,
         id: docSnapshot.id,
-        nombre: data.nombre,
-        apellido: data.apellido,
-        email: data.email,
         role: 'doctor',
-        city: data.city, // Usar el campo city del nivel superior
         doctorInfo: {
             ...data.doctorInfo,
-            consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
+            consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
         },
-        imageUrl: imageUrl,
+        imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
       } as DoctorProfile;
     });
 
@@ -125,31 +89,17 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
       return null;
     }
 
-    const data = docSnap.data();
+    const data = docSnap.data() as UserProfile;
     
-    // Lógica de fallback para la imagen
-    let imageUrl = data.imageUrl || 'https://picsum.photos/seed/doctor-placeholder/128/128';
-    
-    // SOLUCIÓN DEFINITIVA: Forzar la imagen correcta para los doctores especificados
-    if (data.nombre === 'Warner' && data.apellido === 'Martinez') {
-        imageUrl = 'https://lh3.googleusercontent.com/p/AF1QipMeRxQnveEMEjcAFft7OgzWDSJGDR_AibhiGFWi=s680-w680-h510-rw';
-    }
-    if (data.nombre === 'Luis' && data.apellido === 'Soto') {
-        imageUrl = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUzHVuVb5nOzjgLQgFRw0GKIYUPxea9qmw9Q&s';
-    }
-
     const doctor: DoctorProfile = {
+      ...data,
       id: docSnap.id,
-      nombre: data.nombre,
-      apellido: data.apellido,
-      email: data.email,
       role: 'doctor',
-      city: data.city,
       doctorInfo: {
           ...data.doctorInfo,
-          consultationPrice: Number(data.doctorInfo.consultationPrice) || 0,
+          consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
       },
-      imageUrl: imageUrl,
+      imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnap.id}/128/128`,
     };
 
     return doctor;

@@ -1,4 +1,3 @@
-
 import { doc, getDoc, setDoc, Timestamp, onSnapshot, Unsubscribe, updateDoc } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { User } from 'firebase/auth';
@@ -62,6 +61,14 @@ export const getOrCreateUserProfile = async (user: User, additionalData?: { nomb
     crediPulse: 10,
     referralCode: referralCode,
     imageUrl: user.photoURL || null, // Guardar la foto de perfil inicial si viene de Google
+    // Inicializar doctorInfo para todos los usuarios por consistencia, aunque esté vacío para no-doctores
+    doctorInfo: {
+        isActive: false,
+        consultationPrice: 0,
+        consultationStartHour: 8,
+        consultationEndHour: 17,
+        consultationDays: [],
+    }
   };
   
   await setDoc(profileRef, newUserProfile);

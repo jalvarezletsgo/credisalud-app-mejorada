@@ -14,7 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'react-hot-toast'; // Usar react-hot-toast para promesas
-import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin, TrendingUp, FileText, CheckCircle } from 'lucide-react';
+import { ArrowRight, UserCheck, Calendar, Clock, Stethoscope, MoreHorizontal, HeartPulse, Copy, UserCog, Briefcase, Power, PowerOff, DollarSign, MapPin, TrendingUp, FileText, CheckCircle, Pencil, Save, Trash2, UserPlus, ShieldCheck } from 'lucide-react';
 import { collection, query, where, onSnapshot, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { format } from 'date-fns';
@@ -89,7 +89,7 @@ const AppointmentsTab = ({ userId }: { userId: string }) => {
                        <div>
                             <p className="font-bold">{app.specialty}</p>
                             <p className="text-sm text-muted-foreground">
-                                {format(app.appointmentDate.toDate(), "d MMM yyyy, h:mm a", { locale: es })} con {app.doctorName}
+                                {app.appointmentDate.toDate ? format(app.appointmentDate.toDate(), "d MMM yyyy, h:mm a", { locale: es }) : 'Fecha inválida'} con {app.doctorName}
                             </p>
                        </div>
                        <p className="text-sm font-semibold capitalize">{app.status}</p>
@@ -220,8 +220,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
 
   const initials = getInitials(user.nombre || '', user.apellido || '');
   const isDoctor = user.role === 'doctor';
-  const isPatient = user.role === 'patient';
-  const isVendor = user.role === 'vendor';
 
   const defaultTab = isDoctor ? "professional" : "profile";
 
@@ -397,5 +395,3 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     </Sheet>
   );
 }
-
-    

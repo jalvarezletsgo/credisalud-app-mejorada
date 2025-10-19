@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
 import type { UserProfile } from '@/types';
+import { Toaster } from 'react-hot-toast';
 
 // --- Barra de Suplantación ---
 const ImpersonationBar = ({ adminName, stopImpersonating }: { adminName: string, stopImpersonating: () => void }) => (
@@ -79,7 +80,10 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
     { href: '/dashboard/doctor-panel', icon: <Stethoscope className="mr-3 h-5 w-5" />, label: 'Panel de Doctor' },
     { href: '/dashboard/doctor-profile', icon: <User className="mr-3 h-5 w-5" />, label: 'Mi Perfil' },
     { href: '/dashboard/refer', icon: <Gift className="mr-3 h-5 w-5" />, label: 'Refiere y Gana' },
-  ]
+  ],
+  // Fallback or default roles
+  guest: [],
+  assistant: [],
 };
 
 
@@ -204,8 +208,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           {impersonatedUser && adminProfile && (
               <ImpersonationBar adminName={adminProfile.nombre || 'Admin'} stopImpersonating={stopImpersonating} />
           )}
-          <header className={cn("bg-background border-b flex items-center px-6 justify-end", !impersonatedUser && "h-16")} />
+           <header className="bg-background border-b flex items-center px-6 justify-end h-16">
+                {/* Header content can go here, e.g. user menu */}
+           </header>
           <div className="flex-1 p-6 overflow-auto">
+            <Toaster position="bottom-right" />
             {children}
           </div>
         </main>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, query } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
 import { columns } from './columns';
@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/use-toast';
 // Función para obtener los perfiles de usuario
 async function getUsers(): Promise<UserProfile[]> {
   const profilesCol = collection(db, 'profiles');
-  const profilesSnapshot = await getDocs(query(profilesCol));
+  const profilesSnapshot = await onSnapshot(query(profilesCol));
   
   const users = profilesSnapshot.docs.map(doc => {
     const data = doc.data() as UserProfile;
@@ -40,21 +40,30 @@ export default function UserManagementPage() {
   useEffect(() => {
     const q = query(collection(db, 'profiles'));
     
-    const unsubscribe = onSnapshot(q, async () => {
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
       setLoading(true);
       try {
-        const users = await getUsers();
+        const users = snapshot.docs.map(doc => {
+            const data = doc.data() as UserProfile;
+            return {
+              ...data,
+              id: doc.id,
+              fullName: `${data.nombre || ''} ${data.apellido || ''}`.trim(),
+            };
+          });
         setData(users);
       } catch (error) {
         console.error("Failed to fetch users, likely a permissions issue.", error);
+        toast({ variant: 'destructive', title: 'Error de Permisos', description: 'No se pudieron cargar los usuarios.' });
       }
       setLoading(false);
     }, (error) => {
         console.error("Snapshot error:", error);
+        toast({ variant: 'destructive', title: 'Error de Conexión', description: 'No se pudo conectar a la base de datos.' });
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
 
   const handleFixPermissions = async () => {
     if (!user) {

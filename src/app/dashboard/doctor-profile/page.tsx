@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { Pencil, Save, Loader2 } from 'lucide-react';
 import type { UserProfile } from '@/types';
 import { ImageUploader } from '@/features/user/components/image-uploader';
-import { uploadProfilePicture } from '@/features/user/services/userService';
+import { uploadProfilePicture, updateUserProfileImage } from '@/features/user/services/userService';
 import Image from 'next/image';
 
 export default function DoctorProfilePage() {
@@ -48,23 +48,29 @@ export default function DoctorProfilePage() {
   const handleSave = async () => {
     if (!user) return;
     setIsSaving(true);
+    
+    let wasImageUpdated = false;
+
     try {
       // 1. Si hay una nueva imagen, subirla primero
       if (imageFile) {
         setIsUploading(true);
         const imageUrl = await uploadProfilePicture(user.uid, imageFile);
-        await updateDoc(doc(db, 'profiles', user.uid), { imageUrl });
-        toast({ title: "Foto de perfil actualizada", description: "Tu nueva foto está visible." });
+        await updateUserProfileImage(user.uid, imageUrl);
+        wasImageUpdated = true;
         setImageFile(null); // Limpiar el archivo después de subir
         setIsUploading(false);
       }
 
-      // 2. Guardar los otros datos del formulario
-      const profileRef = doc(db, 'profiles', user.uid);
-      await updateDoc(profileRef, formData);
+      // 2. Guardar los otros datos del formulario si hay cambios
+      if (JSON.stringify(formData) !== JSON.stringify({ nombre: userProfile?.nombre || '', apellido: userProfile?.apellido || '', telefono: userProfile?.telefono || ''})) {
+        const profileRef = doc(db, 'profiles', user.uid);
+        await updateDoc(profileRef, formData);
+      }
       
       toast({ title: "Perfil Actualizado", description: "Tu información ha sido guardada exitosamente." });
       setIsEditing(false);
+
     } catch (error) {
       console.error("Error updating profile:", error);
       toast({ variant: 'destructive', title: "Error", description: "No se pudo guardar la información." });
@@ -123,7 +129,7 @@ export default function DoctorProfilePage() {
             <FormField label="Teléfono" id="telefono" value={formData.telefono} isEditing={isEditing} onChange={handleInputChange} disabled={isLoading} />
             <div className="space-y-2">
               <Label>Correo Electrónico (no editable)</Label>
-              <p className="text-sm font-medium text-muted-foreground bg-secondary px-3 py-2 rounded-md">{userProfile.email}</p>
+              <p className="text-sm font-medium text-muted-foreground bg-secondary px-3 py-2 rounded-md h-10 flex items-center">{userProfile.email}</p>
             </div>
             <div className="space-y-2 sm:col-span-2">
                 <Label>ID de Usuario</Label>

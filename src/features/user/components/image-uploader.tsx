@@ -53,6 +53,8 @@ export function ImageUploader({ currentImage, onImageSelect, disabled = false }:
           fill
           sizes="160px"
           className="object-cover"
+          // Añadimos un key para forzar el re-renderizado si la URL de la imagen cambia
+          key={imageToShow}
         />
       ) : (
         <User className="w-20 h-20 text-muted-foreground" />
