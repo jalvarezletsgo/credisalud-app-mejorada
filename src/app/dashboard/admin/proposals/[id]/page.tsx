@@ -165,6 +165,7 @@ export default function ProposalEditPage() {
     serviceFee, 
     finalTotal, 
     adminFee,
+    adminFeeReferrerCommission,
     initialPayment,
     amountToFinance,
     monthlyPayment,
@@ -273,6 +274,7 @@ export default function ProposalEditPage() {
                     <div className="border-t pt-2 mt-2">
                       <div className="flex justify-between items-center text-sm"><span className="text-muted-foreground">+ G. Adm (4%):</span> <span className="font-semibold">${adminFee.toFixed(2)}</span></div>
                       <p className="text-xs text-muted-foreground text-right">A pagar al formalizar.</p>
+                      <p className="text-xs text-green-600 text-right font-semibold">Comisión para referido: ${adminFeeReferrerCommission.toFixed(2)}</p>
                     </div>
                 </CardContent>
             </Card>
@@ -330,3 +332,5 @@ export default function ProposalEditPage() {
     </div>
   );
 }
+
+    
