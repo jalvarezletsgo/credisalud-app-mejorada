@@ -15,6 +15,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
 
 // --- Columnas para la tabla de Propuestas ---
 const getProposalColumns = ({ onViewDetails }: { onViewDetails: (proposalId: string) => void }): ColumnDef<Proposal>[] => {
@@ -38,7 +39,27 @@ const getProposalColumns = ({ onViewDetails }: { onViewDetails: (proposalId: str
     {
       accessorKey: 'status',
       header: 'Estado',
-      cell: ({ row }) => <span className="capitalize">{row.getValue('status')}</span>,
+      cell: ({ row }) => {
+        const status = row.getValue('status') as string;
+        
+        const statusClasses = cn('font-medium rounded-full px-2 py-1 text-xs inline-block', {
+            'bg-gray-100 text-gray-800': status === 'draft',
+            'bg-blue-100 text-blue-800': status === 'sent',
+            'bg-amber-100 text-amber-800': status === 'negotiation', // ¡Nuevo estilo!
+            'bg-green-100 text-green-800': status === 'approved',
+            'bg-red-100 text-red-800': status === 'rejected',
+        });
+        
+        const statusTranslations: { [key: string]: string } = {
+          draft: 'Borrador',
+          sent: 'Enviada',
+          negotiation: 'En Negociación',
+          approved: 'Aprobada',
+          rejected: 'Rechazada',
+        };
+
+        return <span className={statusClasses}>{statusTranslations[status] || status}</span>;
+      }
     },
     {
       accessorKey: 'createdAt',
@@ -89,7 +110,6 @@ export default function OperationsCenterPage() {
   useEffect(() => {
     const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
     const unsubscribe = onSnapshot(q, async (snapshot) => {
-      // ... (lógica existente de carga de citas, sin cambios)
       const profilesMap = new Map<string, UserProfile>();
         const profilesSnapshot = await getDocs(collection(db, 'profiles'));
         profilesSnapshot.forEach(doc => {
