@@ -19,9 +19,16 @@ export const DOCTOR_SHARE_DIRECT = 0.70; // 70% para el doctor si el cliente es 
 export const DOCTOR_SHARE_REFERRAL = 0.90; // 90% para el doctor si el cliente es referido por él
 export const REFERRER_COMMISSION_ON_FEE = 0.20; // 20% de la comisión de CrediSalud va al referido
 
-// --- Conceptos Pendientes de Definir ---
-// - Wallet (billetera virtual para comisiones)
-// - Sistema de Cuentas Corrientes y Liquidación
+// --- NUEVO: Constantes para Vital-Express ---
+export const VITAL_EXPRESS_LEVELS = [
+    { crediPulseMin: 0, creditLimit: 0 },
+    { crediPulseMin: 100, creditLimit: 40 },
+    { crediPulseMin: 250, creditLimit: 80 },
+    { crediPulseMin: 500, creditLimit: 120 },
+    { crediPulseMin: 1000, creditLimit: 200 },
+];
+export const VITAL_EXPRESS_REPAYMENT_DAYS = 15;
+
 
 // --- Interfaces de Datos ---
 
@@ -37,7 +44,7 @@ interface FinancialsOutput {
     serviceFee: number;
     finalTotal: number;
     adminFee: number;
-    adminFeeReferrerCommission: number; // NUEVO
+    adminFeeReferrerCommission: number; 
     initialPayment: {
         regularAmount: number;
         finalAmount: number;
@@ -94,7 +101,7 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
     const finalTotal = doctorBudget + serviceFee;
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
-    const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION; // NUEVO CALCULO
+    const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION;
 
     const regularInitialAmount = finalTotal * (initialPercent / 100);
     const hasBenefit = crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD;
@@ -108,7 +115,7 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
         serviceFee,
         finalTotal,
         adminFee,
-        adminFeeReferrerCommission, // NUEVO RETORNO
+        adminFeeReferrerCommission,
         initialPayment: {
             regularAmount: regularInitialAmount,
             finalAmount: finalInitialAmount,
@@ -192,4 +199,21 @@ export function calculateProcessedPayment(input: ProcessedPaymentInput): Process
         credisaludShare,
         status,
     };
+}
+
+/**
+ * Determina la línea de crédito de Vital-Express que corresponde a un usuario según su Credi-Pulso.
+ * @param crediPulse El puntaje de Credi-Pulso del usuario.
+ * @returns El monto de la línea de crédito.
+ */
+export function getVitalExpressCreditLine(crediPulse: number): number {
+    let creditLimit = 0;
+    // Itera los niveles de forma descendente para encontrar el nivel más alto que cumple el usuario
+    for (const level of [...VITAL_EXPRESS_LEVELS].reverse()) {
+        if (crediPulse >= level.crediPulseMin) {
+            creditLimit = level.creditLimit;
+            break;
+        }
+    }
+    return creditLimit;
 }

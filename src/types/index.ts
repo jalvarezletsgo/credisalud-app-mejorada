@@ -54,6 +54,15 @@ export interface DoctorInfo {
   maxConsultationsPerDay?: number;
 }
 
+/**
+ * Define la estructura del micro-crédito Vital-Express para un usuario.
+ */
+export interface VitalExpressInfo {
+  creditLimit: number;      // El límite máximo de crédito que tiene el usuario ($40, $80, etc.)
+  currentDebt: number;      // La cantidad que debe actualmente de este crédito.
+  lastTransactionDate?: Timestamp; // Fecha de la última disposición de crédito.
+}
+
 
 /**
  * Representa la estructura de un documento en la colección 'profiles' de Firestore.
@@ -84,10 +93,13 @@ export interface UserProfile {
   edad?: string;
   estatura?: string;
   peso?: string;
-  allergies?: string; // Nuevo campo para alergias
+  allergies?: string;
   
   // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;
+
+  // --- NUEVO: Información de Vital-Express ---
+  vitalExpress?: VitalExpressInfo;
 }
 
 
