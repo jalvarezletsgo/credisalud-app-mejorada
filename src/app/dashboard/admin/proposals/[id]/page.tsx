@@ -118,6 +118,7 @@ export default function ProposalEditPage() {
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
             monthlyPayment: financials.monthlyPayment,
             adminFee: financials.adminFee,
+            treatmentDescription: proposal.treatmentDescription, // Pasamos el nuevo dato
         });
 
         if (emailResult.success) {
