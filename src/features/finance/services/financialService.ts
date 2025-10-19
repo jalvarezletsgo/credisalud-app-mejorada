@@ -1,14 +1,20 @@
 
+
 // --- Constantes Financieras Centralizadas ---
-export const SERVICE_FEE_PERCENTAGE = 0.15; // 15% de comisión de servicio
+export const SERVICE_FEE_PERCENTAGE = 0.15; // 15% de comisión de servicio sobre presupuesto de tratamiento
 export const ADMIN_FEE_PERCENTAGE = 0.04;   // 4% de gastos administrativos sobre el total
 export const EARLY_PAYMENT_DISCOUNT_PERCENTAGE = 0.05; // 5% de descuento por pronto pago
 export const CREDIPULSE_BENEFIT_THRESHOLD = 150; // Puntos necesarios para el beneficio en la inicial
 
+// --- NUEVO: Constantes para Comisión de Consulta ---
+export const DOCTOR_SHARE_DIRECT = 0.70; // 70% para el doctor si el cliente es directo
+export const DOCTOR_SHARE_REFERRAL = 0.90; // 90% para el doctor si el cliente es referido por él
+export const REFERRER_COMMISSION_ON_FEE = 0.20; // 20% de la comisión de CrediSalud va al referido
+
 // --- Conceptos Pendientes de Definir ---
 // - Lógica de Mora (intereses por pago tardío)
 // - Wallet (billetera virtual para comisiones)
-// - Comisión por generar consulta
+// - Comisión por generar consulta (el monto base de la consulta)
 // - Comisión por generar un cierre de plan
 
 // --- Interfaces de Datos ---
@@ -33,6 +39,22 @@ interface FinancialsOutput {
     amountToFinance: number;
     monthlyPayment: number;
 }
+
+// --- NUEVO: Interfaces para Cálculo de Consulta ---
+export type ReferralType = 'direct' | 'doctor' | 'vendor_or_patient';
+
+interface ConsultationFeeInput {
+    consultationPrice: number;
+    referralType: ReferralType;
+}
+
+interface ConsultationFeeOutput {
+    total: number;
+    doctorShare: number;
+    credisaludShare: number;
+    referrerShare: number;
+}
+
 
 // --- Función de Cálculo Principal ---
 
@@ -75,5 +97,38 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
         },
         amountToFinance,
         monthlyPayment,
+    };
+}
+
+
+/**
+ * NUEVO: Calcula la distribución de ingresos para una consulta.
+ * @param input - Objeto con el precio de la consulta y el tipo de referido.
+ * @returns La distribución del dinero para cada parte.
+ */
+export function calculateConsultationFees(input: ConsultationFeeInput): ConsultationFeeOutput {
+    const { consultationPrice, referralType } = input;
+    let doctorShare = 0;
+    let credisaludShare = 0;
+    let referrerShare = 0;
+
+    if (referralType === 'direct') {
+        doctorShare = consultationPrice * DOCTOR_SHARE_DIRECT;
+        credisaludShare = consultationPrice * (1 - DOCTOR_SHARE_DIRECT);
+    } else if (referralType === 'doctor') {
+        doctorShare = consultationPrice * DOCTOR_SHARE_REFERRAL;
+        credisaludShare = consultationPrice * (1 - DOCTOR_SHARE_REFERRAL);
+    } else if (referralType === 'vendor_or_patient') {
+        doctorShare = consultationPrice * DOCTOR_SHARE_DIRECT; // El doctor mantiene su 70%
+        const credisaludInitialShare = consultationPrice * (1 - DOCTOR_SHARE_DIRECT); // El 30% inicial de CrediSalud
+        referrerShare = credisaludInitialShare * REFERRER_COMMISSION_ON_FEE; // El 20% de ese 30% va al referido
+        credisaludShare = credisaludInitialShare - referrerShare; // El resto es para CrediSalud
+    }
+
+    return {
+        total: consultationPrice,
+        doctorShare,
+        credisaludShare,
+        referrerShare,
     };
 }
