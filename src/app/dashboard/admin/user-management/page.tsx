@@ -6,36 +6,19 @@ import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
 import { columns } from './columns';
 import { DataTable } from './data-table';
-import { HeartPulse, UserPlus, Trash2, ShieldCheck } from 'lucide-react';
+import { HeartPulse, UserPlus, Trash2, ShieldCheck, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
-import { ensureAdminRole } from './actions';
+import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
 import { useToast } from '@/components/ui/use-toast';
-
-// Función para obtener los perfiles de usuario
-async function getUsers(): Promise<UserProfile[]> {
-  const profilesCol = collection(db, 'profiles');
-  const profilesSnapshot = await onSnapshot(query(profilesCol));
-  
-  const users = profilesSnapshot.docs.map(doc => {
-    const data = doc.data() as UserProfile;
-    // Combinamos el nombre y apellido para el filtrado y la ordenación
-    return {
-      ...data,
-      id: doc.id,
-      fullName: `${data.nombre || ''} ${data.apellido || ''}`.trim(),
-    };
-  });
-
-  return users;
-}
 
 export default function UserManagementPage() {
   const [data, setData] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFixing, setIsFixing] = useState(false);
-  const { user } = useAuth(); // Get the authenticated user from our context
-  const { toast } = useToast(); // Hook for showing toasts
+  const [isSendingCampaign, setIsSendingCampaign] = useState(false);
+  const { user } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     const q = query(collection(db, 'profiles'));
@@ -94,23 +77,58 @@ export default function UserManagementPage() {
     }
   };
 
+  const handleSendMarketingCampaign = async () => {
+    if (data.length === 0) {
+        toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay usuarios a quienes enviar la campaña.' });
+        return;
+    }
+
+    setIsSendingCampaign(true);
+    toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${data.length} usuarios. Esto puede tardar unos minutos.` });
+
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const profile of data) {
+        if (profile.email) {
+            try {
+                await sendMarketingCampaignEmail({
+                    patientEmail: profile.email,
+                    patientName: profile.nombre || profile.email.split('@')[0],
+                });
+                successCount++;
+            } catch (error) {
+                console.error(`Failed to send email to ${profile.email}:`, error);
+                errorCount++;
+            }
+        }
+    }
+
+    setIsSendingCampaign(false);
+    toast({
+        title: 'Campaña Finalizada',
+        description: `Se enviaron ${successCount} correos con éxito. Fallaron ${errorCount}.`,
+        className: 'bg-green-600 text-white',
+    });
+  };
+
   return (
     <div className="container mx-auto py-4 px-0">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-center mb-4 flex-wrap gap-4">
         <div>
             <h1 className="text-3xl font-bold">Gestión de Usuarios</h1>
             <p className="text-muted-foreground">
-                Visualiza y gestiona todos los perfiles y roles de los usuarios del sistema.
+                Visualiza, gestiona y contacta a todos los usuarios del sistema.
             </p>
         </div>
         <div className="flex gap-2">
-            <Button variant="destructive">
-                <Trash2 className="mr-2 h-4 w-4" />
-                Limpiar Datos de Prueba
+            <Button variant="outline" onClick={handleSendMarketingCampaign} disabled={isSendingCampaign}>
+                <Send className="mr-2 h-4 w-4" />
+                {isSendingCampaign ? 'Enviando Campaña...' : 'Campaña de Marketing'}
             </Button>
             <Button onClick={handleFixPermissions} disabled={isFixing}>
                 <ShieldCheck className="mr-2 h-4 w-4" />
-                {isFixing ? 'Corrigiendo...' : 'Corregir Permisos de Admin'}
+                {isFixing ? 'Corrigiendo...' : 'Corregir Permisos'}
             </Button>
             <Button>
                 <UserPlus className="mr-2 h-4 w-4" />
