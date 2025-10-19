@@ -14,10 +14,10 @@ import type { UserProfile } from '@/types';
 
 interface AuthContextType {
   user: User | null;                  // El objeto de usuario de Firebase Auth
-  userProfile: UserProfile | null;      // Nuestro perfil de Firestore
+  userProfile: UserProfile | null;      // Nuestro perfil de Firestore (puede ser el suplantado)
   loading: boolean;                     // ¿Estamos en proceso de autenticación inicial?
-  isAdmin: boolean;                     // ¿El usuario tiene rol de 'admin' o 'superadmin'?
-  isSuperAdmin: boolean;                // ¿El usuario tiene rol de 'superadmin'?
+  isAdmin: boolean;                     // ¿El usuario LOGUEADO es 'admin' o 'superadmin'?
+  isSuperAdmin: boolean;                // ¿El usuario LOGUEADO es 'superadmin'?
   
   // TODO: La suplantación se moverá a un contexto propio de administración
   impersonatedUser: UserProfile | null; 
@@ -39,7 +39,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [realUserProfile, setRealUserProfile] = useState<UserProfile | null>(null); // Perfil real del usuario logueado
   const [loading, setLoading] = useState(true);
   const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null); // TODO: Mover
   const router = useRouter();
@@ -47,31 +47,32 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // Efecto principal: Escuchar cambios en el estado de autenticación de Firebase
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
+      setLoading(true);
       if (authUser) {
         setUser(authUser);
-        // Una vez autenticado, obtenemos o creamos el perfil y nos suscribimos a sus cambios
-        const profile = await userService.getOrCreateUserProfile(authUser);
-        userService.getUserProfileStream(profile.id, (realtimeProfile) => {
-          if (!impersonatedUser) { // Solo actualizamos si no estamos suplantando
-            setUserProfile(realtimeProfile);
-          }
+        // Nos suscribimos al perfil REAL del usuario logueado.
+        const unsubscribeProfile = userService.getUserProfileStream(authUser.uid, (profile) => {
+          setRealUserProfile(profile);
+          setLoading(false); // Dejamos de cargar cuando el perfil real llega
         });
+        // Devolvemos la función de limpieza para el listener del perfil
+        return () => unsubscribeProfile();
       } else {
         // Si no hay usuario, limpiamos todo el estado
         setUser(null);
-        setUserProfile(null);
+        setRealUserProfile(null);
         setImpersonatedUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [impersonatedUser]); // Re-evaluar si cambia el estado de suplantación
+  }, []);
 
   // Efecto para el inicio de sesión con Magic Link
   useEffect(() => {
     const handleMagicLink = async () => {
-      if (authService.isMagicLinkSignIn()) {
+      if (typeof window !== 'undefined' && authService.isMagicLinkSignIn()) {
         setLoading(true);
         try {
           await authService.completeMagicLinkSignIn();
@@ -135,18 +136,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // --- Derivación de Estado ---
 
-  const activeProfile = impersonatedUser || userProfile;
-  const isAdmin = !!activeProfile && (activeProfile.role === 'admin' || activeProfile.role === 'superadmin');
-  const isSuperAdmin = !!activeProfile && activeProfile.role === 'superadmin';
+  const userProfile = impersonatedUser || realUserProfile;
+  const isAdmin = !!realUserProfile && (realUserProfile.role === 'admin' || realUserProfile.role === 'superadmin');
+  const isSuperAdmin = !!realUserProfile && realUserProfile.role === 'superadmin';
 
   // --- Valor del Contexto ---
 
   const value: AuthContextType = {
     user,
-    userProfile: activeProfile,
+    userProfile, // Este es el perfil que la UI debe usar (puede ser el real o el suplantado)
     loading,
-    isAdmin: !impersonatedUser && isAdmin, // El admin real no puede estar suplantando
-    isSuperAdmin: !impersonatedUser && isSuperAdmin,
+    isAdmin, // Esto siempre se basa en el usuario real
+    isSuperAdmin, // Esto siempre se basa en el usuario real
     impersonatedUser,
     signUp,
     googleSignIn,
