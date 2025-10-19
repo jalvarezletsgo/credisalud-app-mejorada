@@ -104,7 +104,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                     <p style="font-size: 14px; line-height: 1.6;">
                         Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
                     </p>
-                    <a href="https://www.credisaludve.com/dashboard/my-plan" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Enviar Propuesta</a>
+                     <a href="https://www.credisaludve.com/dashboard" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Ver mi propuesta</a>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
