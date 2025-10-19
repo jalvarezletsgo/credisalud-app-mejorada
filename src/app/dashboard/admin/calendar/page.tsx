@@ -16,10 +16,11 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, CheckSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { getColumns } from '../appointments/columns';
 
 
 const locales = { 'es': es };
@@ -177,7 +178,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
     };
 
-    const handleRegisterClinicPayment = async () => {
+    const handleProcessPayment = async () => {
         if (!resource || !resource.id || !resource.patientUid) {
             toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
             return;
@@ -194,17 +195,18 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 }
                 const profileData = profileDoc.data();
                 const currentPulse = (profileData.crediPulse || 0) as number;
-
-                // Actualizar estado de la cita y sumar puntos
-                transaction.update(appointmentRef, { status: 'confirmada' });
-                transaction.update(profileRef, { crediPulse: currentPulse + 15 }); // +15 por pagar consulta
+                
+                // Unificamos la lógica. 'completada' es el estado final de una cita asistida.
+                // Y sumamos los puntos por pago/asistencia.
+                transaction.update(appointmentRef, { status: 'completada' });
+                transaction.update(profileRef, { crediPulse: currentPulse + 15 }); // +15 por pagar/asistir
             });
 
-            toast({ title: "Pago Registrado", description: "La cita está confirmada y el Credi-Pulso ha sido actualizado." });
+            toast({ title: "Pago Procesado", description: "La cita se marcó como completada y el Credi-Pulso ha sido actualizado." });
             onClose();
         } catch (error: any) {
-            console.error("Error al registrar el pago:", error);
-            toast({ variant: 'destructive', title: "Error", description: error.message || "No se pudo registrar el pago." });
+            console.error("Error al procesar el pago:", error);
+            toast({ variant: 'destructive', title: "Error en la transacción", description: error.message || "No se pudo registrar el pago." });
         }
     };
 
@@ -226,6 +228,8 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
     const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
+    const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
+    const consultationPrice = resource.consultationPrice || 0;
 
     return (
         <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
@@ -303,10 +307,30 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                 {resource.status === 'clinic_payment_pending' && (
-                    <Button className="w-full bg-green-600 hover:bg-green-700" onClick={handleRegisterClinicPayment} disabled={isEditing || isSyncing}>
-                        <DollarSign className="h-4 w-4 mr-2" /> Registrar Pago en Clínica
-                    </Button>
+                 {canProcessPayment && (
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                             <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing}>
+                                <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Confirmar Procesamiento de Pago</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Esto marcará la cita como completada y actualizará el Credi-Pulso del paciente.
+                                    Monto de la consulta: <strong>${consultationPrice.toFixed(2)}</strong>.
+                                    Esta acción es irreversible.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleProcessPayment} className="bg-green-600 hover:bg-green-700">
+                                    Sí, confirmar pago
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                  )}
                  <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || isSyncing}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -508,3 +532,5 @@ export default function GlobalCalendarPage() {
     </div>
   );
 }
+
+    
