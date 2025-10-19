@@ -5,6 +5,7 @@ import { isAfter, isBefore, subDays, differenceInDays } from 'date-fns';
 export const SERVICE_FEE_PERCENTAGE = 0.15; // 15% de comisión de servicio sobre presupuesto de tratamiento
 export const ADMIN_FEE_PERCENTAGE = 0.04;   // 4% de gastos administrativos sobre el total
 export const CREDIPULSE_BENEFIT_THRESHOLD = 150; // Puntos necesarios para el beneficio en la inicial
+export const ADMIN_FEE_REFERRER_COMMISSION = 0.10; // 10% de comisión para el referido sobre el gasto administrativo.
 
 // --- NUEVO: Constantes para Liquidación de Pagos ---
 export const DOCTOR_SHARE_PERCENTAGE = 0.85; // 85% del ingreso del plan para el doctor
@@ -36,6 +37,7 @@ interface FinancialsOutput {
     serviceFee: number;
     finalTotal: number;
     adminFee: number;
+    adminFeeReferrerCommission: number; // NUEVO
     initialPayment: {
         regularAmount: number;
         finalAmount: number;
@@ -92,6 +94,7 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
     const finalTotal = doctorBudget + serviceFee;
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
+    const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION; // NUEVO CALCULO
 
     const regularInitialAmount = finalTotal * (initialPercent / 100);
     const hasBenefit = crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD;
@@ -105,6 +108,7 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
         serviceFee,
         finalTotal,
         adminFee,
+        adminFeeReferrerCommission, // NUEVO RETORNO
         initialPayment: {
             regularAmount: regularInitialAmount,
             finalAmount: finalInitialAmount,
