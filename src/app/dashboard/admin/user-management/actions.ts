@@ -123,7 +123,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
                     <p>Instagram | Facebook | TikTok</p>
                     <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
-                    <p>&copy; 2024 CrediSalud. Todos los derechos reservados.</p>
+                    <p>&copy; 2025 CrediSalud. Todos los derechos reservados.</p>
                 </div>
             </div>
         `,
@@ -196,7 +196,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                  <div style="text-align: center; color: #7f8c8d; font-size: 12px; margin-top: 20px;">
                     <p>Instagram | Facebook | TikTok</p>
                     <p>Si tienes alguna pregunta, responde a este correo. ¡Estamos para ayudarte!</p>
-                    <p>&copy; 2024 CrediSalud. Todos los derechos reservados.</p>
+                    <p>&copy; 2025 CrediSalud. Todos los derechos reservados.</p>
                 </div>
             </div>
         `,
