@@ -2,18 +2,16 @@
 
 import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { User as UserIcon, Copy } from 'lucide-react';
+import { User as UserIcon, Copy, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 
 export default function ProfilePage() {
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, loading } = useAuth();
   const { toast } = useToast();
 
-  if (!user || !userProfile) return null;
-
   const handleCopyCode = () => {
-    if (userProfile.referralCode) {
+    if (userProfile?.referralCode) {
       navigator.clipboard.writeText(userProfile.referralCode);
       toast({
         title: '¡Copiado!',
@@ -22,6 +20,24 @@ export default function ProfilePage() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-full">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <p className="ml-4">Cargando perfil...</p>
+      </div>
+    );
+  }
+
+  if (!user || !userProfile) {
+    return (
+      <div className="text-center">
+        <p>No se pudo cargar la información del usuario.</p>
+      </div>
+    );
+  }
+
+  const fullName = `${userProfile.nombre || ''} ${userProfile.apellido || ''}`.trim() || user.email?.split('@')[0];
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -29,12 +45,12 @@ export default function ProfilePage() {
         <Card>
         <CardHeader className="text-center">
             <UserIcon className="mx-auto h-16 w-16 mb-4 p-3 rounded-full bg-primary/10 text-primary" />
-            <CardTitle>{userProfile.nombre || user.email?.split('@')[0]}</CardTitle>
+            <CardTitle>{fullName}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
             <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">Nombre Completo</p>
-                <p className="font-semibold">{userProfile.nombre}</p>
+                <p className="font-semibold">{fullName || 'No especificado'}</p>
             </div>
             <div className="space-y-1">
                 <p className="text-sm font-medium text-muted-foreground">Correo Electrónico</p>
