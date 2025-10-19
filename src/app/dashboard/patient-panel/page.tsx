@@ -80,7 +80,7 @@ export default function PatientPanelPage() {
 
     // TODO: La lógica para determinar el 'currentStep' será más compleja
     // y se basará en el estado de las citas y propuestas del usuario.
-    const currentStep = 2; // Por ahora, lo fijamos en 2 para visualización
+    const currentStep = 1; // Por ahora, lo fijamos en 1 (Cita Médica)
 
     const actionCards = [
         {

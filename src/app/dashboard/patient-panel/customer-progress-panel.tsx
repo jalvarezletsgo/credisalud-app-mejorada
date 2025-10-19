@@ -1,23 +1,25 @@
 'use client';
 
-import { CheckCircle, FileText, Calendar, Stethoscope, Bed, Loader } from 'lucide-react';
+import { CheckCircle, FileText, Calendar, Wallet, Award, Loader, Circle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
+
+// --- NUEVA ESTRUCTURA DE PASOS ---
 const steps = [
-  { name: 'Plan Contratado', icon: CheckCircle },
-  { name: 'Documentación', icon: FileText },
-  { name: 'Citas Médicas', icon: Calendar },
-  { name: 'Preparación', icon: Stethoscope },
-  { name: 'Procedimiento', icon: Bed },
+  { name: 'Cita Médica', icon: Calendar },
+  { name: 'Presupuesto', icon: Wallet },
+  { name: 'Formalización', icon: FileText },
+  { name: 'Plan Activo', icon: Award },
 ];
 
-const CustomerProgressPanel = ({ currentStep = 2 }: { currentStep?: number }) => {
+const CustomerProgressPanel = ({ currentStep = 1 }: { currentStep?: number }) => {
   return (
-    <div className="p-8 bg-white rounded-lg shadow-md">
-      <h2 className="text-2xl font-bold text-center mb-8 text-gray-800">Progreso de tu Plan</h2>
-      <div className="flex justify-between items-start relative">
+    <div className="p-6 md:p-8 bg-white rounded-lg shadow-md border">
+      <h2 className="text-2xl font-bold text-center mb-8 text-gray-800">El Camino a tu Mejor Versión</h2>
+      <div className="flex justify-between items-start relative max-w-2xl mx-auto">
         {/* Progress Line */}
-        <div className="absolute top-6 left-0 w-full h-1 bg-gray-200">
-            <div className="h-full bg-blue-500" style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}></div>
+        <div className="absolute top-5 left-0 w-full h-1 bg-gray-200" aria-hidden="true">
+            <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}></div>
         </div>
 
         {steps.map((step, index) => {
@@ -25,33 +27,36 @@ const CustomerProgressPanel = ({ currentStep = 2 }: { currentStep?: number }) =>
           const isCompleted = stepNumber < currentStep;
           const isCurrent = stepNumber === currentStep;
 
-          let statusColorClass = 'text-gray-400';
-          let iconBgColorClass = 'bg-gray-400';
+          let iconColorClass = 'bg-gray-300 text-gray-500';
+          let textColorClass = 'text-gray-500';
           let Icon = step.icon;
 
           if (isCompleted) {
-            statusColorClass = 'text-blue-600';
-            iconBgColorClass = 'bg-blue-600';
+            iconColorClass = 'bg-primary text-primary-foreground';
+            textColorClass = 'text-primary font-semibold';
             Icon = CheckCircle;
           } else if (isCurrent) {
-            statusColorClass = 'text-blue-600 font-bold';
-            iconBgColorClass = 'bg-blue-600';
-            Icon = Loader; 
+            iconColorClass = 'bg-primary ring-4 ring-primary/20 text-primary-foreground';
+            textColorClass = 'text-primary font-bold';
+            Icon = Loader; // Usaremos el icono de carga para el paso actual
           }
 
           return (
             <div key={step.name} className="z-10 flex flex-col items-center w-24">
-              <div className={`relative flex items-center justify-center w-12 h-12 rounded-full ${iconBgColorClass}`}>
-                <Icon className={`w-6 h-6 text-white ${isCurrent ? 'animate-spin' : ''}`} />
+              <div className={cn(
+                "relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-500",
+                 iconColorClass
+              )}>
+                <Icon className={cn("w-5 h-5", isCurrent && 'animate-spin')} />
               </div>
-              <p className={`mt-3 text-center text-sm ${statusColorClass}`}>{step.name}</p>
+              <p className={cn("mt-2 text-center text-xs md:text-sm font-medium transition-colors duration-500", textColorClass)}>{step.name}</p>
             </div>
           );
         })}
       </div>
-       <div className="mt-10 text-center">
-        <p className="text-gray-600">Estás en el paso <span className="font-bold">{currentStep}</span> de {steps.length}: <span className="font-bold">{steps[currentStep - 1].name}</span>.</p>
-        <p className="mt-2 text-sm text-gray-500">Te guiaremos en cada etapa del proceso.</p>
+       <div className="mt-8 text-center">
+        <p className="text-gray-600">Estás en el paso <span className="font-bold">{currentStep}</span> de {steps.length}: <span className="font-bold text-primary">{steps[currentStep - 1].name}</span>.</p>
+        <p className="mt-1 text-sm text-gray-500">Te guiaremos en cada etapa del proceso.</p>
       </div>
     </div>
   );
