@@ -105,7 +105,7 @@ export async function sendMarketingCampaignEmail(data: MarketingEmailData) {
                         
                         <!-- CALL TO ACTION -->
                         <div style="margin-top: 30px;">
-                            <a href="https://www.credisaludve.com/dashboard/book-appointment" style="display: inline-block; background-color: #10b981; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Descubre Especialistas y Agenda tu Cita</a>
+                            <a href="https://www.credisaludve.com/login" style="display: inline-block; background-color: #10b981; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Descubre Especialistas y Agenda tu Cita</a>
                         </div>
                     </td>
                 </tr>
