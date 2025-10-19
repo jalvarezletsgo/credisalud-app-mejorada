@@ -31,6 +31,9 @@ interface ProposalEmailData {
     patientName?: string;
     totalAmount: number;
     initialPayment: number;
+    amountToFinance: number;
+    suggestedMonths: number;
+    monthlyPayment: number;
 }
 
 const capitalizeName = (name: string) => {
@@ -60,7 +63,7 @@ const proposalEmailConfig = {
 
 // --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
-    const { patientEmail, patientName, totalAmount, initialPayment } = proposalData;
+    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment } = proposalData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -69,9 +72,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const transporter = nodemailer.createTransport(proposalEmailConfig);
     
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
-    const formattedTotal = totalAmount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
-    const formattedInitial = initialPayment.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
-
+    const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
     const mailOptions = {
         from: { 
@@ -89,16 +90,24 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Hemos preparado tu presupuesto personalizado para que puedas dar el siguiente paso hacia tu bienestar. Aquí están los detalles:</p>
                 
-                <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; text-align: center; border-left: 5px solid #3498db;">
-                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan:</p>
-                    <p style="margin: 5px 0; font-size: 32px; font-weight: bold; color: #2c3e50;">${formattedTotal}</p>
-                    <p style="margin-top: 15px; font-size: 16px; color: #555;">Pago Inicial Requerido:</p>
-                    <p style="margin: 5px 0; font-size: 24px; font-weight: bold; color: #16a085;">${formattedInitial}</p>
+                <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left;">
+                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
+                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Pago Inicial Requerido: <strong style="float: right; color: #16a085;">${formatCurrency(initialPayment)}</strong></p>
+                    <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Monto a Financiar: <strong style="float: right; color: #2c3e50;">${formatCurrency(amountToFinance)}</strong></p>
+                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Cuota Mensual Sugerida: <strong style="float: right; color: #2c3e50;">${formatCurrency(monthlyPayment)} x ${suggestedMonths} meses</strong></p>
+                </div>
+
+                <div style="background-color: #f9f9f9; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: center;">
+                    <h3 style="color: #2c3e50; margin-top:0;">¡Acelera tu Bienestar y Ahorra!</h3>
+                    <p style="font-size: 14px; line-height: 1.6;">
+                        Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
+                    </p>
+                    <a href="https://www.credisaludve.com/dashboard/my-plan" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Hacer una Contra-propuesta</a>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
 
-                <div style="text-align: center; background-color: #f9f9f9; padding: 20px; border-radius: 8px;">
+                <div style="text-align: center; background-color: #f0f9ff; padding: 20px; border-radius: 8px;">
                     <h2 style="color: #2c3e50; margin-top:0;">Próximos Pasos</h2>
                     <p style="font-size: 16px; line-height: 1.6;">
                         A medida que vayas avanzando en el proceso de formalización, nuestro equipo validará los requisitos necesarios para la aprobación final de tu plan. 
@@ -190,7 +199,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 export async function syncGoogleCalendarEvent(appointment: Appointment) {
     // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1QfI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
+    const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1-fI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
     // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
 
     if (!serviceAccountEmail || !privateKey) {
@@ -351,3 +360,5 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }
+
+    

@@ -93,13 +93,10 @@ export default function ProposalEditPage() {
   };
 
   const handleSave = async (andSend: boolean = false) => {
-    if (!proposal) return;
+    if (!proposal || !patientProfile) return;
     
-    if (andSend) {
-      setIsSending(true);
-    } else {
-      setIsSaving(true);
-    }
+    if (andSend) setIsSending(true);
+    else setIsSaving(true);
 
     try {
       const proposalRef = doc(db, 'proposals', proposal.id);
@@ -117,13 +114,20 @@ export default function ProposalEditPage() {
 
       if (andSend) {
         const { finalTotal } = calculateFinalAmount();
-        // CORRECCIÓN: Leer `finalAmount` en lugar de `amount`
         const { finalAmount: initialPayment } = calculateInitialPayment();
+        const amountToFinance = finalTotal - initialPayment;
+        const monthlyPayment = proposal.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
+            ? amountToFinance / proposal.doctorSuggestedMonths 
+            : 0;
+
         const emailResult = await sendProposalEmail({
-            patientEmail: patientProfile?.email,
+            patientEmail: patientProfile.email,
             patientName: proposal.patientName,
             totalAmount: finalTotal,
             initialPayment: initialPayment,
+            amountToFinance: amountToFinance,
+            suggestedMonths: proposal.doctorSuggestedMonths || 0,
+            monthlyPayment: monthlyPayment
         });
 
         if (emailResult.success) {
@@ -182,6 +186,11 @@ export default function ProposalEditPage() {
 
   const { regularAmount: initialPaymentRegular, finalAmount: initialPaymentFinal, hasBenefit } = calculateInitialPayment();
   const { doctorBudget, serviceFee, finalTotal } = calculateFinalAmount();
+  const amountToFinance = finalTotal - initialPaymentFinal;
+  const monthlyPayment = proposal?.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
+    ? amountToFinance / proposal.doctorSuggestedMonths
+    : 0;
+
   const isProcessing = isSaving || isSending;
 
   if (loading) {
@@ -310,22 +319,22 @@ export default function ProposalEditPage() {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Cálculo de Inicial para Cliente</CardTitle>
+                    <CardTitle>Resumen del Plan</CardTitle>
                 </CardHeader>
-                <CardContent>
-                    <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">Monto Inicial Regular</p>
-                        <p className={`text-lg font-semibold ${hasBenefit ? 'line-through' : ''}`}>${initialPaymentRegular.toFixed(2)}</p>
+                <CardContent className="space-y-4">
+                     <div className="space-y-2">
+                        <p className="text-sm text-muted-foreground">Pago Inicial</p>
+                        {hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPaymentRegular.toFixed(2)})</p>}
+                        <p className="text-3xl font-bold text-green-600">${initialPaymentFinal.toFixed(2)}</p>
                     </div>
-                    {hasBenefit && (
-                         <div className="mt-4 space-y-2 border-t pt-4">
-                            <p className="text-sm text-muted-foreground">Monto Inicial con Beneficio Credi-Pulso</p>
-                            <p className="text-3xl font-bold text-green-600">
-                               ${initialPaymentFinal.toFixed(2)}
-                            </p>
-                            <p className="text-xs text-green-700 font-semibold">(50% de descuento aplicado)</p>
-                        </div>
-                    )}
+                    <div className="border-t pt-4 space-y-2">
+                        <p className="text-sm text-muted-foreground">Monto a Financiar</p>
+                        <p className="text-xl font-bold">${amountToFinance.toFixed(2)}</p>
+                    </div>
+                    <div className="border-t pt-4 space-y-2">
+                        <p className="text-sm text-muted-foreground">Cuota Mensual Sugerida</p>
+                        <p className="text-xl font-bold">${monthlyPayment.toFixed(2)} <span className="text-sm text-muted-foreground font-normal">x {proposal?.doctorSuggestedMonths || 0} meses</span></p>
+                    </div>
                 </CardContent>
             </Card>
         </div>
@@ -333,3 +342,5 @@ export default function ProposalEditPage() {
     </div>
   );
 }
+
+    
