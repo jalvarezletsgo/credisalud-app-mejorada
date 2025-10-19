@@ -33,7 +33,6 @@ interface ProposalEmailData {
     initialPayment: number;
     amountToFinance: number;
     suggestedMonths: number;
-    monthlyPayment: number;
     adminFee: number;
     treatmentDescription?: string;
     ccEmail?: string;
@@ -81,7 +80,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 <!-- LOGO -->
                 <tr>
                     <td align="center" style="padding: 20px 0;">
-                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" width="150">
+                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" width="150">
                     </td>
                 </tr>
                 <!-- CONTENT -->
@@ -123,8 +122,12 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                  <!-- FOOTER -->
                 <tr>
                     <td style="padding: 20px 40px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #999;">
-                        <p>Copyright © ${new Date().getFullYear()} CrediSalud. Todos los derechos reservados.</p>
-                        <p><a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; <a href="#" style="color: #999; text-decoration: none;">TikTok</a></p>
+                        <p>Copyright © 2025 CrediSalud. Todos los derechos reservados.</p>
+                        <p>
+                            <a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; 
+                            <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; 
+                            <a href="#" style="color: #999; text-decoration: none;">TikTok</a>
+                        </p>
                     </td>
                 </tr>
             </table>
@@ -177,7 +180,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                 <!-- LOGO -->
                 <tr>
                     <td align="center" style="padding: 20px 0;">
-                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.appspot.com/o/logo-credisalud.png?alt=media&token=b89e354c-3330-4e55-9b23-d3090878bb93" alt="CrediSalud Logo" width="150">
+                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" width="150">
                     </td>
                 </tr>
                 <!-- CONTENT -->
@@ -211,7 +214,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 
                         <div style="text-align: center; margin-top: 30px;">
                              <h3 style="color: #2c3e50; font-size:18px;">¿Qué sigue? El Paso 3...</h3>
-                             <p style="font-size: 16px; line-height: 1.6; color: #555;">Después de tu consulta, recibirás el presupuesto de tu plan.</p>
+                             <p style="font-size: 16px; line-height: 1.6; color: #555;">Después de tu consulta, recibirás el presupuesto de tu plan. Estamos ansiosos por ayudarte a armar tu plan financiero. </p>
                              <p style="font-size: 18px; font-weight: bold; margin-top: 15px; color: #16a085;">¡TE ESPERAMOS!</p>
                         </div>
                     </td>
@@ -219,8 +222,12 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                  <!-- FOOTER -->
                 <tr>
                     <td style="padding: 20px 40px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #999;">
-                        <p>Copyright © ${new Date().getFullYear()} CrediSalud. Todos los derechos reservados.</p>
-                        <p><a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; <a href="#" style="color: #999; text-decoration: none;">TikTok</a></p>
+                        <p>Copyright © 2025 CrediSalud. Todos los derechos reservados.</p>
+                        <p>
+                            <a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; 
+                            <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; 
+                            <a href="#" style="color: #999; text-decoration: none;">TikTok</a>
+                        </p>
                     </td>
                 </tr>
             </table>
@@ -311,5 +318,37 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
         console.error("Error al sincronizar evento con Google Calendar:", error);
         const detailedError = error.response?.data?.error?.message || error.message || 'Error desconocido.';
         return { success: false, error: `La sincronización falló. Detalle: ${detailedError}` };
+    }
+}
+
+// --- ACTION TO ENSURE A USER HAS THE ADMIN ROLE ---
+export async function ensureAdminRole(userId: string) {
+    if (!userId) {
+        return { success: false, error: 'User ID is required.' };
+    }
+
+    const profileRef = doc(db, 'profiles', userId);
+
+    try {
+        const profileSnap = await getDoc(profileRef);
+
+        if (profileSnap.exists()) {
+            // El perfil existe, verificar el rol
+            const currentRole = profileSnap.data().role;
+            if (currentRole === 'admin') {
+                return { success: true, message: `User ${userId} already has the admin role.` };
+            } else {
+                // El rol no es admin, actualizarlo
+                await setDoc(profileRef, { role: 'admin' }, { merge: true });
+                return { success: true, message: `Role for user ${userId} updated to admin.` };
+            }
+        } else {
+            // El perfil no existe, crearlo
+            await setDoc(profileRef, { role: 'admin' });
+            return { success: true, message: `Admin profile created for user ${userId}.` };
+        }
+    } catch (error: any) {
+        console.error("Error ensuring admin role:", error);
+        return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }
