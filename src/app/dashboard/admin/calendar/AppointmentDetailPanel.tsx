@@ -10,13 +10,13 @@ import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail } from '../us
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail } from 'lucide-react';
+import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface CalendarEvent extends BigCalendarEvent {
@@ -184,7 +184,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             specialty: resource.specialty,
             appointmentDate: event.start,
             consultationType: resource.consultationType,
-            clinicAddress: resource.clinicAddress, // Enviar la dirección
+            clinicAddress: resource.clinicAddress, // ENVIAR LA DIRECCIÓN
         });
 
         if (result.success) {
@@ -307,7 +307,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
-    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
+    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(0);
     const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
 
     return (
@@ -359,13 +359,21 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </div>
                 <div className="space-y-1">
                     <Label>Fecha</Label>
-                    <p className="text-muted-foreground">{format(startDate, "d MMM yyyy, h:mm a", { locale: es })}</p>
+                    <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
                 </div>
                 <div className="space-y-1">
                     <Label>Tipo de Consulta</Label>
                     <div className="flex items-center text-muted-foreground">
                         <Briefcase className="h-4 w-4 mr-2"/>
                         <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
+                    </div>
+                </div>
+                {/* === NUEVO CAMPO DE UBICACIÓN === */}
+                <div className="space-y-1">
+                    <Label>Ubicación</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <MapPin className="h-4 w-4 mr-2"/>
+                        <p>{resource.clinicAddress || 'Dirección no especificada'}</p>
                     </div>
                 </div>
                 <div className="space-y-1">
