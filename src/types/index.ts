@@ -58,11 +58,9 @@ export interface DoctorInfo {
   consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
   consultationStartHour: number;
   consultationEndHour: number;
-  personalEmail?: string;
   calendarEmail?: string;
-  whatsappNumber?: string;
-  instagramUrl?: string;
-  tiktokUrl?: string;
+  socialMediaUrl?: string;
+  maxConsultationsPerDay?: number;
 }
 
 /**
@@ -123,18 +121,13 @@ export interface Proposal {
   patientUid: string;
   doctorName?: string;
   specialty?: string;
-  status: 'draft' | 'sent' | 'approved' | 'rejected' | 'negotiation'; // Añadido 'negotiation'
+  status: 'draft' | 'sent' | 'approved' | 'rejected';
   createdAt: Timestamp;
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
   doctorSuggestedMonths?: number;
   treatmentDescription?: string;
   ccEmail?: string; // Correo en copia
-
-  // Campos para la contra-propuesta del paciente
-  patientInitialOffer?: number;
-  patientMonthlyOffer?: number;
-  proposalStage?: 'initial' | 'negotiation' | 'approved' | 'rejected'; // Etapa de la propuesta
 }
 
 
