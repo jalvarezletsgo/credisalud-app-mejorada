@@ -16,7 +16,7 @@ import './calendar.css';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText } from 'lucide-react';
+import { Search, HeartPulse, FileWarning, CalendarCheck2, Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -177,6 +177,37 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
     };
 
+    const handleRegisterClinicPayment = async () => {
+        if (!resource || !resource.id || !resource.patientUid) {
+            toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
+            return;
+        }
+
+        const appointmentRef = doc(db, 'appointments', resource.id);
+        const profileRef = doc(db, 'profiles', resource.patientUid);
+
+        try {
+            await runTransaction(db, async (transaction) => {
+                const profileDoc = await transaction.get(profileRef);
+                if (!profileDoc.exists()) {
+                    throw new Error("El perfil del paciente no fue encontrado.");
+                }
+                const profileData = profileDoc.data();
+                const currentPulse = (profileData.crediPulse || 0) as number;
+
+                // Actualizar estado de la cita y sumar puntos
+                transaction.update(appointmentRef, { status: 'confirmada' });
+                transaction.update(profileRef, { crediPulse: currentPulse + 15 }); // +15 por pagar consulta
+            });
+
+            toast({ title: "Pago Registrado", description: "La cita está confirmada y el Credi-Pulso ha sido actualizado." });
+            onClose();
+        } catch (error: any) {
+            console.error("Error al registrar el pago:", error);
+            toast({ variant: 'destructive', title: "Error", description: error.message || "No se pudo registrar el pago." });
+        }
+    };
+
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
         setEditableResource(prev => {
@@ -272,6 +303,11 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
+                 {resource.status === 'clinic_payment_pending' && (
+                    <Button className="w-full bg-green-600 hover:bg-green-700" onClick={handleRegisterClinicPayment} disabled={isEditing || isSyncing}>
+                        <DollarSign className="h-4 w-4 mr-2" /> Registrar Pago en Clínica
+                    </Button>
+                 )}
                  <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || isSyncing}>
                     <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
                     {isSyncing ? 'Sincronizando...' : (resource.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}

@@ -23,7 +23,7 @@ import { useRouter } from 'next/navigation'
 
 
 // Lógica de actualización de estado de cita y Credi-Pulso
-const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada', toast: (options: any) => void) => {
+const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada' | 'paid_at_clinic', toast: (options: any) => void) => {
   if (!appointment.patientId) {
     console.error("Error: patientId no está definido en la cita.");
     toast({
@@ -49,7 +49,9 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
       const currentPulse = (profileData.crediPulse || 0) as number;
       const referrerId = profileData.referrerId; 
 
-      transaction.update(appointmentRef, { status });
+      // Mapeo de estados de UI a estados de DB
+      const newDbStatus = status === 'paid_at_clinic' ? 'confirmada' : status;
+      transaction.update(appointmentRef, { status: newDbStatus });
 
       if (status === 'cancelada' && currentStatus !== 'cancelada') {
         const newPulse = Math.max(0, currentPulse - 50);
@@ -65,11 +67,11 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
                 description: `Se restarían 10 puntos al padrino (${referrerId}) por la cancelación.`,
             });
         }
-      } else if (status === 'completada' && currentStatus !== 'completada') {
+      } else if ((status === 'completada' || status === 'paid_at_clinic') && currentStatus !== 'completada') {
         const newPulse = currentPulse + 30;
         transaction.update(profileRef, { crediPulse: newPulse });
          toast({
-            title: "Cita Completada y Credi-Pulso Actualizado",
+            title: status === 'completada' ? "Cita Completada" : "Pago Registrado",
             description: `Se han sumado 30 puntos al paciente. Nuevo pulso: ${newPulse}`,
         });
         if (referrerId) {
@@ -78,7 +80,7 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
                 description: `Se sumarían puntos al padrino (${referrerId}) por la asistencia del referido.`,
             });
         }
-      } else if (status === 'confirmada') {
+      } else if (status === 'confirmada' && currentStatus !== 'confirmada') {
          toast({
             title: "Cita Confirmada",
             description: `El estado de la cita ha sido actualizado a 'Confirmada'.`,
@@ -124,7 +126,7 @@ const handleCreateProposal = async (appointment: AppointmentWithPatient, toast: 
   };
 
 
-// CAMBIO: Convertir 'columns' en una función que recibe props.
+// Convertir 'columns' en una función que recibe props.
 export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: AppointmentWithPatient) => void }): ColumnDef<AppointmentWithPatient>[] => {
   const { toast } = useToast();
   const router = useRouter();
