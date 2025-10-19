@@ -35,7 +35,8 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-  const [rowSelection, setRowSelection] = React.useState({})
+  // IMPORTANTE: Se elimina la selección de filas de esta tabla.
+  // const [rowSelection, setRowSelection] = React.useState({})
 
   const table = useReactTable({
     data,
@@ -46,11 +47,11 @@ export function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     onColumnFiltersChange: setColumnFilters,
     getFilteredRowModel: getFilteredRowModel(),
-     onRowSelectionChange: setRowSelection,
+     // onRowSelectionChange: setRowSelection, // Eliminado
     state: {
       sorting,
       columnFilters,
-      rowSelection,
+      // rowSelection, // Eliminado
     },
   })
 
@@ -118,8 +119,7 @@ export function DataTable<TData, TValue>({
       </div>
        <div className="flex items-center justify-end space-x-2 p-4 border-t">
          <div className="flex-1 text-sm text-muted-foreground">
-            {table.getFilteredSelectedRowModel().rows.length} de{' '}
-            {table.getFilteredRowModel().rows.length} fila(s) seleccionada(s).
+            {/* Se elimina el contador de filas seleccionadas */}
         </div>
         <Button
           variant="outline"
