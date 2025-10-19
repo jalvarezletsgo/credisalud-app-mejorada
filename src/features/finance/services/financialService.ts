@@ -1,7 +1,15 @@
+
 // --- Constantes Financieras Centralizadas ---
 export const SERVICE_FEE_PERCENTAGE = 0.15; // 15% de comisión de servicio
 export const ADMIN_FEE_PERCENTAGE = 0.04;   // 4% de gastos administrativos sobre el total
-export const CREDIPULSE_BENEFIT_THRESHOLD = 150; // Puntos necesarios para el beneficio
+export const EARLY_PAYMENT_DISCOUNT_PERCENTAGE = 0.05; // 5% de descuento por pronto pago
+export const CREDIPULSE_BENEFIT_THRESHOLD = 150; // Puntos necesarios para el beneficio en la inicial
+
+// --- Conceptos Pendientes de Definir ---
+// - Lógica de Mora (intereses por pago tardío)
+// - Wallet (billetera virtual para comisiones)
+// - Comisión por generar consulta
+// - Comisión por generar un cierre de plan
 
 // --- Interfaces de Datos ---
 
