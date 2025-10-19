@@ -38,12 +38,6 @@ interface ProposalEmailData {
     ccEmail?: string;
 }
 
-interface MarketingEmailData {
-    patientEmail?: string;
-    patientName?: string;
-    imageUrl?: string;
-}
-
 const capitalizeName = (name: string) => {
     if (!name) return '';
     return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
@@ -58,84 +52,6 @@ const emailConfig = {
         pass: "Clinica*25",
     },
 };
-
-export async function sendMarketingCampaignEmail(data: MarketingEmailData) {
-    const { patientEmail, patientName, imageUrl } = data;
-
-    if (!patientEmail) {
-        return { success: false, error: 'El correo del destinatario es requerido.' };
-    }
-
-    const transporter = nodemailer.createTransport(emailConfig);
-    const capitalizedPatientName = capitalizeName(patientName || 'miembro de CrediSalud');
-    
-    const finalImageUrl = imageUrl || "https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/web.PNG?alt=media&token=3f692d00-2a45-471e-b65a-bc9ce861dad8";
-
-
-    const mailOptions: nodemailer.SendMailOptions = {
-        from: { 
-            name: 'Equipo CrediSalud', 
-            address: emailConfig.auth.user
-        },
-        to: patientEmail,
-        subject: `Financia tu bienestar en cómodas cuotas con CrediSalud`,
-        html: `
-<table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f0f9ff;">
-    <tr>
-        <td align="center" style="padding:20px;">
-            <table width="600" border="0" cellspacing="0" cellpadding="0" style="background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
-                <!-- LOGO -->
-                <tr>
-                    <td align="center" style="padding: 25px 20px;">
-                        <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" width="160">
-                    </td>
-                </tr>
-                <!-- IMAGEN PRINCIPAL -->
-                <tr>
-                    <td align="center" style="padding: 0 20px;">
-                         <img src="${finalImageUrl}" data-ai-hint="smiling doctor phone" alt="Cuida tu salud y paga en cuotas" style="width:100%; height:auto; border-radius:10px; display:block;">
-                    </td>
-                </tr>
-                <!-- CONTENIDO -->
-                <tr>
-                    <td style="padding: 30px 40px; font-family: Arial, sans-serif; text-align:center;">
-                        <h1 style="color: #158576; font-size:28px; margin:0 0 15px 0;">Tu bienestar no puede esperar</h1>
-                        <p style="font-size: 16px; line-height: 1.6; color: #555;">Hola ${capitalizedPatientName},</p>
-                        <p style="font-size: 16px; line-height: 1.6; color: #555;">En CrediSalud, creemos que acceder a los mejores especialistas no debería ser complicado. Agenda tu consulta, procedimiento o tratamiento hoy y págalo en cómodas cuotas adaptadas a ti.</p>
-                        
-                        <!-- CALL TO ACTION -->
-                        <div style="margin-top: 30px;">
-                            <a href="https://www.credisaludve.com/login" style="display: inline-block; background-color: #10b981; color: white; padding: 14px 30px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Descubre Especialistas y Agenda tu Cita</a>
-                        </div>
-                    </td>
-                </tr>
-                 <!-- FOOTER -->
-                <tr>
-                    <td style="padding: 20px 40px; text-align: center; font-family: Arial, sans-serif; font-size: 12px; color: #999; border-top: 1px solid #e0e0e0;">
-                        <p>Copyright © 2025 CrediSalud. Todos los derechos reservados.</p>
-                        <p>
-                            <a href="#" style="color: #999; text-decoration: none;">Instagram</a> &bull; 
-                            <a href="#" style="color: #999; text-decoration: none;">Facebook</a> &bull; 
-                            <a href="#" style="color: #999; text-decoration: none;">TikTok</a>
-                        </p>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-</table>
-        `,
-    };
-
-    try {
-        await transporter.sendMail(mailOptions);
-        return { success: true };
-    } catch (error: any) {
-        console.error("Error al enviar el correo de marketing:", error);
-        return { success: false, error: error.message };
-    }
-}
-
 
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
