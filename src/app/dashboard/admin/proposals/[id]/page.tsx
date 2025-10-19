@@ -114,7 +114,7 @@ export default function ProposalEditPage() {
       await updateDoc(proposalRef, dataToUpdate);
 
       if (andSend) {
-        const { finalTotal } = calculateFinalAmount();
+        const { finalTotal, adminFee } = calculateFinalAmount();
         const { finalAmount: initialPayment } = calculateInitialPayment();
         const amountToFinance = finalTotal - initialPayment;
         const monthlyPayment = proposal.doctorSuggestedMonths && proposal.doctorSuggestedMonths > 0 
@@ -128,7 +128,8 @@ export default function ProposalEditPage() {
             initialPayment: initialPayment,
             amountToFinance: amountToFinance,
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
-            monthlyPayment: monthlyPayment
+            monthlyPayment: monthlyPayment,
+            adminFee: adminFee, // Pasamos los gastos administrativos al correo
         });
 
         if (emailResult.success) {

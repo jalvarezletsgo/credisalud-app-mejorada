@@ -34,6 +34,7 @@ interface ProposalEmailData {
     amountToFinance: number;
     suggestedMonths: number;
     monthlyPayment: number;
+    adminFee: number; // NUEVO: Gasto Administrativo
 }
 
 const capitalizeName = (name: string) => {
@@ -63,7 +64,7 @@ const proposalEmailConfig = {
 
 // --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
-    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment } = proposalData;
+    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee } = proposalData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -92,8 +93,9 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 
                 <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left;">
                     <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
-                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Pago Inicial Requerido: <strong style="float: right; color: #16a085;">${formatCurrency(initialPayment)}</strong></p>
-                    <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Monto a Financiar: <strong style="float: right; color: #2c3e50;">${formatCurrency(amountToFinance)}</strong></p>
+                    <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
+                    <p style="margin: 15px 0; font-size: 16px; color: #555; border-top: 1px solid #ddd; padding-top: 15px;">Pago Inicial Requerido: <strong style="float: right; color: #16a085;">${formatCurrency(initialPayment)}</strong></p>
+                    <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto a Financiar: <strong style="float: right; color: #2c3e50;">${formatCurrency(amountToFinance)}</strong></p>
                     <p style="margin: 5px 0; font-size: 16px; color: #555;">Cuota Mensual Sugerida: <strong style="float: right; color: #2c3e50;">${formatCurrency(monthlyPayment)} x ${suggestedMonths} meses</strong></p>
                 </div>
 
@@ -102,7 +104,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                     <p style="font-size: 14px; line-height: 1.6;">
                         Realiza un abono a capital o adelanta cuotas y obtén un <strong>5% de descuento</strong> por pronto pago. Además, cada pago adelantado <strong>aumenta tu Credi-Pulso</strong>, ¡desbloqueando más beneficios!
                     </p>
-                    <a href="https://www.credisaludve.com/dashboard/my-plan" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Hacer una Contra-propuesta</a>
+                    <a href="https://www.credisaludve.com/dashboard/my-plan" style="display: inline-block; background-color: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; margin-top: 15px; font-weight: bold;">Enviar Propuesta</a>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
@@ -360,5 +362,3 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Failed to ensure admin role. Detail: ${error.message}` };
     }
 }
-
-    
