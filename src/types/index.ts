@@ -168,7 +168,11 @@ export interface Payment {
   amount: number;
   createdAt: Timestamp;
   method: 'stripe' | 'zelle' | 'cash' | 'transfer' | 'manual_admin';
+  status: 'pending' | 'verified' | 'rejected'; // Nuevo estado de verificación
+  paidTo: 'credisalud' | 'doctor'; // Quién recibió el pago
   transactionId?: string;
   notes?: string;
   receiptUrl?: string; // URL del comprobante de pago
+  verifiedBy?: string; // UID del admin que verificó
+  verifiedAt?: Timestamp; // Fecha de verificación
 }
