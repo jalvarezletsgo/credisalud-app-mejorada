@@ -6,11 +6,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, DollarSign, Upload } from "lucide-react";
 import { useToast } from '@/components/ui/use-toast';
-import { addDoc, collection, Timestamp, setDoc, doc } from 'firebase/firestore';
-import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
 import { calculateFinancials } from '@/features/finance/services/financialService';
+import { uploadPaymentReceipt } from '@/features/payments/actions'; // Importar la Server Action
 
 interface InitialPaymentManagerProps {
     proposal: Proposal;
@@ -51,19 +51,24 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
             let receiptUrl = '';
             if (receipt) {
-                const storage = getStorage();
-                const filePath = `payment-receipts/${proposal.id}/${newPaymentRef.id}-${receipt.name}`;
-                const storageRef = ref(storage, filePath);
-                const uploadResult = await uploadBytes(storageRef, receipt);
-                receiptUrl = await getDownloadURL(uploadResult.ref);
+                const formData = new FormData();
+                formData.append('receipt', receipt);
+
+                // Llamar a la Server Action para subir el archivo
+                const uploadResult = await uploadPaymentReceipt(proposal.id, newPaymentRef.id, formData);
+
+                if (!uploadResult.success || !uploadResult.url) {
+                    throw new Error(uploadResult.error || 'La subida del archivo falló en el servidor.');
+                }
+                receiptUrl = uploadResult.url;
             }
             
             await setDoc(newPaymentRef, {
                 amount: paymentAmount,
                 createdAt: Timestamp.now(),
-                method: 'transfer', // O el método que el usuario seleccione
-                status: 'pending', // Los pagos ahora inician como pendientes
-                paidTo: 'credisalud', // Asumimos que el pago es a CrediSalud
+                method: 'transfer', 
+                status: 'pending', 
+                paidTo: 'credisalud',
                 notes: 'Aporte inicial reportado por el paciente.',
                 receiptUrl: receiptUrl,
             });
@@ -77,7 +82,8 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
         } catch (error) {
             console.error("Error al registrar el pago:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo registrar el aporte.' });
+            const errorMessage = error instanceof Error ? error.message : 'No se pudo registrar el aporte.';
+            toast({ variant: 'destructive', title: 'Error', description: errorMessage });
         } finally {
             setIsProcessing(false);
         }
