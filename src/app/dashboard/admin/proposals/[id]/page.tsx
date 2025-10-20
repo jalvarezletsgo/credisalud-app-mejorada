@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, Save, HeartPulse, Sparkles, TrendingDown, ArrowLeft, Send } from 'lucide-react';
+import { Loader2, Save, HeartPulse, Sparkles, TrendingDown, ArrowLeft, Send, MessageSquareQuote } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { sendProposalEmail } from '../../../admin/user-management/actions';
@@ -94,6 +94,7 @@ export default function ProposalEditPage() {
       };
 
       if (andSend) {
+        // Al re-enviar una negociación, el estado vuelve a 'sent'.
         dataToUpdate.status = 'sent';
       }
 
@@ -123,7 +124,7 @@ export default function ProposalEditPage() {
         if (emailResult.success) {
             toast({
                 title: "Propuesta Enviada",
-                description: "El presupuesto ha sido guardado y enviado al cliente.",
+                description: "El presupuesto actualizado ha sido enviado al cliente.",
             });
              setProposal(prev => prev ? { ...prev, status: 'sent' } : null);
         } else {
@@ -183,8 +184,9 @@ export default function ProposalEditPage() {
   const formattedStatus: {[key: string]: string} = {
       draft: 'Borrador',
       sent: 'Enviada al Cliente',
-      approved: 'Aprobada',
-      rejected: 'Rechazada',
+      approved: 'Aprobada por Cliente',
+      rejected: 'Rechazada por Cliente',
+      negotiation: 'En Negociación (Esperando Respuesta del Admin)',
   }
 
   return (
@@ -194,8 +196,8 @@ export default function ProposalEditPage() {
             <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-            <h1 className="text-2xl md:text-3xl font-bold">Editar Propuesta de Presupuesto</h1>
-            <p className="text-muted-foreground">Define los términos financieros para el tratamiento del paciente.</p>
+            <h1 className="text-2xl md:text-3xl font-bold">Revisar Propuesta</h1>
+            <p className="text-muted-foreground">Define o ajusta los términos financieros para el tratamiento del paciente.</p>
         </div>
       </div>
       
@@ -205,7 +207,6 @@ export default function ProposalEditPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Información General</CardTitle>
-                    <CardDescription>Detalles de la cita y paciente asociados a esta propuesta.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
                     <p><strong>Paciente:</strong> {proposal.patientName || patientProfile?.nombre || 'No disponible'}</p>
@@ -219,7 +220,6 @@ export default function ProposalEditPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Descripción del Tratamiento</CardTitle>
-                    <CardDescription>Detalla qué procedimientos, consultas o materiales están incluidos en este presupuesto para evitar malentendidos.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-2">
@@ -227,7 +227,7 @@ export default function ProposalEditPage() {
                         <Textarea
                             id="treatmentDescription"
                             name="treatmentDescription"
-                            placeholder="Ej: Incluye honorarios médicos por rinoplastia, costos de quirófano, anestesia y 2 consultas post-operatorias."
+                            placeholder="Ej: Incluye honorarios médicos, quirófano, anestesia..."
                             value={proposal.treatmentDescription || ''}
                             onChange={handleInputChange}
                             disabled={isProcessing}
@@ -239,8 +239,8 @@ export default function ProposalEditPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Definir Presupuesto del Doctor</CardTitle>
-                    <CardDescription>Introduce los montos y condiciones de financiamiento base.</CardDescription>
+                    <CardTitle>Definir Presupuesto Base</CardTitle>
+                    <CardDescription>Introduce los montos y plazos para calcular la propuesta final.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
@@ -267,17 +267,44 @@ export default function ProposalEditPage() {
                         {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                         {isSaving ? 'Guardando...' : 'Guardar Cambios'}
                     </Button>
-                    <Button onClick={() => handleSave(true)} disabled={isProcessing}>
+                    <Button onClick={() => handleSave(true)} disabled={isProcessing} variant="default">
                         {isSending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                        {isSending ? 'Enviando...' : 'Guardar y Enviar al Cliente'}
+                        {isSending ? 'Enviando...' : 'Guardar y Enviar Propuesta'}
                     </Button>
-                    <p className="text-xs text-muted-foreground text-center sm:text-left">El cliente recibirá un correo con el monto final y su inicial requerida.</p>
+                    <p className="text-xs text-muted-foreground text-center sm:text-left">El cliente recibirá un correo con el plan actualizado.</p>
                 </CardFooter>
             </Card>
         </div>
 
         {/* Columna de Análisis */}
         <div className="space-y-6">
+            
+            {proposal.status === 'negotiation' && (
+                <Card className="border-amber-500 bg-amber-50/50">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-amber-900">
+                            <MessageSquareQuote />
+                            Revisión de Contra-propuesta
+                        </CardTitle>
+                        <CardDescription className="text-amber-800">
+                            El paciente ha enviado una oferta. Para responder, ajusta los valores en el panel de la izquierda y haz clic en "Guardar y Enviar Propuesta".
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                            <p className="text-sm font-semibold">Oferta Inicial Paciente</p>
+                            <p className="text-2xl font-bold text-amber-900">${proposal.patientInitialOffer?.toFixed(2) ?? 'N/A'}</p>
+                            <p className="text-xs text-muted-foreground">(Sugerido: ${initialPayment.finalAmount.toFixed(2)})</p>
+                        </div>
+                        <div className="space-y-1">
+                            <p className="text-sm font-semibold">Oferta Mensual Paciente</p>
+                            <p className="text-2xl font-bold text-amber-900">${proposal.patientMonthlyOffer?.toFixed(2) ?? 'N/A'}</p>
+                             <p className="text-xs text-muted-foreground">(Sugerido: ${monthlyPayment.toFixed(2)})</p>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
+            
             <Card>
                 <CardHeader>
                     <CardTitle>Cálculo de Financiamiento</CardTitle>
@@ -330,7 +357,7 @@ export default function ProposalEditPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                      <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">Pago Inicial</p>
+                        <p className="text-sm text-muted-foreground">Pago Inicial Requerido</p>
                         {initialPayment.hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPayment.regularAmount.toFixed(2)})</p>}
                         <p className="text-3xl font-bold text-green-600">${initialPayment.finalAmount.toFixed(2)}</p>
                     </div>

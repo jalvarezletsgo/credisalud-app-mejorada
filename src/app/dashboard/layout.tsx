@@ -4,13 +4,23 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, ReactNode, useState } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle, Gift
+  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle, Gift, Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
 import type { UserProfile } from '@/types';
 import { Toaster } from 'react-hot-toast';
+
+// --- Pantalla de Carga Global ---
+const FullScreenLoader = () => (
+    <div className="flex items-center justify-center min-h-screen bg-background">
+        <div className="flex flex-col items-center">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+            <p className="text-lg text-muted-foreground">Cargando tu sesión...</p>
+        </div>
+    </div>
+);
 
 // --- Barra de Suplantación ---
 const ImpersonationBar = ({ adminName, stopImpersonating }: { adminName: string, stopImpersonating: () => void }) => (
@@ -115,16 +125,17 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
 
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin, realUserProfile } = useAuth();
+  const { user, userProfile, loading: authLoading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin, realUserProfile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
 
   useEffect(() => {
-     if (!loading && !user) {
+     // Si la carga ha terminado y no hay usuario, redirigir al login.
+     if (!authLoading && !user) {
         router.push('/login');
      }
-  }, [user, loading, router]);
+  }, [user, authLoading, router]);
 
   useEffect(() => {
     if (impersonatedUser) {
@@ -147,8 +158,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       router.push(targetPath);
   };
 
-  if (loading || !userProfile) {
-    return <div className="flex items-center justify-center min-h-screen">Cargando...</div>;
+  // GUARDIAN DE AUTENTICACION: Muestra loader hasta que el usuario y su perfil estén listos.
+  if (authLoading || !userProfile) {
+    return <FullScreenLoader />;
   }
 
   const displayedProfile = impersonatedUser || userProfile;

@@ -56,12 +56,8 @@ service cloud.firestore {
     // --- Colecciones de Usuario ---
 
     match /profiles/{userId} {
-      // Un usuario puede LEER su propio perfil. Roles específicos pueden leer cualquier perfil.
       allow get: if isOwner(userId) || isAdmin() || isDoctor() || isVendedor();
-      // CUALQUIER usuario autenticado puede LISTAR perfiles (necesario para buscar doctores).
       allow list: if isAuthenticated();
-
-      // Las reglas de escritura no cambian.
       allow create: if isOwner(userId) || isAdmin();
       allow update: if isOwner(userId) || isAdmin();
       allow delete: if false;
@@ -87,6 +83,14 @@ service cloud.firestore {
                        isAdmin());
         allow update: if isAdmin() || isOwner(resource.data.patientUid);
         allow delete: if isAdmin();
+
+        // --- REGLA AÑADIDA PARA LA SUB-COLECCIÓN DE PAGOS ---
+        match /payments/{paymentId} {
+            // El admin puede leer/escribir. El paciente dueño de la propuesta puede leer.
+            allow read: if isAdmin() || isOwner(get(/databases/$(database)/documents/proposals/$(proposalId)).data.patientUid);
+            // Solo el Admin puede registrar pagos manualmente desde el dashboard.
+            allow write: if isAdmin();
+        }
     }
     
     match /formalizations/{formalizationId} {

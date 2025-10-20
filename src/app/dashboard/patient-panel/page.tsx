@@ -6,9 +6,9 @@ import { ArrowRight, Bot, MessageSquare, HeartPulse, Wallet } from "lucide-react
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
-import CustomerProgressPanel from './customer-progress-panel'; // IMPORTAMOS EL NUEVO COMPONENTE
+import JourneyStepper from '@/components/shared/JourneyStepper'; // <-- IMPORTACIÃ“N ACTUALIZADA
 
-// --- Tarjeta de Acción Reutilizable ---
+// --- Tarjeta de AcciÃ³n Reutilizable ---
 const ActionCard = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
     <Card className="hover:shadow-lg hover:border-primary/50 transition-all duration-300 group flex flex-col">
         <CardHeader>
@@ -45,13 +45,13 @@ const CrediPulseBanner = () => {
     const { userProfile } = useAuth();
     const crediPulse = userProfile?.crediPulse ?? 0;
 
-    let level = { name: "Nuevo Amigo", emoji: "⚪️" };
+    let level = { name: "Nuevo Amigo", emoji: "âšªï¸ " };
     if (crediPulse >= 1000) {
-        level = { name: "Socio VIP", emoji: "🟣" };
+        level = { name: "Socio VIP", emoji: "ðŸŸ£" };
     } else if (crediPulse >= 500) {
-        level = { name: "Embajador Saludable", emoji: "🔵" };
+        level = { name: "Embajador Saludable", emoji: "ðŸ”µ" };
     } else if (crediPulse >= 200) {
-        level = { name: "Miembro Confiable", emoji: "🟢" };
+        level = { name: "Miembro Confiable", emoji: "ðŸŸ¢" };
     }
 
     return (
@@ -78,20 +78,20 @@ export default function PatientPanelPage() {
     const { userProfile } = useAuth();
     const userName = userProfile?.nombre || 'Usuario';
 
-    // TODO: La lógica para determinar el 'currentStep' será más compleja
-    // y se basará en el estado de las citas y propuestas del usuario.
-    const currentStep = 1; // Por ahora, lo fijamos en 1 (Cita Médica)
+    // TODO: La lÃ³gica para determinar el 'currentStep' serÃ¡ mÃ¡s compleja
+    // y se basarÃ¡ en el estado de las citas y propuestas del usuario.
+    const currentStep = 1; // Por ahora, lo fijamos en 1 (Cita MÃ©dica)
 
     const actionCards = [
         {
-            title: "Médico Virtual IA",
-            description: "Obtén un pre-diagnóstico y orientación sobre la especialidad que necesitas consultar. Disponible próximamente.",
+            title: "MÃ©dico Virtual IA",
+            description: "ObtÃ©n un pre-diagnÃ³stico y orientaciÃ³n sobre la especialidad que necesitas consultar. Disponible prÃ³ximamente.",
             icon: <Bot className="h-6 w-6" />,
             href: "#"
         },
         {
             title: "Asistencia 24/7",
-            description: "¿Tienes dudas? Habla directamente con un asesor a través de WhatsApp para resolver tus inquietudes.",
+            description: "Â¿Tienes dudas? Habla directamente con un asesor a travÃ©s de WhatsApp para resolver tus inquietudes.",
             icon: <MessageSquare className="h-6 w-6" />,
             href: "https://wa.me/584125345610",
             external: true
@@ -103,7 +103,7 @@ export default function PatientPanelPage() {
             <div className="flex justify-between items-start gap-6">
                 <div className="flex-grow">
                     <h1 className="text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
-                    <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
+                    <p className="text-muted-foreground">Tu centro de control para una vida mÃ¡s saludable.</p>
                 </div>
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -120,7 +120,7 @@ export default function PatientPanelPage() {
             <CrediPulseBanner />
 
             {/* PANEL DE PROGRESO CENTRAL */}
-            <CustomerProgressPanel currentStep={currentStep} />
+            <JourneyStepper currentStep={currentStep} />
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
                 {actionCards.map(card => (

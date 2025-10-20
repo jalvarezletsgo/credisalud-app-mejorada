@@ -63,6 +63,7 @@ export interface DoctorInfo {
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
+  city?: string;
   isActive: boolean;
   consultationDays: DayOfWeek[];
   consultationStartHour: number;
@@ -133,16 +134,20 @@ export interface Proposal {
   patientUid: string;
   doctorName?: string;
   specialty?: string;
-  status: 'draft' | 'sent' | 'negotiation' | 'approved' | 'rejected';
-  proposalStage: 'draft' | 'sent' | 'negotiation' | 'approved' | 'rejected';
+  status: 'draft' | 'sent' | 'negotiation' | 'approved' | 'rejected' | 'active' | 'completed' | 'defaulted';
   createdAt: Timestamp;
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
   doctorSuggestedMonths?: number;
   treatmentDescription?: string;
   ccEmail?: string;
+  // Campos para la contra-oferta del paciente
   patientInitialOffer?: number;
   patientMonthlyOffer?: number;
+  patientDecisionDate?: Timestamp; // Fecha en que el paciente aprueba o rechaza
+  contractAcceptedDate?: Timestamp; // Fecha en que el paciente firma/acepta el contrato
+  planActivationDate?: Timestamp; // Fecha de activación del plan
+  adminFeePercent?: number; // % de Fee Administrativo
 }
 
 
@@ -153,4 +158,16 @@ export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
   patientId: string;
+}
+
+/**
+ * Representa la estructura de un documento en la subcolección 'payments' de una propuesta.
+ */
+export interface Payment {
+  id: string;
+  amount: number;
+  createdAt: Timestamp;
+  method: 'stripe' | 'zelle' | 'cash' | 'transfer' | 'manual_admin';
+  transactionId?: string;
+  notes?: string;
 }

@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "source": ". resilient-functions_firebase-auth-sessions",
+    "source": ".",
     "ignore": [
       "firebase.json",
       "**/.*",
