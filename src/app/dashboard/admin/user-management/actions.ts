@@ -3,7 +3,12 @@
 import { google } from 'googleapis';
 import { Timestamp, doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config'; // Import db instance
-import * as nodemailer from 'nodemailer'; // Importar Nodemailer
+import * as nodemailer from 'nodemailer';
+import * as jwt from 'jsonwebtoken';
+
+// ¡IMPORTANTE! Este secreto debe estar en una variable de entorno en un entorno de producción.
+const JWT_SECRET = process.env.JWT_SECRET || 'este-es-un-secreto-muy-largo-y-seguro-para-el-desarrollo';
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
 
 interface Appointment {
   id: string;
@@ -46,10 +51,12 @@ interface MarketingCampaignEmailData {
 
 interface FeedbackRequestEmailData {
     appointmentId: string;
+    patientId: string; // Se necesita el ID del paciente para el token
     patientEmail: string;
     patientName: string;
     doctorName: string;
 }
+
 
 const capitalizeName = (name: string) => {
     if (!name) return '';
@@ -76,7 +83,6 @@ const proposalEmailConfig = {
     },
 };
 
-// NUEVA CONFIGURACIÓN PARA EL CORREO info@
 const infoEmailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
@@ -94,20 +100,26 @@ const FROM_ADDRESSES = {
 };
 
 export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
-    const { appointmentId, patientEmail, patientName, doctorName } = data;
+    const { appointmentId, patientId, patientEmail, patientName, doctorName } = data;
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    // USA LA NUEVA CONFIGURACIÓN DE TRANSPORTER
     const transporter = nodemailer.createTransport(infoEmailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     
-    // TODO: La URL base debería ser una variable de entorno
-    const baseUrl = "https://www.credisaludve.com/api/feedback";
+    const generateToken = (payload: any) => jwt.sign(payload, JWT_SECRET, { expiresIn: '30d' });
+    const feedbackPayload = { appointmentId, patientId };
+    
+    const attendedYesToken = generateToken({ ...feedbackPayload, action: 'attended_yes' });
+    const attendedNoToken = generateToken({ ...feedbackPayload, action: 'attended_no' });
+
+    const ratingTokens = [1, 2, 3, 4, 5].map(rating => 
+        generateToken({ ...feedbackPayload, action: 'rate', value: rating })
+    );
 
     const mailOptions = {
-        from: FROM_ADDRESSES.info, // Envía desde 'info@...'
+        from: FROM_ADDRESSES.info,
         to: patientEmail,
         subject: `Queremos conocer tu opinión sobre tu cita, ${capitalizedPatientName}`,
         html: `
@@ -121,18 +133,14 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
                 
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
                     <h3 style="margin-top:0; color: #34495e;">1. ¿Asististe a tu cita?</h3>
-                    <a href="${baseUrl}?appointmentId=${appointmentId}&attended=yes" style="display: inline-block; background-color: #27ae60; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">Sí, asistí</a>
-                    <a href="${baseUrl}?appointmentId=${appointmentId}&attended=no" style="display: inline-block; background-color: #c0392b; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">No asistí</a>
+                    <a href="${BASE_URL}/api/feedback?attended=yes&token=${attendedYesToken}" style="display: inline-block; background-color: #27ae60; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">Sí, asistí</a>
+                    <a href="${BASE_URL}/api/feedback?attended=no&token=${attendedNoToken}" style="display: inline-block; background-color: #c0392b; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">No asistí</a>
                 </div>
 
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
                     <h3 style="margin-top:0; color: #34495e;">2. ¿Cómo valorarías la atención del doctor/a?</h3>
                     <div style="font-size: 32px; letter-spacing: 5px;">
-                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=1" style="text-decoration: none;">⭐</a>
-                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=2" style="text-decoration: none;">⭐</a>
-                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=3" style="text-decoration: none;">⭐</a>
-                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=4" style="text-decoration: none;">⭐</a>
-                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=5" style="text-decoration: none;">⭐</a>
+                        ${ratingTokens.map((token, i) => `<a href="${BASE_URL}/api/feedback?rating=${i + 1}&token=${token}" style="text-decoration: none;">⭐</a>`).join(' ')}
                     </div>
                 </div>
 
@@ -357,7 +365,7 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
 
     const eventDetails = {
         summary: `Cita: ${appointment.patientName} - Dr. ${appointment.doctorName}`,
-        description: `Especialidad: ${appointment.specialty}\nID de la Cita en App: ${appointment.id}`,
+        description: `Especialidad: ${appointment.specialty}\\nID de la Cita en App: ${appointment.id}`,
         location: appointment.clinicAddress || 'Consultorio CrediSalud (ver detalles en la app)',
         start: { dateTime: startDate.toISOString(), timeZone: 'America/Caracas' },
         end: { dateTime: endDate.toISOString(), timeZone: 'America/Caracas' },

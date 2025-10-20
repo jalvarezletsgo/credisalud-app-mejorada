@@ -42,6 +42,12 @@ export interface Appointment {
   paymentNotes?: string; // Notas adicionales sobre el pago
   paidAt?: Timestamp; // Fecha y hora en que se registró el pago
 
+  // Nuevos campos de Feedback
+  attended?: boolean; // ¿El paciente asistió?
+  doctorRating?: number; // Valoración del doctor (1-5)
+  feedbackReceivedAt?: Timestamp; // Fecha en que se recibió el feedback
+
+
   // Campos que pueden no estar en todos los documentos
   paymentImageUrl?: string;
 }

@@ -203,13 +203,14 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     };
 
     const handleSendFeedbackEmail = async () => {
-        if (!resource.id || !resource.patientEmail) {
+        if (!resource.id || !resource.patientEmail || !resource.patientUid) {
             toast({ variant: 'destructive', title: "Datos incompletos", description: "Faltan datos del paciente para enviar la valoración." });
             return;
         }
         setIsSendingFeedback(true);
         const result = await sendFeedbackRequestEmail({
             appointmentId: resource.id,
+            patientId: resource.patientUid,
             patientEmail: resource.patientEmail,
             patientName: resource.patientName,
             doctorName: resource.doctorName,
@@ -418,17 +419,36 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                         </Button>
                     </div>
                 </div>
+                 {/* NUEVA SECCIÓN DE FEEDBACK */}
+                {(resource.attended !== undefined || resource.doctorRating !== undefined) && (
+                    <div className="space-y-2 border-t pt-4">
+                        <Label>Feedback del Paciente</Label>
+                        {resource.attended !== undefined && (
+                            <p className="text-sm text-muted-foreground">Asistencia: <span className="font-semibold">{resource.attended ? 'Sí' : 'No'}</span></p>
+                        )}
+                        {resource.doctorRating !== undefined && (
+                            <div className="flex items-center">
+                                <p className="text-sm text-muted-foreground mr-2">Valoración:</p>
+                                <div className="flex items-center">
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                        <Star key={star} className={`h-5 w-5 ${star <= (resource.doctorRating || 0) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                 <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing} onClick={() => setIsProcessingPayment(true)}>
+                <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing} onClick={() => setIsProcessingPayment(true)}>
                     <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
                 </Button>
                 <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}>
                     <Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />
                     {isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}
                 </Button>
-                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
+                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing}>
                     <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
                 </Button>
                 <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}>
@@ -440,7 +460,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </Button>
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
-                         <Button variant="destructive" className="w-full" disabled={isEditing || isSyncing}>
+                         <Button variant="destructive" className="w-full" disabled={isEditing}>
                             <Trash2 className="h-4 w-4 mr-2" />
                             Eliminar Cita
                         </Button>
