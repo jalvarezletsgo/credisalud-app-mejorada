@@ -1,7 +1,8 @@
 'use server';
 
-import { storage as adminStorage } from '@/lib/firebase/admin-config'; // Importar storage ya inicializado
+import { adminStorage } from '@/lib/firebase/admin-config'; // Importar storage ya inicializado
 import type { UploadOptions } from '@google-cloud/storage';
+import { v4 as uuidv4 } from 'uuid'; // Para generar tokens únicos
 
 export async function uploadPaymentReceipt(
   userId: string,
@@ -26,13 +27,15 @@ export async function uploadPaymentReceipt(
     const fileBuffer = Buffer.from(await file.arrayBuffer());
 
     const fileUpload = bucket.file(filePath);
+    
+    const downloadToken = uuidv4();
 
     // Opciones para la subida, incluyendo el token para la URL pública
     const options: UploadOptions = {
         metadata: {
             contentType: file.type,
             metadata: {
-                firebaseStorageDownloadTokens: paymentId 
+                firebaseStorageDownloadTokens: downloadToken
             }
         },
     };
@@ -40,7 +43,7 @@ export async function uploadPaymentReceipt(
     await fileUpload.save(fileBuffer, options);
 
     // Construir la URL pública manualmente, que es más fiable en el servidor
-    const downloadURL = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${paymentId}`;
+    const downloadURL = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${downloadToken}`;
 
     return { success: true, url: downloadURL };
 

@@ -7,14 +7,14 @@ if (!admin.apps.length) {
   try {
     // Estas variables de entorno deben estar configuradas en tu servidor de Vercel/Next.js
     const serviceAccount = {
-      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      projectId: 'credisalud-agenda',
+      clientEmail: 'firebase-adminsdk-i1d54@credisalud-agenda.iam.gserviceaccount.com',
       privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
     };
 
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
-      storageBucket: `${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.appspot.com`
+      storageBucket: 'credisalud-agenda.appspot.com'
     });
     console.log("Firebase Admin SDK inicializado correctamente.");
   } catch (error: any) {
@@ -24,8 +24,8 @@ if (!admin.apps.length) {
 // --- FIN: Lógica de inicialización ---
 
 // Exportamos los servicios de admin que necesitemos en la app
-const db = admin.firestore();
-const auth = admin.auth();
-const storage = getStorage();
+const adminDb = admin.firestore();
+const adminAuth = admin.auth();
+const adminStorage = getStorage();
 
-export { db as adminDb, auth as adminAuth, storage as adminStorage };
+export { adminDb, adminAuth, adminStorage };
