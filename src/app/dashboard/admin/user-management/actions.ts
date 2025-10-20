@@ -66,6 +66,27 @@ const emailConfig = {
     },
 };
 
+const proposalEmailConfig = {
+    host: "mail.astrumweb.net",
+    port: 465,
+    secure: true,
+    auth: {
+        user: "planes@credisaludve.com",
+        pass: "Clinica*25",
+    },
+};
+
+// NUEVA CONFIGURACIÓN PARA EL CORREO info@
+const infoEmailConfig = {
+    host: "mail.astrumweb.net",
+    port: 465,
+    secure: true,
+    auth: {
+        user: "info@credisaludve.com",
+        pass: "Clinica*25",
+    },
+};
+
 const FROM_ADDRESSES = {
     citas: { name: 'CrediSalud Citas', address: 'citas@credisaludve.com' },
     planes: { name: 'CrediSalud Planes', address: 'planes@credisaludve.com' },
@@ -78,14 +99,15 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(emailConfig);
+    // USA LA NUEVA CONFIGURACIÓN DE TRANSPORTER
+    const transporter = nodemailer.createTransport(infoEmailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     
     // TODO: La URL base debería ser una variable de entorno
     const baseUrl = "https://www.credisaludve.com/api/feedback";
 
     const mailOptions = {
-        from: FROM_ADDRESSES.info,
+        from: FROM_ADDRESSES.info, // Envía desde 'info@...'
         to: patientEmail,
         subject: `Queremos conocer tu opinión sobre tu cita, ${capitalizedPatientName}`,
         html: `
@@ -135,7 +157,7 @@ export async function sendMarketingCampaignEmail(data: MarketingCampaignEmailDat
         return { success: false, error: 'El correo del destinatario es requerido.' };
     }
     
-    const transporter = nodemailer.createTransport(emailConfig);
+    const transporter = nodemailer.createTransport(infoEmailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'miembro de CrediSalud');
     const defaultImage = "https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/marketing%2Fdefault-campaign-banner.png?alt=media&token=c1e1c7f7-e43c-4b68-9c1c-3e28400f8d1c";
 
@@ -185,7 +207,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(emailConfig);
+    const transporter = nodemailer.createTransport(proposalEmailConfig);
     
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
