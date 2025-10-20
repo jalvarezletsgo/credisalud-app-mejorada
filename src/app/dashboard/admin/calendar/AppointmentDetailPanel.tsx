@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Label } from "@/components/ui/label";
+import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -112,30 +112,53 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isSendingReminder, setIsSendingReminder] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+    
+    // --- NUEVO: Estado para almacenar la dirección del doctor ---
+    const [doctorAddress, setDoctorAddress] = useState<string | null>(null);
+
 
     useEffect(() => {
         setEditableResource(event?.resource);
         setIsEditing(false);
+        setDoctorAddress(event?.resource?.clinicAddress || null); // Inicializa con la dirección si existe
 
-        const fetchPatientProfile = async () => {
-            if (event?.resource?.patientUid) {
-                const uid = event.resource.patientUid;
-                const profileRef = doc(db, 'profiles', uid);
-                const profileSnap = await getDoc(profileRef);
-                if (profileSnap.exists()) {
-                    setPatientProfile(profileSnap.data() as UserProfile);
+        const fetchExtraData = async () => {
+            if (event?.resource) {
+                const resource = event.resource;
+                
+                // 1. Obtener perfil del paciente
+                if (resource.patientUid) {
+                    const profileRef = doc(db, 'profiles', resource.patientUid);
+                    const profileSnap = await getDoc(profileRef);
+                    if (profileSnap.exists()) {
+                        setPatientProfile(profileSnap.data() as UserProfile);
+                    } else {
+                        setPatientProfile(null);
+                    }
                 } else {
                     setPatientProfile(null);
                 }
-            } else {
-                setPatientProfile(null);
+
+                // 2. Lógica de "autocompletado" para la dirección
+                if (!resource.clinicAddress && resource.doctorId) {
+                    const doctorRef = doc(db, 'profiles', resource.doctorId);
+                    const doctorSnap = await getDoc(doctorRef);
+                    if (doctorSnap.exists()) {
+                        const doctorData = doctorSnap.data() as UserProfile;
+                        const address = doctorData.doctorInfo?.clinicAddress || 'Dirección no disponible en perfil';
+                        setDoctorAddress(address);
+                        // Opcional: Actualizar el estado local para que el objeto tenga la dirección
+                        setEditableResource(prev => prev ? { ...prev, clinicAddress: address } : prev);
+                    }
+                }
             }
         };
 
-        fetchPatientProfile();
+        fetchExtraData();
     }, [event]);
 
     if (!event || !editableResource) {
@@ -151,17 +174,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
 
         setIsSyncing(true);
+        // Usamos la dirección del estado, que puede haber sido autocompletada
+        const finalResource = { ...resource, clinicAddress: doctorAddress };
 
-        const appointmentToSync = {
-            id: resource.id,
-            patientName: resource.patientName,
-            doctorName: resource.doctorName,
-            specialty: resource.specialty,
-            appointmentDate: event.start,
-            googleEventId: resource.googleEventId,
-        };
-
-        const result = await syncGoogleCalendarEvent(appointmentToSync as any);
+        const result = await syncGoogleCalendarEvent(finalResource as any);
 
         if (result.success && result.googleEventId) {
             toast({
@@ -177,6 +193,30 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             });
         }
         setIsSyncing(false);
+    };
+    
+    const handleSendReminder = async () => {
+        if (!resource?.patientEmail || !event?.start) {
+            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede enviar un recordatorio sin un email y una fecha de cita." });
+            return;
+        }
+        setIsSendingReminder(true);
+        const result = await sendAppointmentConfirmationEmail({
+            patientEmail: resource.patientEmail,
+            patientName: resource.patientName,
+            doctorName: resource.doctorName,
+            specialty: resource.specialty,
+            appointmentDate: event.start,
+            consultationType: resource.consultationType,
+            clinicAddress: doctorAddress || 'Dirección no especificada', // Usamos la dirección del estado
+        });
+
+        if (result.success) {
+            toast({ title: "Recordatorio Enviado", description: `Se ha enviado un correo de recordatorio a ${resource.patientName}.`});
+        } else {
+            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error || "No se pudo enviar el correo."});
+        }
+        setIsSendingReminder(false);
     };
 
     const handleCreateProposal = async () => {
@@ -205,7 +245,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
         }
     };
-    
+
     const handleUpdateAppointment = async () => {
         if (!editableResource || !editableResource.id) return;
         const appointmentRef = doc(db, 'appointments', editableResource.id);
@@ -235,7 +275,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
     };
-
+    
     const handleProcessPayment = async (paymentDetails: any) => {
         if (!resource || !resource.id || !resource.patientUid) {
             toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
@@ -291,9 +331,8 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
-    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
+    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(0);
     const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
-    const consultationPrice = resource.consultationPrice || 0;
 
     return (
         <>
@@ -357,7 +396,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                     <Label>Ubicación</Label>
                     <div className="flex items-center text-muted-foreground">
                         <MapPin className="h-4 w-4 mr-2"/>
-                        <p className="capitalize">{resource.clinicAddress || 'No especificada'}</p>
+                        <p>{doctorAddress || 'Cargando dirección...'}</p>
                     </div>
                 </div>
                 <div className="space-y-1">
@@ -391,6 +430,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                  <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
                     <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
                 </Button>
+                <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}>
+                    <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
+                    {isSendingReminder ? 'Enviando...' : 'Recordar Cita'}
+                </Button>
                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
                     {isEditing ? 'Cancelar Edición' : 'Cerrar'}
                 </Button>
@@ -419,7 +462,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </AlertDialog>
             </div>
         </div>
-        {isProcessingPayment && (
+        {isProcessingPayment && resource && (
             <ProcessPaymentForm 
                 appointment={resource}
                 onConfirm={handleProcessPayment}
