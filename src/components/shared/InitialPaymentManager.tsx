@@ -59,7 +59,8 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             if (receipt) {
                 const formData = new FormData();
                 formData.append('receipt', receipt);
-                const uploadResult = await uploadPaymentReceipt(proposal.patientUid, proposal.id, newPaymentRef.id, formData);
+                // LLAMADA A LA SERVER ACTION
+                const uploadResult = await uploadPaymentReceipt(user.uid, proposal.id, newPaymentRef.id, formData);
 
                 if (!uploadResult.success || !uploadResult.url) {
                     throw new Error(uploadResult.error || 'La subida del archivo falló en el servidor.');

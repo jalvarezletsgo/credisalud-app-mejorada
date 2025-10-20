@@ -1,8 +1,6 @@
 'use server';
 
-import { adminStorage } from '@/lib/firebase/admin-config'; // Importar storage ya inicializado
-import type { UploadOptions } from '@google-cloud/storage';
-import { v4 as uuidv4 } from 'uuid'; // Para generar tokens únicos
+import { adminStorage } from '@/lib/firebase/admin-config';
 
 export async function uploadPaymentReceipt(
   userId: string,
@@ -15,37 +13,31 @@ export async function uploadPaymentReceipt(
   if (!file) {
     return { success: false, error: 'No se encontró el archivo en el formulario.' };
   }
-  if (!userId) {
-    return { success: false, error: 'No se proporcionó el ID de usuario.' };
+  if (!userId || !proposalId || !paymentId) {
+    return { success: false, error: 'Faltan IDs para construir la ruta del archivo.' };
   }
 
   try {
     const bucket = adminStorage.bucket();
-    // La ruta coincide con las reglas de seguridad de Storage
     const filePath = `payment_proofs/${userId}/${proposalId}/${paymentId}-${file.name}`;
     
     const fileBuffer = Buffer.from(await file.arrayBuffer());
 
-    const fileUpload = bucket.file(filePath);
-    
-    const downloadToken = uuidv4();
+    // Sube el archivo al bucket
+    await bucket.file(filePath).save(fileBuffer, {
+      metadata: {
+        contentType: file.type,
+      },
+    });
 
-    // Opciones para la subida, incluyendo el token para la URL pública
-    const options: UploadOptions = {
-        metadata: {
-            contentType: file.type,
-            metadata: {
-                firebaseStorageDownloadTokens: downloadToken
-            }
-        },
-    };
+    // Para obtener una URL de descarga firmada (con tiempo de expiración)
+    // Esto es más seguro que hacer los archivos públicos.
+    const [url] = await bucket.file(filePath).getSignedUrl({
+      action: 'read',
+      expires: '03-09-2491', // Una fecha muy lejana en el futuro
+    });
 
-    await fileUpload.save(fileBuffer, options);
-
-    // Construir la URL pública manualmente, que es más fiable en el servidor
-    const downloadURL = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${downloadToken}`;
-
-    return { success: true, url: downloadURL };
+    return { success: true, url: url };
 
   } catch (error) {
     console.error('[Server Action Error] Falló la subida del recibo:', error);
