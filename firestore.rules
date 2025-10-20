@@ -12,7 +12,6 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
     
-    // Función para obtener el rol del usuario que hace la petición
     function getRole(userId) {
         return get(/databases/$(database)/documents/profiles/$(userId)).data.role;
     }
@@ -29,92 +28,81 @@ service cloud.firestore {
         return isAuthenticated() && getRole(request.auth.uid) == 'doctor';
     }
 
-    // Nuevo rol: Asistente de Doctor
     function isAsistente() {
         return isAuthenticated() && getRole(request.auth.uid) == 'asistente_doctor';
     }
 
-    // Un doctor o su asistente pueden gestionar una cita
     function isDoctorOrAsistente() {
         return isDoctor() || isAsistente();
     }
     
-    // --- Colecciones ---
+    // --- Colecciones Públicas ---
 
-    // Perfiles de Usuario
+    match /specialties/{specialtyId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /cities/{cityId} {
+        allow read: if isAuthenticated();
+        allow write: if isAdmin();
+    }
+
+    // --- Colecciones de Usuario ---
+
     match /profiles/{userId} {
-      // Un usuario puede crear su propio perfil. Un admin puede crear perfiles.
+      // Un usuario puede LEER su propio perfil. Roles específicos pueden leer cualquier perfil.
+      allow get: if isOwner(userId) || isAdmin() || isDoctor() || isVendedor();
+      // CUALQUIER usuario autenticado puede LISTAR perfiles (necesario para buscar doctores).
+      allow list: if isAuthenticated();
+
+      // Las reglas de escritura no cambian.
       allow create: if isOwner(userId) || isAdmin();
-      // Un usuario puede leer su propio perfil. Admins, Doctores y Vendedores pueden leer perfiles.
-      allow read: if isOwner(userId) || isAdmin() || isDoctor() || isVendedor();
-      // Un usuario puede actualizar su propio perfil. Un admin puede actualizar cualquier perfil.
       allow update: if isOwner(userId) || isAdmin();
-      // Nadie puede borrar perfiles para mantener la integridad.
       allow delete: if false;
     }
 
-    // Citas
     match /appointments/{appointmentId} {
-      // Pacientes (dueños) o Vendedores pueden crear citas.
       allow create: if isAuthenticated() && (request.resource.data.patientUid == request.auth.uid || isVendedor());
-      
-      // El paciente dueño, el vendedor asignado, doctores/asistentes y admins pueden leer.
       allow read: if isAuthenticated() && 
                     (isOwner(resource.data.patientUid) || 
                      (isVendedor() && resource.data.vendedorUid == request.auth.uid) || 
                      isDoctorOrAsistente() || 
                      isAdmin());
-
-      // Doctores/Asistentes pueden actualizarla (ej: marcar como "atendida", añadir presupuesto).
-      // El paciente puede actualizarla solo para cancelar (lógica a implementar en el frontend).
-      // Admins pueden actualizar todo.
       allow update: if isDoctorOrAsistente() || isAdmin() || isOwner(resource.data.patientUid);
-
-      // Solo los admins pueden borrar citas.
       allow delete: if isAdmin();
     }
 
-    // Propuestas de Tratamiento
     match /proposals/{proposalId} {
-        // La creación la gestionará una Cloud Function (backend), pero damos permiso al admin por si acaso.
         allow create: if isAdmin();
-        
-        // El paciente dueño, el vendedor asignado, doctores/asistentes y admins pueden leer.
         allow read: if isAuthenticated() && 
                       (isOwner(resource.data.patientUid) || 
                        (isVendedor() && resource.data.vendedorUid == request.auth.uid) || 
                        isDoctorOrAsistente() || 
                        isAdmin());
-        
-        // El paciente puede actualizar para aceptar/rechazar. Admins pueden actualizar.
         allow update: if isAdmin() || isOwner(resource.data.patientUid);
-        
         allow delete: if isAdmin();
     }
     
-    // Formalización de Pagos
     match /formalizations/{formalizationId} {
-        // Similar a las propuestas, el flujo lo controla el backend/paciente. Admin tiene acceso.
         allow create: if isOwner(request.resource.data.patientUid) || isAdmin();
         allow read, update, delete: if isAdmin() || isOwner(resource.data.patientUid);
     }
     
-    // Encuestas de Satisfacción
     match /reviews/{reviewId} {
-        // Solo el paciente dueño puede crear una reseña para su cita.
         allow create: if isOwner(request.resource.data.patientUid);
-        // Todos los roles autenticados pueden leer las reseñas.
         allow read: if isAuthenticated();
-        // Las reseñas son inmutables para garantizar la honestidad.
         allow update, delete: if false;
     }
 
-    // [IMPORTANTE] Cola de Correos
-    // Solo el backend (Cloud Functions) puede crear documentos aquí.
-    // Nadie más puede leer, modificar o borrar los correos en la cola.
     match /mail/{mailId} {
       allow read, update, delete: if false;
-      allow create: if request.auth == null; // ¡Solo el backend puede escribir (sin autenticación de usuario)!
+      allow create: if request.auth == null; // Backend
     }
   }
 }
