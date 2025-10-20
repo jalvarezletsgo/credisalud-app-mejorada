@@ -14,8 +14,8 @@ import Image from 'next/image';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { calculateFinancials } from '@/features/finance/services/financialService';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { DollarSign, Upload } from "lucide-react";
+import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
+import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
 
 
 const getStepFromProposal = (proposal: Proposal | null): number => {
@@ -60,134 +60,12 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
     );
 };
 
-// Componente de Gestión de Pagos
-const InitialPaymentManager = ({ proposal }: { proposal: Proposal }) => {
-    const { toast } = useToast();
-    const [payments, setPayments] = useState<Payment[]>([]);
-    const [newPaymentAmount, setNewPaymentAmount] = useState('');
-    const [paymentNotes, setPaymentNotes] = useState('');
-    const [receiptFile, setReceiptFile] = useState<File | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
-    useEffect(() => {
-        if (!proposal?.id) { setLoading(false); return; }
-        const paymentsQuery = query(collection(db, 'proposals', proposal.id, 'payments'), orderBy('createdAt', 'desc'));
-        const unsubscribe = onSnapshot(paymentsQuery, (snapshot) => {
-            setPayments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
-            setLoading(false);
-        });
-        return () => unsubscribe();
-    }, [proposal.id]);
-
-    const { adminFee, initialPayment: { finalAmount: initialPaymentRequired } } = calculateFinancials({
-        doctorBudget: proposal.appointmentBudgetAmount,
-        initialPercent: proposal.doctorMinimumUpfrontPercent,
-        crediPulse: 0,
-    });
-
-    const totalRequired = initialPaymentRequired + adminFee;
-    const totalPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
-    const balance = totalRequired - totalPaid;
-
-    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files?.[0]) setReceiptFile(e.target.files[0]);
-    };
-
-    const handleRegisterPayment = async () => {
-        const amount = parseFloat(newPaymentAmount);
-        if (isNaN(amount) || amount <= 0) {
-            toast({ variant: 'destructive', title: 'Monto inválido' }); return;
-        }
-        if (amount > balance) {
-            toast({ variant: 'destructive', title: 'Monto excede el saldo' }); return;
-        }
-
-        setIsSubmitting(true);
-        try {
-            // TODO: Subir `receiptFile` a Storage y obtener URL
-            const paymentData: Omit<Payment, 'id'> = {
-                amount, createdAt: Timestamp.now(), method: 'manual_admin',
-                notes: paymentNotes, receiptUrl: '',
-            };
-            await addDoc(collection(db, 'proposals', proposal.id, 'payments'), paymentData);
-
-            if ((totalPaid + amount) >= totalRequired) {
-                await updateDoc(doc(db, 'proposals', proposal.id), {
-                    status: 'active', planActivationDate: Timestamp.now(),
-                });
-                toast({ title: '¡Plan Activado!', description: 'El aporte inicial ha sido completado.' });
-            } else {
-                toast({ title: 'Aporte Registrado' });
-            }
-            setNewPaymentAmount(''); setPaymentNotes(''); setReceiptFile(null);
-        } catch (error) {
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo registrar el pago.' });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    return (
-        <div className="space-y-6 mt-6">
-             <div className="p-4 bg-secondary rounded-lg text-center">
-                <p className="text-sm font-medium text-muted-foreground">Aporte al Plan Requerido</p>
-                <p className="text-2xl font-bold">${initialPaymentRequired.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">+ Gastos Admin: ${adminFee.toFixed(2)}</p>
-             </div>
-             <div className="p-4 bg-yellow-50 rounded-lg text-center">
-                <p className="text-sm font-medium text-yellow-800">Saldo Pendiente</p>
-                <p className="text-2xl font-bold text-yellow-800">${balance.toFixed(2)}</p>
-             </div>
-
-            {balance > 0 && (
-                <Card>
-                    <CardHeader><CardTitle>Registrar Nuevo Aporte</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
-                        <Input type="number" placeholder="Monto a aportar" value={newPaymentAmount} onChange={(e) => setNewPaymentAmount(e.target.value)} disabled={isSubmitting} />
-                        <Input type="text" placeholder="Notas o Nro. de Referencia (opcional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} disabled={isSubmitting} />
-                         <div>
-                            <Label htmlFor="receipt-upload" className="block text-sm font-medium text-gray-700 mb-1">Adjuntar Recibo (opcional)</Label>
-                            <Input id="receipt-upload" type="file" onChange={handleFileChange} disabled={isSubmitting} />
-                        </div>
-                    </CardContent>
-                    <CardFooter>
-                         <Button onClick={handleRegisterPayment} disabled={isSubmitting || !newPaymentAmount}>
-                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <DollarSign className="h-4 w-4 mr-2" />}
-                            Registrar Aporte
-                        </Button>
-                    </CardFooter>
-                </Card>
-            )}
-
-            <div>
-                <h3 className="text-lg font-semibold mb-2">Historial de Aportes</h3>
-                <div className="border rounded-lg max-h-72 overflow-y-auto">
-                    <Table>
-                        <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Notas</TableHead><TableHead className="text-right">Monto</TableHead></TableRow></TableHeader>
-                        <TableBody>
-                            {loading ? <TableRow><TableCell colSpan={3} className="text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></TableCell></TableRow>
-                            : payments.length === 0 ? <TableRow><TableCell colSpan={3} className="text-center py-8">No hay aportes.</TableCell></TableRow>
-                            : payments.map(p => (
-                                <TableRow key={p.id}>
-                                    <TableCell>{p.createdAt.toDate().toLocaleDateString('es-VE')}</TableCell>
-                                    <TableCell className="text-xs">{p.notes || '-'}</TableCell>
-                                    <TableCell className="text-right font-medium">${p.amount.toFixed(2)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
-            </div>
-        </div>
-    );
-};
-
 
 export default function MyPlanPage() {
   const { user, userProfile, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
@@ -200,9 +78,24 @@ export default function MyPlanPage() {
     if (authLoading || !user) { if (!user) setLoading(false); return; }
     const q = query(collection(db, 'proposals'), where('patientUid', '==', user.uid), orderBy('createdAt', 'desc'), limit(1));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      setProposal(snapshot.empty ? null : { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as Proposal);
+      const activeProposal = snapshot.empty ? null : { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as Proposal;
+      setProposal(activeProposal);
+
+      // Si tenemos una propuesta, escuchamos sus pagos.
+      if (activeProposal) {
+        const paymentsQuery = query(collection(db, 'proposals', activeProposal.id, 'payments'), orderBy('createdAt', 'asc'));
+        const paymentsUnsubscribe = onSnapshot(paymentsQuery, (paymentSnapshot) => {
+          setPayments(paymentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
+        });
+        // Devolvemos la función para cancelar la suscripción de pagos cuando el componente se desmonte o la propuesta cambie.
+        return () => paymentsUnsubscribe();
+      } else {
+         setPayments([]);
+      }
+
       setLoading(false);
     });
+    // Devolvemos la función para cancelar la suscripción de propuestas.
     return () => unsubscribe();
   }, [user, authLoading]);
   
@@ -366,15 +259,7 @@ export default function MyPlanPage() {
       )}
 
       {(proposal.status === 'active' || proposal.status === 'completed') && (
-        <Card className="text-center">
-            <CardHeader>
-                <CardTitle className="text-green-600">¡Plan de Financiamiento Activo!</CardTitle>
-                <CardDescription>Has completado el pago inicial. El próximo paso es gestionar el calendario de pagos mensuales.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <p className="text-lg font-semibold">Próximamente: Calendario de Pagos</p>
-            </CardContent>
-        </Card>
+        <FinancingProgressBar proposal={proposal} payments={payments} />
       )}
     </div>
   );
