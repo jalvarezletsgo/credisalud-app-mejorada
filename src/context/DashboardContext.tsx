@@ -1,9 +1,8 @@
-
 'use client';
 import { createContext, useContext } from 'react';
 
 // --- Contexto y Hooks ---
-export type Role = 'patient' | 'admin' | 'vendor' | 'doctor' | 'superadmin';
+export type Role = 'patient' | 'admin' | 'vendor' | 'doctor' | 'superadmin' | 'guest' | 'assistant';
 
 export const roleRootPaths: Record<Role, string> = {
     admin: '/dashboard/financial-dashboard',
@@ -11,6 +10,8 @@ export const roleRootPaths: Record<Role, string> = {
     patient: '/dashboard/patient-panel',
     vendor: '/dashboard/vendor-panel',
     doctor: '/dashboard/doctor-panel',
+    guest: '/dashboard', // Default path for guests
+    assistant: '/dashboard', // Default path for assistants
 };
 
 interface DashboardContextType { 

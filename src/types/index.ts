@@ -2,6 +2,9 @@
 
 import { Timestamp } from 'firebase/firestore';
 
+// Define los posibles días de la semana para consistencia
+export type DayOfWeek = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday';
+
 // Define los posibles estados de una cita para consistencia
 export type AppointmentStatus =
   | 'programada'
@@ -60,8 +63,8 @@ export interface DoctorInfo {
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
-isActive: boolean;
-  consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
+  isActive: boolean;
+  consultationDays: DayOfWeek[];
   consultationStartHour: number;
   consultationEndHour: number;
   calendarEmail?: string;
