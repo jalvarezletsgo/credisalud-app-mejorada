@@ -4,9 +4,9 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, Download, Mail, FileText, Scroll, MessageSquareQuote } from 'lucide-react';
+import { Loader2, FileText, Scroll, MessageSquareQuote } from 'lucide-react';
 import { useEffect, useState, UIEvent, ChangeEvent } from 'react';
-import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp, addDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Proposal, Payment } from '@/types';
 import JourneyStepper from '@/components/shared/JourneyStepper';
@@ -182,7 +182,6 @@ export default function MyPlanPage() {
     months: proposal.doctorSuggestedMonths,
   });
 
-
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
       <JourneyStepper currentStep={getStepFromProposal(proposal)} />
@@ -252,16 +251,7 @@ export default function MyPlanPage() {
         </Card>
       )}
 
-      {proposal.status === 'approved' && proposal.contractAcceptedDate && (
-         <Card>
-            <CardHeader>
-                <CardTitle>Paso 2 de 2: Realiza tu Aporte al Plan</CardTitle>
-            </CardHeader>
-            <CardContent>
-                 <InitialPaymentManager proposal={proposal} />
-            </CardContent>
-        </Card>
-      )}
+      {proposal.contractAcceptedDate && <FinancingProgressBar proposal={proposal} payments={payments} />}
       
       {proposal.status === 'negotiation' && (
         <Card className="text-center border-amber-500 bg-amber-50/50">
@@ -274,11 +264,17 @@ export default function MyPlanPage() {
         </Card>
       )}
 
-      {(proposal.status === 'active' || proposal.status === 'completed') && (
-        <FinancingProgressBar proposal={proposal} payments={payments} />
+      {proposal.status === 'approved' && proposal.contractAcceptedDate && (
+         <Card>
+            <CardHeader>
+                <CardTitle>Paso 2 de 2: Realiza tu Aporte al Plan</CardTitle>
+            </CardHeader>
+            <CardContent>
+                 <InitialPaymentManager proposal={proposal} />
+            </CardContent>
+        </Card>
       )}
+
     </div>
   );
 }
-
-    
