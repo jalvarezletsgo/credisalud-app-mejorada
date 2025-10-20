@@ -69,6 +69,7 @@ export default function GlobalCalendarPage() {
         const appointmentEvents = appointmentSnapshot.docs.map(doc => {
             const apt = doc.data() as FirestoreAppointment;
             
+            // DEFENSA: Asegurarse de que la fecha existe y es un Timestamp válido de Firestore.
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {
                 console.warn(`Cita con ID ${doc.id} omitida por fecha inválida o ausente.`);
                 processingErrorOccurred = true;
@@ -76,6 +77,7 @@ export default function GlobalCalendarPage() {
             }
 
             const startDate = apt.appointmentDate.toDate();
+            // DEFENSA: Asegurarse de que la conversión a objeto Date de JS sea válida.
             if (!isValid(startDate)) {
                 console.warn(`Cita con ID ${doc.id} omitida por conversión de fecha inválida.`);
                 processingErrorOccurred = true;
