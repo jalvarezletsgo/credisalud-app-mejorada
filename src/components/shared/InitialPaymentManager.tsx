@@ -24,10 +24,11 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
     const financials = calculateFinancials({
         doctorBudget: proposal.appointmentBudgetAmount,
         initialPercent: proposal.doctorMinimumUpfrontPercent,
-        crediPulse: 0, // No necesitamos el beneficio aquí, solo el cálculo base
+        crediPulse: 0, 
         months: proposal.doctorSuggestedMonths,
     });
     
+    // El total a pagar para activar es la suma de la inicial + los gastos administrativos
     const totalRequiredToActivate = (financials.initialPayment.finalAmount + financials.adminFee);
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -51,6 +52,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 createdAt: Timestamp.now(),
                 method: 'manual_admin',
                 notes: `Registrado por administrador.`,
+                // Aquí iría la lógica para subir el 'receipt' a Firebase Storage y guardar la URL
             });
 
             toast({ title: 'Aporte Registrado', description: 'El nuevo aporte ha sido añadido al plan.' });
@@ -63,7 +65,6 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             setIsProcessing(false);
         }
     };
-
 
     return (
         <Card>
@@ -101,6 +102,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 </div>
             </CardContent>
              <CardFooter>
+                 {/* Footer puede usarse para mostrar un historial de pagos en el futuro */}
             </CardFooter>
         </Card>
     );
