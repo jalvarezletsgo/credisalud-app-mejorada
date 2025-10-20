@@ -5,15 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Loader2, Download, Mail, FileText, Scroll, MessageSquareQuote } from 'lucide-react';
-import { useEffect, useState, UIEvent } from 'react';
-import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { useEffect, useState, UIEvent, ChangeEvent } from 'react';
+import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Proposal } from '@/types';
+import type { Proposal, Payment } from '@/types';
 import JourneyStepper from '@/components/shared/JourneyStepper';
 import Image from 'next/image';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { calculateFinancials } from '@/features/finance/services/financialService';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DollarSign, Upload } from "lucide-react";
+
 
 const getStepFromProposal = (proposal: Proposal | null): number => {
     if (!proposal) return 1;
@@ -57,6 +60,129 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
     );
 };
 
+// Componente de Gestión de Pagos
+const InitialPaymentManager = ({ proposal }: { proposal: Proposal }) => {
+    const { toast } = useToast();
+    const [payments, setPayments] = useState<Payment[]>([]);
+    const [newPaymentAmount, setNewPaymentAmount] = useState('');
+    const [paymentNotes, setPaymentNotes] = useState('');
+    const [receiptFile, setReceiptFile] = useState<File | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (!proposal?.id) { setLoading(false); return; }
+        const paymentsQuery = query(collection(db, 'proposals', proposal.id, 'payments'), orderBy('createdAt', 'desc'));
+        const unsubscribe = onSnapshot(paymentsQuery, (snapshot) => {
+            setPayments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
+            setLoading(false);
+        });
+        return () => unsubscribe();
+    }, [proposal.id]);
+
+    const { adminFee, initialPayment: { finalAmount: initialPaymentRequired } } = calculateFinancials({
+        doctorBudget: proposal.appointmentBudgetAmount,
+        initialPercent: proposal.doctorMinimumUpfrontPercent,
+        crediPulse: 0,
+    });
+
+    const totalRequired = initialPaymentRequired + adminFee;
+    const totalPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    const balance = totalRequired - totalPaid;
+
+    const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files?.[0]) setReceiptFile(e.target.files[0]);
+    };
+
+    const handleRegisterPayment = async () => {
+        const amount = parseFloat(newPaymentAmount);
+        if (isNaN(amount) || amount <= 0) {
+            toast({ variant: 'destructive', title: 'Monto inválido' }); return;
+        }
+        if (amount > balance) {
+            toast({ variant: 'destructive', title: 'Monto excede el saldo' }); return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            // TODO: Subir `receiptFile` a Storage y obtener URL
+            const paymentData: Omit<Payment, 'id'> = {
+                amount, createdAt: Timestamp.now(), method: 'manual_admin',
+                notes: paymentNotes, receiptUrl: '',
+            };
+            await addDoc(collection(db, 'proposals', proposal.id, 'payments'), paymentData);
+
+            if ((totalPaid + amount) >= totalRequired) {
+                await updateDoc(doc(db, 'proposals', proposal.id), {
+                    status: 'active', planActivationDate: Timestamp.now(),
+                });
+                toast({ title: '¡Plan Activado!', description: 'El aporte inicial ha sido completado.' });
+            } else {
+                toast({ title: 'Aporte Registrado' });
+            }
+            setNewPaymentAmount(''); setPaymentNotes(''); setReceiptFile(null);
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo registrar el pago.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <div className="space-y-6 mt-6">
+             <div className="p-4 bg-secondary rounded-lg text-center">
+                <p className="text-sm font-medium text-muted-foreground">Aporte al Plan Requerido</p>
+                <p className="text-2xl font-bold">${initialPaymentRequired.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">+ Gastos Admin: ${adminFee.toFixed(2)}</p>
+             </div>
+             <div className="p-4 bg-yellow-50 rounded-lg text-center">
+                <p className="text-sm font-medium text-yellow-800">Saldo Pendiente</p>
+                <p className="text-2xl font-bold text-yellow-800">${balance.toFixed(2)}</p>
+             </div>
+
+            {balance > 0 && (
+                <Card>
+                    <CardHeader><CardTitle>Registrar Nuevo Aporte</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        <Input type="number" placeholder="Monto a aportar" value={newPaymentAmount} onChange={(e) => setNewPaymentAmount(e.target.value)} disabled={isSubmitting} />
+                        <Input type="text" placeholder="Notas o Nro. de Referencia (opcional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} disabled={isSubmitting} />
+                         <div>
+                            <Label htmlFor="receipt-upload" className="block text-sm font-medium text-gray-700 mb-1">Adjuntar Recibo (opcional)</Label>
+                            <Input id="receipt-upload" type="file" onChange={handleFileChange} disabled={isSubmitting} />
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                         <Button onClick={handleRegisterPayment} disabled={isSubmitting || !newPaymentAmount}>
+                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <DollarSign className="h-4 w-4 mr-2" />}
+                            Registrar Aporte
+                        </Button>
+                    </CardFooter>
+                </Card>
+            )}
+
+            <div>
+                <h3 className="text-lg font-semibold mb-2">Historial de Aportes</h3>
+                <div className="border rounded-lg max-h-72 overflow-y-auto">
+                    <Table>
+                        <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Notas</TableHead><TableHead className="text-right">Monto</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                            {loading ? <TableRow><TableCell colSpan={3} className="text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></TableCell></TableRow>
+                            : payments.length === 0 ? <TableRow><TableCell colSpan={3} className="text-center py-8">No hay aportes.</TableCell></TableRow>
+                            : payments.map(p => (
+                                <TableRow key={p.id}>
+                                    <TableCell>{p.createdAt.toDate().toLocaleDateString('es-VE')}</TableCell>
+                                    <TableCell className="text-xs">{p.notes || '-'}</TableCell>
+                                    <TableCell className="text-right font-medium">${p.amount.toFixed(2)}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 
 export default function MyPlanPage() {
   const { user, userProfile, loading: authLoading } = useAuth();
@@ -66,7 +192,6 @@ export default function MyPlanPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
 
-  // Estados para la contra-oferta
   const [initialOffer, setInitialOffer] = useState('');
   const [monthlyOffer, setMonthlyOffer] = useState('');
 
@@ -160,7 +285,6 @@ export default function MyPlanPage() {
                 <CardDescription>Lee los detalles de tu plan de financiamiento y toma una decisión.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                {/* Resumen del plan */}
                 <div className="p-4 bg-secondary rounded-lg grid grid-cols-2 gap-4">
                     <div className="space-y-1">
                         <p className="text-sm text-muted-foreground">Inicial Sugerida</p>
@@ -172,7 +296,6 @@ export default function MyPlanPage() {
                     </div>
                 </div>
 
-                {/* Sección de Contra-oferta */}
                 <div className="border-t pt-6 space-y-4">
                      <h3 className="font-semibold flex items-center gap-2"><MessageSquareQuote className="h-5 w-5 text-amber-600"/> ¿No estás de acuerdo? Haz una contra-oferta</h3>
                      <div className="grid grid-cols-2 gap-4">
@@ -224,11 +347,9 @@ export default function MyPlanPage() {
          <Card>
             <CardHeader>
                 <CardTitle>Paso 2 de 2: Realiza tu Aporte al Plan</CardTitle>
-                <CardDescription>El equipo administrativo se pondrá en contacto contigo para coordinar el pago del aporte inicial y los gastos administrativos. Una vez confirmados, tu plan será activado.</CardDescription>
             </CardHeader>
-            <CardContent className="text-center">
-                 <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
-                 <p className="mt-4 text-muted-foreground">Esperando confirmación de pagos por parte del administrador...</p>
+            <CardContent>
+                 <InitialPaymentManager proposal={proposal} />
             </CardContent>
         </Card>
       )}
