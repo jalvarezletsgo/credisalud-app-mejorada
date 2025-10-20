@@ -60,7 +60,7 @@ export interface DoctorInfo {
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
-  isActive: boolean;
+isActive: boolean;
   consultationDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
   consultationStartHour: number;
   consultationEndHour: number;
