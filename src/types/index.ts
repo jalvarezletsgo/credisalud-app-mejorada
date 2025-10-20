@@ -59,7 +59,10 @@ export interface DoctorInfo {
   consultationStartHour: number;
   consultationEndHour: number;
   calendarEmail?: string;
-  socialMediaUrl?: string;
+  personalEmail?: string;
+  whatsappNumber?: string;
+  instagramUrl?: string;
+  tiktokUrl?: string;
   maxConsultationsPerDay?: number;
 }
 
@@ -121,13 +124,16 @@ export interface Proposal {
   patientUid: string;
   doctorName?: string;
   specialty?: string;
-  status: 'draft' | 'sent' | 'approved' | 'rejected';
+  status: 'draft' | 'sent' | 'negotiation' | 'approved' | 'rejected';
+  proposalStage: 'draft' | 'sent' | 'negotiation' | 'approved' | 'rejected';
   createdAt: Timestamp;
   appointmentBudgetAmount?: number;
   doctorMinimumUpfrontPercent?: number;
   doctorSuggestedMonths?: number;
   treatmentDescription?: string;
-  ccEmail?: string; // Correo en copia
+  ccEmail?: string;
+  patientInitialOffer?: number;
+  patientMonthlyOffer?: number;
 }
 
 

@@ -55,7 +55,8 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     createdAt: serverTimestamp(),
     doctorName: `${doctor.nombre} ${doctor.apellido}`,
     doctorId: doctor.id,
-    clinicAddress: doctor.doctorInfo.clinicAddress || 'Dirección no especificada', // <-- ¡AQUÍ ESTÁ LA CORRECIÓN!
+    // ¡CORRECCIÓN CLAVE! Guardamos la dirección directamente en la cita.
+    clinicAddress: doctor.doctorInfo?.clinicAddress || 'Dirección no especificada',
     patientEmail: patient.email,
     patientName: patientFullName,
     patientUid: patient.uid,
@@ -104,19 +105,17 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     if (emailResult.success) {
         console.log(`Correo de confirmación enviado para cita ${appointmentRef.id}`);
     } else {
-        // En un caso real, podríamos querer registrar este fallo en algún lugar (ej. logs de errores)
-        // pero no necesariamente detener todo el flujo, ya que la cita SÍ se creó.
         console.warn(`La cita se guardó, pero no se pudo enviar el correo: ${emailResult.error}`);
     }
 
-    // Sincronizar con Google Calendar en segundo plano (no bloquea la respuesta al usuario)
+    // Sincronizar con Google Calendar en segundo plano
     syncGoogleCalendarEvent({
       id: appointmentRef.id,
       patientName: patientFullName,
       doctorName: newAppointmentDataForFirestore.doctorName,
       specialty: newAppointmentDataForFirestore.specialty,
       appointmentDate: newAppointmentDataForFirestore.appointmentDate,
-      clinicAddress: newAppointmentDataForFirestore.clinicAddress, // Pasar dirección a G-Calendar
+      clinicAddress: newAppointmentDataForFirestore.clinicAddress,
     } as any).then(result => {
         if (result.success) console.log(`Sincronización con Google Calendar para cita ${appointmentRef.id} iniciada.`);
         else console.error(`Error en la sincronización con Google Calendar para cita ${appointmentRef.id}:`, result.error);
@@ -126,7 +125,6 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
 
   } catch (error) {
     console.error("Error durante el proceso de creación de la cita:", error);
-    // Relanzamos el error para que la UI pueda manejarlo (ej. mostrar un toast de error)
     throw new Error(error instanceof Error ? error.message : 'No se pudo completar el proceso de agendamiento.');
   }
 }
