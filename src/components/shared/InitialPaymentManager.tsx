@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { db } from '@/lib/firebase/config';
 import { collection, addDoc, onSnapshot, query, orderBy, Timestamp, doc, updateDoc } from 'firebase/firestore';
 import type { Proposal, Payment } from '@/types';
+import { calculateFinancials } from '@/features/finance/services/financialService';
+
 
 interface InitialPaymentManagerProps {
   proposal: Proposal;
@@ -23,7 +25,10 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!proposal || !proposal.id) return; 
+    if (!proposal?.id) {
+        setLoading(false);
+        return;
+    }
     const paymentsQuery = query(collection(db, 'proposals', proposal.id, 'payments'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(paymentsQuery, (snapshot) => {
       const paymentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment));
@@ -31,17 +36,21 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
       setLoading(false);
     }, (error) => {
         console.error("Error en el listener de pagos: ", error);
-        // Aquí es donde el error de índice es capturado. La URL para crearlo aparecerá en la consola del navegador.
         setLoading(false);
     });
     return () => unsubscribe();
   }, [proposal.id]);
 
-  const adminFeePercent = proposal?.adminFeePercent || 15;
-  const finalBudget = proposal?.appointmentBudgetAmount ? proposal.appointmentBudgetAmount * (1 + adminFeePercent / 100) : 0;
-  const upfrontPercent = proposal?.doctorMinimumUpfrontPercent || 50;
-  const initialPaymentRequired = finalBudget * (upfrontPercent / 100);
-  
+  const {
+    finalTotal,
+    adminFee,
+    initialPayment: { finalAmount: initialPaymentRequired },
+  } = calculateFinancials({
+      doctorBudget: proposal.appointmentBudgetAmount,
+      initialPercent: proposal.doctorMinimumUpfrontPercent,
+      // No necesitamos crediPulse aquí porque ya estamos en la fase de pago, la decisión fue tomada.
+  });
+
   const totalPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
   const balance = initialPaymentRequired - totalPaid;
 
@@ -97,7 +106,10 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         <div>
           <div className="space-y-4">
             <div className="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
-              <span className="font-medium">Pago Inicial Requerido</span>
+                <div>
+                    <span className="font-medium">Pago Inicial Requerido</span>
+                    <p className="text-xs text-muted-foreground">+ Gastos Admin (4%): ${adminFee.toFixed(2)}</p>
+                </div>
               <span className="font-bold text-lg">${initialPaymentRequired.toFixed(2)}</span>
             </div>
             <div className="flex justify-between items-center p-4 bg-green-50 rounded-lg">
