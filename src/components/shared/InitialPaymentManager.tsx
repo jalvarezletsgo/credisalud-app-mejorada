@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
-import { useAuth } from '@/context/AuthContext'; // Importar useAuth para obtener el UID
+import { useAuth } from '@/context/AuthContext';
 import { calculateFinancials } from '@/features/finance/services/financialService';
 import { uploadPaymentReceipt } from '@/features/payments/actions';
 
@@ -18,7 +18,7 @@ interface InitialPaymentManagerProps {
 }
 
 export default function InitialPaymentManager({ proposal }: InitialPaymentManagerProps) {
-    const { user } = useAuth(); // Obtener el usuario autenticado
+    const { user } = useAuth();
     const { toast } = useToast();
     const [amount, setAmount] = useState('');
     const [receipt, setReceipt] = useState<File | null>(null);
@@ -59,7 +59,6 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             if (receipt) {
                 const formData = new FormData();
                 formData.append('receipt', receipt);
-                // La Server Action necesita el patientUid para construir la ruta correcta
                 const uploadResult = await uploadPaymentReceipt(proposal.patientUid, proposal.id, newPaymentRef.id, formData);
 
                 if (!uploadResult.success || !uploadResult.url) {
@@ -81,8 +80,9 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             toast({ title: 'Aporte Registrado para Verificación', description: 'Tu pago ha sido enviado y será verificado por un administrador.' });
             setAmount('');
             setReceipt(null);
-            if (document.getElementById('receipt-input')) {
-                (document.getElementById('receipt-input') as HTMLInputElement).value = '';
+            const receiptInput = document.getElementById('receipt-input');
+            if (receiptInput) {
+                (receiptInput as HTMLInputElement).value = '';
             }
 
         } catch (error) {
@@ -115,8 +115,11 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                     <h4 className="font-semibold">Registrar Nuevo Aporte</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                         <div className="space-y-1">
-                            <label htmlFor="amount" className="text-xs">Monto Registrado ($)</label>
-                            <Input id="amount" type="number" placeholder="Ej: 500.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} />
+                            <label htmlFor="amount" className="text-xs">Monto Registrado</label>
+                            <div className="relative">
+                                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input id="amount" type="number" placeholder="1863.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} className="pl-8" />
+                            </div>
                         </div>
                         <div className="space-y-1">
                              <label htmlFor="receipt-input" className="text-xs">Adjuntar Recibo (Opcional)</label>
