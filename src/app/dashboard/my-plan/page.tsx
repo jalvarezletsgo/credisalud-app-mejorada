@@ -74,30 +74,46 @@ export default function MyPlanPage() {
   const [monthlyOffer, setMonthlyOffer] = useState('');
 
 
+  // --- useEffect para obtener la propuesta principal ---
   useEffect(() => {
-    if (authLoading || !user) { if (!user) setLoading(false); return; }
+    if (authLoading) return;
+    if (!user) {
+        setLoading(false);
+        return;
+    }
+
     const q = query(collection(db, 'proposals'), where('patientUid', '==', user.uid), orderBy('createdAt', 'desc'), limit(1));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const activeProposal = snapshot.empty ? null : { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as Proposal;
-      setProposal(activeProposal);
-
-      // Si tenemos una propuesta, escuchamos sus pagos.
-      if (activeProposal) {
-        const paymentsQuery = query(collection(db, 'proposals', activeProposal.id, 'payments'), orderBy('createdAt', 'asc'));
-        const paymentsUnsubscribe = onSnapshot(paymentsQuery, (paymentSnapshot) => {
-          setPayments(paymentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
-        });
-        // Devolvemos la función para cancelar la suscripción de pagos cuando el componente se desmonte o la propuesta cambie.
-        return () => paymentsUnsubscribe();
-      } else {
-         setPayments([]);
-      }
-
-      setLoading(false);
+        if (snapshot.empty) {
+            setProposal(null);
+        } else {
+            setProposal({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as Proposal);
+        }
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching proposal:", error);
+        setLoading(false);
     });
-    // Devolvemos la función para cancelar la suscripción de propuestas.
+
     return () => unsubscribe();
   }, [user, authLoading]);
+
+  // --- useEffect para obtener los pagos de la propuesta encontrada ---
+  useEffect(() => {
+    if (!proposal) {
+        setPayments([]); // Si no hay propuesta, no hay pagos
+        return;
+    }
+
+    const paymentsQuery = query(collection(db, 'proposals', proposal.id, 'payments'), orderBy('createdAt', 'asc'));
+    const unsubscribePayments = onSnapshot(paymentsQuery, (paymentSnapshot) => {
+        setPayments(paymentSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment)));
+    }, (error) => {
+        console.error("Error fetching payments:", error);
+    });
+
+    return () => unsubscribePayments(); // Limpiar la suscripción de pagos
+  }, [proposal]); // Este efecto depende solo de la propuesta
   
   const handleDecision = async (decision: 'approved' | 'rejected' | 'negotiation') => {
     if (!proposal) return;
