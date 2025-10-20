@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import { getAuth, Auth } from "firebase/auth";
 import { getFirestore, Firestore } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
 
 const projectId = 'credisalud-agenda';
 
@@ -45,5 +46,6 @@ function getFirebaseInstances(): FirebaseInstances {
 }
 
 const { app, auth, db } = getFirebaseInstances();
+const storage = getStorage(app);
 
-export { app, auth, db };
+export { app, auth, db, storage };

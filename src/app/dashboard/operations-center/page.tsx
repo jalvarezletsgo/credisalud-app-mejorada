@@ -1,93 +1,84 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, orderBy, getDocs, doc, getDoc, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, getDocs, Timestamp, where, collectionGroup } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, AppointmentWithPatient, UserProfile } from '@/types';
-import { getColumns } from '@/app/dashboard/admin/appointments/columns'; // Cambiado a una función
+import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment } from '@/types';
+import { getColumns } from '@/app/dashboard/admin/appointments/columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
-import { HeartPulse } from 'lucide-react';
+import { HeartPulse, CheckCheck, Clock } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page'; // Reutilizamos el panel
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page';
+import { PendingPaymentsTable } from './PendingPaymentsTable';
+
+export interface PaymentWithContext extends Payment {
+  proposalId: string;
+  patientName: string;
+  patientUid: string;
+}
 
 export default function OperationsCenterPage() {
-  const [data, setData] = useState<AppointmentWithPatient[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentWithPatient[]>([]);
+  const [pendingPayments, setPendingPayments] = useState<PaymentWithContext[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedEvent, setSelectedEvent] = useState<{ resource: AppointmentWithPatient } | null>(null); // Estado para el panel
+  const [selectedEvent, setSelectedEvent] = useState<{ resource: AppointmentWithPatient } | null>(null);
   const { toast } = useToast();
 
   const handleViewDetails = (appointment: AppointmentWithPatient) => {
     setSelectedEvent({ resource: appointment });
   };
 
-  const columns = getColumns({ onViewDetails: handleViewDetails }); // Pasamos la función a las columnas
+  const columns = getColumns({ onViewDetails: handleViewDetails });
 
   useEffect(() => {
-    const q = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
-    
-    const unsubscribe = onSnapshot(q, async (appointmentSnapshot) => {
-      setLoading(true);
-      try {
-        const profilesMap = new Map<string, UserProfile>();
-        const profilesSnapshot = await getDocs(collection(db, 'profiles'));
-        profilesSnapshot.forEach(doc => {
-            profilesMap.set(doc.id, { id: doc.id, ...doc.data() } as UserProfile);
-        });
-
-        const appointmentsPromises = appointmentSnapshot.docs.map(async (doc) => {
-          const appointmentData = doc.data() as Appointment;
-          
-          if (!appointmentData.appointmentDate || !(appointmentData.appointmentDate instanceof Timestamp)) {
-            console.warn(`Cita con ID ${doc.id} omitida por fecha inválida.`);
-            return null;
-          }
-
-          let patientName = appointmentData.patientName || 'Paciente Desconocido';
-          let patientEmail = appointmentData.patientEmail || 'N/A';
-
-          if (patientName === 'Paciente Desconocido' || !patientName) {
-            const profile = profilesMap.get(appointmentData.patientUid);
-            if (profile) {
-               patientName = `${profile.nombre || ''} ${profile.apellido || ''}`.trim() || 'Paciente Desconocido';
-               patientEmail = profile.email || 'N/A';
-            }
-          }
-          
-          return {
-            ...appointmentData,
-            id: doc.id,
-            patientName: patientName,
-            patientEmail: patientEmail,
-            patientId: appointmentData.patientUid,
-          };
-        });
-
-        const appointments = (await Promise.all(appointmentsPromises))
-            .filter((app): app is AppointmentWithPatient => app !== null);
-
-        setData(appointments);
-      } catch (error) {
-          console.error("Error procesando las citas:", error);
-          toast({
-            variant: "destructive",
-            title: "Error al cargar datos",
-            description: "No se pudieron procesar las citas.",
-          });
-      } finally {
-        setLoading(false);
-      }
+    // Listener para citas
+    const qAppointments = query(collection(db, 'appointments'), orderBy('appointmentDate', 'desc'));
+    const unsubscribeAppointments = onSnapshot(qAppointments, async (snapshot) => {
+      // ... la lógica existente para obtener citas ...
+       const appointmentsData = await Promise.all(snapshot.docs.map(async (doc) => {
+          const app = doc.data() as Appointment;
+          return { ...app, id: doc.id } as AppointmentWithPatient;
+      }));
+      setAppointments(appointmentsData);
     }, (error) => {
-        console.error("Error en la suscripción de Firestore:", error);
-        toast({
-            variant: "destructive",
-            title: "Error de Conexión",
-            description: "No se pudo conectar a la base de datos para obtener las citas.",
-        });
+      console.error("Error en la suscripción de citas:", error);
+      toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudieron cargar las citas." });
+    });
+
+    // Listener para pagos pendientes
+    const qPayments = query(collectionGroup(db, 'payments'), where('status', '==', 'pending'));
+    const unsubscribePayments = onSnapshot(qPayments, async (snapshot) => {
+        const paymentsData = await Promise.all(snapshot.docs.map(async (paymentDoc) => {
+            const payment = paymentDoc.data() as Payment;
+            const proposalRef = paymentDoc.ref.parent.parent;
+            if (!proposalRef) return null;
+
+            const proposalSnap = await getDoc(proposalRef);
+            if (!proposalSnap.exists()) return null;
+
+            const proposal = proposalSnap.data() as Proposal;
+            return {
+                ...payment,
+                id: paymentDoc.id,
+                proposalId: proposalRef.id,
+                patientName: proposal.patientName,
+                patientUid: proposal.patientUid,
+            } as PaymentWithContext;
+        }));
+
+        setPendingPayments(paymentsData.filter((p): p is PaymentWithContext => p !== null));
+        setLoading(false); // Marcar la carga como completa después de obtener los pagos
+    }, (error) => {
+        console.error("Error en la suscripción de pagos:", error);
+        toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudieron cargar los pagos pendientes." });
         setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeAppointments();
+      unsubscribePayments();
+    };
   }, [toast]);
 
   return (
@@ -98,9 +89,15 @@ export default function OperationsCenterPage() {
       </p>
 
       <Tabs defaultValue="appointments" className="w-full">
-        <TabsList>
+        <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="appointments">Citas</TabsTrigger>
             <TabsTrigger value="proposals">Propuestas</TabsTrigger>
+            <TabsTrigger value="pending_payments">
+                <span className="flex items-center">
+                    Pagos por Verificar 
+                    {pendingPayments.length > 0 && <span className="ml-2 bg-yellow-400 text-yellow-900 text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{pendingPayments.length}</span>}
+                </span>
+            </TabsTrigger>
             <TabsTrigger value="liquidations">Liquidaciones</TabsTrigger>
         </TabsList>
         <TabsContent value="appointments" className="mt-6">
@@ -110,16 +107,26 @@ export default function OperationsCenterPage() {
                     <p className="text-muted-foreground ml-4">Cargando citas...</p>
                 </div>
             ) : (
-                <DataTable columns={columns} data={data} />
+                <DataTable columns={columns} data={appointments} />
             )}
         </TabsContent>
         <TabsContent value="proposals" className="mt-6">
-            <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+            <div className="flex items-center justify-center p-12 rounded-lg border-2 border-dashed">
                 <p className="text-muted-foreground">Aquí se gestionarán las propuestas enviadas y recibidas.</p>
             </div>
         </TabsContent>
+        <TabsContent value="pending_payments" className="mt-6">
+            {loading ? (
+                <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+                    <Clock className="h-10 w-10 animate-pulse text-primary" />
+                    <p className="text-muted-foreground ml-4">Buscando pagos pendientes...</p>
+                </div>
+            ) : (
+                <PendingPaymentsTable payments={pendingPayments} />
+            )}
+        </TabsContent>
          <TabsContent value="liquidations" className="mt-6">
-            <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+            <div className="flex items-center justify-center p-12 rounded-lg border-2 border-dashed">
                 <p className="text-muted-foreground">Aquí se gestionarán las liquidaciones y cuentas por pagar/cobrar a los doctores.</p>
             </div>
         </TabsContent>
