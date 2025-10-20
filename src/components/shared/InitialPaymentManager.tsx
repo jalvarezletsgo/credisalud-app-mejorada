@@ -1,17 +1,18 @@
 'use client';
 
 import React, { useState, ChangeEvent } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, DollarSign, Upload } from "lucide-react";
 import { useToast } from '@/components/ui/use-toast';
 import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase/config';
+import { db, storage } from '@/lib/firebase/config'; // Import storage
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'; // Import storage functions
 import type { Proposal } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { calculateFinancials } from '@/features/finance/services/financialService';
-import { uploadPaymentReceipt } from '@/features/payments/actions';
+
 
 interface InitialPaymentManagerProps {
     proposal: Proposal;
@@ -57,15 +58,10 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
             let receiptUrl = '';
             if (receipt) {
-                const formData = new FormData();
-                formData.append('receipt', receipt);
-                // LLAMADA A LA SERVER ACTION
-                const uploadResult = await uploadPaymentReceipt(user.uid, proposal.id, newPaymentRef.id, formData);
-
-                if (!uploadResult.success || !uploadResult.url) {
-                    throw new Error(uploadResult.error || 'La subida del archivo falló en el servidor.');
-                }
-                receiptUrl = uploadResult.url;
+                const filePath = `payment_proofs/${user.uid}/${proposal.id}/${newPaymentRef.id}-${receipt.name}`;
+                const storageRef = ref(storage, filePath);
+                const uploadResult = await uploadBytes(storageRef, receipt);
+                receiptUrl = await getDownloadURL(uploadResult.ref);
             }
             
             await setDoc(newPaymentRef, {
@@ -89,7 +85,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         } catch (error) {
             console.error("Error al registrar el pago:", error);
             const errorMessage = error instanceof Error ? error.message : 'No se pudo registrar el aporte.';
-            toast({ variant: 'destructive', title: 'Error', description: errorMessage });
+            toast({ variant: 'destructive', title: 'Error al registrar el pago', description: errorMessage });
         } finally {
             setIsProcessing(false);
         }
@@ -133,9 +129,6 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                     </div>
                 </div>
             </CardContent>
-             <CardFooter>
-                 {/* Footer puede usarse para mostrar un historial de pagos en el futuro */}
-            </CardFooter>
         </Card>
     );
 }
