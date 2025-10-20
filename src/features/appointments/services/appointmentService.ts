@@ -55,8 +55,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     createdAt: serverTimestamp(),
     doctorName: `${doctor.nombre} ${doctor.apellido}`,
     doctorId: doctor.id,
-    // ¡CORRECCIÓN CLAVE! Guardamos la dirección directamente en la cita.
-    clinicAddress: doctor.doctorInfo?.clinicAddress || 'Dirección no especificada',
+    clinicAddress: doctor.doctorInfo?.clinicAddress || 'Dirección no especificada', // Guardado directo
     patientEmail: patient.email,
     patientName: patientFullName,
     patientUid: patient.uid,
@@ -69,7 +68,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
   };
 
   const appointmentsCollection = collection(db, 'appointments');
-  const appointmentRef = doc(appointmentsCollection); // Creamos una referencia sin guardarla aún
+  const appointmentRef = doc(appointmentsCollection);
 
   const profileRef = doc(db, 'profiles', patient.uid);
 
@@ -99,7 +98,7 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
         specialty: newAppointmentDataForFirestore.specialty,
         appointmentDate: newAppointmentDataForFirestore.appointmentDate.toDate(),
         consultationType: newAppointmentDataForFirestore.consultationType,
-        clinicAddress: newAppointmentDataForFirestore.clinicAddress, // Pasar dirección al correo
+        clinicAddress: newAppointmentDataForFirestore.clinicAddress,
     });
     
     if (emailResult.success) {

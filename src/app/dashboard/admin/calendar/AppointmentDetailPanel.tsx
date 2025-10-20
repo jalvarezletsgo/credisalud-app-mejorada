@@ -110,152 +110,190 @@ const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: 
 export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEvent | null, onClose: () => void }) => {
     const router = useRouter();
     const { toast } = useToast();
-    
     const [isEditing, setIsEditing] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
-    const [isSendingReminder, setIsSendingReminder] = useState(false);
-    const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-    
-    // El estado editable ahora es una copia completa del recurso del evento.
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
+    const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     useEffect(() => {
-        if (!event?.resource) return;
-
-        setEditableResource(event.resource);
-        setIsEditing(false); // Resetea el modo edición al cambiar de evento
+        setEditableResource(event?.resource);
+        setIsEditing(false);
 
         const fetchPatientProfile = async () => {
-            if (event.resource.patientUid) {
-                const profileSnap = await getDoc(doc(db, 'profiles', event.resource.patientUid));
-                setPatientProfile(profileSnap.exists() ? profileSnap.data() as UserProfile : null);
+            if (event?.resource?.patientUid) {
+                const uid = event.resource.patientUid;
+                const profileRef = doc(db, 'profiles', uid);
+                const profileSnap = await getDoc(profileRef);
+                if (profileSnap.exists()) {
+                    setPatientProfile(profileSnap.data() as UserProfile);
+                } else {
+                    setPatientProfile(null);
+                }
+            } else {
+                setPatientProfile(null);
             }
         };
 
         fetchPatientProfile();
     }, [event]);
 
+    if (!event || !editableResource) {
+        return null;
+    }
+    
+    const resource = editableResource;
 
     const handleSyncCalendar = async () => {
-        if (!editableResource?.id || !event?.start) {
-            toast({ variant: 'destructive', title: "Datos incompletos" });
+        if (!resource?.id || !event?.start) {
+            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede sincronizar sin un ID de cita y una fecha." });
             return;
         }
-        setIsSyncing(true);
-        // Pasamos el objeto completo, que ya incluye 'clinicAddress'
-        const result = await syncGoogleCalendarEvent(editableResource as any);
 
-        if (result.success) {
-            toast({ title: "Sincronización Exitosa" });
-            if (!editableResource.googleEventId && result.googleEventId) {
-              const appointmentRef = doc(db, 'appointments', editableResource.id);
-              await updateDoc(appointmentRef, { googleEventId: result.googleEventId });
-            }
+        setIsSyncing(true);
+
+        const appointmentToSync = {
+            id: resource.id,
+            patientName: resource.patientName,
+            doctorName: resource.doctorName,
+            specialty: resource.specialty,
+            appointmentDate: event.start,
+            googleEventId: resource.googleEventId,
+        };
+
+        const result = await syncGoogleCalendarEvent(appointmentToSync as any);
+
+        if (result.success && result.googleEventId) {
+            toast({
+                title: "Sincronización Exitosa",
+                description: `La cita ha sido ${resource.googleEventId ? 'actualizada' : 'creada'} en Google Calendar.`,
+            });
+            onClose();
         } else {
-            toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error });
+            toast({
+                variant: 'destructive',
+                title: "Error de Sincronización",
+                description: result.error || "Ocurrió un error inesperado.",
+            });
         }
         setIsSyncing(false);
     };
-    
-    const handleSendReminder = async () => {
-        if (!editableResource?.patientEmail || !event?.start) return;
-        setIsSendingReminder(true);
-        const result = await sendAppointmentConfirmationEmail({
-            patientEmail: editableResource.patientEmail,
-            patientName: editableResource.patientName,
-            doctorName: editableResource.doctorName,
-            specialty: editableResource.specialty,
-            appointmentDate: event.start,
-            consultationType: editableResource.consultationType,
-            clinicAddress: editableResource.clinicAddress, // Usamos el campo directamente
-        });
-        toast({ title: result.success ? "Recordatorio Enviado" : "Error al Enviar", description: result.error, variant: result.success ? 'default' : 'destructive'});
-        setIsSendingReminder(false);
-    };
 
     const handleCreateProposal = async () => {
-        if (!editableResource?.id) return;
+        if (!resource.id) {
+             toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
+             return;
+        }
         try {
-            const { id, patientUid, doctorName, patientName, specialty } = editableResource;
-            const proposalData = {
-                appointmentId: id, patientUid, doctorName, status: 'draft',
-                createdAt: Timestamp.now(), patientName, specialty,
+            const proposalData: { [key: string]: any } = {
+                appointmentId: resource.id,
+                patientUid: resource.patientUid,
+                doctorName: resource.doctorName,
+                status: 'draft',
+                createdAt: Timestamp.now(),
             };
+
+            if (resource.patientName) proposalData.patientName = resource.patientName;
+            if (resource.specialty) proposalData.specialty = resource.specialty;
+            
             const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
-            toast({ title: "Propuesta creada", description: "Redirigiendo..." });
+
+            toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
         } catch (error) {
+            console.error("Error al crear la propuesta:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
         }
     };
-
+    
     const handleUpdateAppointment = async () => {
-        if (!editableResource?.id) return;
-        const { id, patientName, doctorName, specialty } = editableResource;
+        if (!editableResource || !editableResource.id) return;
+        const appointmentRef = doc(db, 'appointments', editableResource.id);
         try {
-            await updateDoc(doc(db, 'appointments', id), { patientName, doctorName, specialty });
-            toast({ title: "Cita Actualizada" });
+            await updateDoc(appointmentRef, {
+                patientName: editableResource.patientName,
+                doctorName: editableResource.doctorName,
+                specialty: editableResource.specialty
+            });
+            toast({ title: "Cita Actualizada", description: "Los detalles de la cita se han guardado." });
             setIsEditing(false);
+            onClose();
         } catch (error) {
-            toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar." });
+            console.error("Error al actualizar la cita:", error);
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar la cita." });
         }
     };
 
     const handleDeleteAppointment = async () => {
-        if (!editableResource?.id) return;
+        if (!resource.id) return;
         try {
-            await deleteDoc(doc(db, 'appointments', editableResource.id));
-            toast({ title: "Cita Eliminada" });
+            await deleteDoc(doc(db, 'appointments', resource.id));
+            toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
             onClose();
         } catch (error) {
-            toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar." });
+            console.error("Error al eliminar la cita:", error);
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
     };
-    
+
     const handleProcessPayment = async (paymentDetails: any) => {
-        if (!editableResource?.id || !editableResource.patientUid) return;
+        if (!resource || !resource.id || !resource.patientUid) {
+            toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
+            return;
+        }
+
+        const appointmentRef = doc(db, 'appointments', resource.id);
+        const profileRef = doc(db, 'profiles', resource.patientUid);
+
         try {
             await runTransaction(db, async (transaction) => {
-                const profileRef = doc(db, 'profiles', editableResource!.patientUid);
                 const profileDoc = await transaction.get(profileRef);
-                if (!profileDoc.exists()) throw new Error("Perfil de paciente no encontrado.");
+                if (!profileDoc.exists()) {
+                    throw new Error("El perfil del paciente no fue encontrado.");
+                }
+                const profileData = profileDoc.data();
+                const currentPulse = (profileData.crediPulse || 0) as number;
                 
-                transaction.update(doc(db, 'appointments', editableResource!.id), { 
-                    status: 'completada', ...paymentDetails, paidAt: Timestamp.now()
+                transaction.update(appointmentRef, { 
+                    status: 'completada',
+                    paymentMethod: paymentDetails.paymentMethod,
+                    exchangeRate: paymentDetails.exchangeRate,
+                    paymentNotes: paymentDetails.notes,
+                    paidAt: Timestamp.now(),
                 });
-                transaction.update(profileRef, { crediPulse: (profileDoc.data().crediPulse || 0) + 15 });
+                transaction.update(profileRef, { crediPulse: currentPulse + 15 });
             });
-            toast({ title: "Pago Procesado" });
+
+            toast({ title: "Pago Procesado", description: "La cita se marcó como completada y la información de pago fue guardada." });
             setIsProcessingPayment(false);
             onClose();
         } catch (error: any) {
-            toast({ variant: 'destructive', title: "Error en transacción", description: error.message });
+            console.error("Error al procesar el pago:", error);
+            toast({ variant: 'destructive', title: "Error en la transacción", description: error.message || "No se pudo registrar el pago." });
+            setIsProcessingPayment(false);
         }
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        setEditableResource(prev => prev ? ({ ...prev, [name]: value }) : prev);
+        setEditableResource(prev => {
+            if (!prev) return prev;
+            return { ...prev, [name]: value };
+        });
     };
     
     const handleCopyCode = (code: string | undefined) => {
         if (code) {
           navigator.clipboard.writeText(code);
-          toast({title: '¡Copiado!'});
+          toast({title: '¡Copiado!', description: 'El código de referido ha sido copiado.'});
         }
     };
 
-    if (!editableResource) {
-        return null;
-    }
-    
-    const { patientName, doctorName, specialty, status, appointmentDate, consultationType, id, googleEventId, clinicAddress } = editableResource;
-    const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : patientName;
-    const translatedStatus = statusTranslations[status] || status;
-    const startDate = appointmentDate instanceof Timestamp ? appointmentDate.toDate() : new Date(0);
-    const canProcessPayment = ['clinic_payment_pending', 'confirmada'].includes(status);
-    const anyActionInProgress = isSyncing || isSendingReminder || isProcessingPayment;
+    const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
+    const translatedStatus = statusTranslations[resource.status] || resource.status;
+    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
+    const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
+    const consultationPrice = resource.consultationPrice || 0;
 
     return (
         <>
@@ -263,40 +301,131 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold">Detalles de la Cita</h2>
                 {!isEditing ? (
-                    <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}><Pencil className="h-4 w-4 mr-2" />Editar</Button>
+                    <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                        <Pencil className="h-4 w-4 mr-2" />
+                        Editar
+                    </Button>
                 ) : (
-                    <Button variant="default" size="sm" onClick={handleUpdateAppointment}><Save className="h-4 w-4 mr-2" />Guardar</Button>
+                     <Button variant="default" size="sm" onClick={handleUpdateAppointment}>
+                        <Save className="h-4 w-4 mr-2" />
+                        Guardar Cambios
+                    </Button>
                 )}
             </div>
 
             <div className="flex-grow space-y-4 overflow-y-auto pr-2">
-                 <div className="space-y-1"><Label>Paciente</Label>{isEditing ? <Input name="patientName" value={patientName || ''} onChange={handleInputChange} /> : <p className="text-muted-foreground">{patientFullName}</p>}</div>
-                 <div className="space-y-1"><Label>Doctor</Label>{isEditing ? <Input name="doctorName" value={doctorName || ''} onChange={handleInputChange} /> : <p className="text-muted-foreground">{doctorName}</p>}</div>
-                 <div className="space-y-1"><Label>Especialidad</Label>{isEditing ? <Input name="specialty" value={specialty || ''} onChange={handleInputChange} /> : <p className="text-muted-foreground">{specialty}</p>}</div>
-                 <div className="space-y-1"><Label>Estado</Label><p className="text-muted-foreground capitalize">{translatedStatus}</p></div>
-                 <div className="space-y-1"><Label>Fecha</Label><p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p></div>
-                 <div className="space-y-1"><Label>Tipo</Label><p className="flex items-center text-muted-foreground"><Briefcase className="h-4 w-4 mr-2"/>{consultationType || 'N/A'}</p></div>
-                 <div className="space-y-1"><Label>Ubicación</Label><p className="flex items-center text-muted-foreground"><MapPin className="h-4 w-4 mr-2"/>{clinicAddress || 'No especificada'}</p></div>
-                 <div className="space-y-1"><Label>ID de Cita</Label><p className="flex items-center text-muted-foreground"><Hash className="h-4 w-4 mr-2"/>{id}</p></div>
-                 {patientProfile?.referralCode && <div className="space-y-1"><Label>ADN Cliente</Label><div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary"><p className="font-mono text-sm font-bold text-primary tracking-widest">{patientProfile.referralCode}</p><Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}><Copy className="h-4 w-4" /></Button></div></div>}
+                 <div className="space-y-1">
+                    <Label htmlFor="patientName">Paciente</Label>
+                    {isEditing ? (
+                        <Input id="patientName" name="patientName" value={ editableResource?.patientName || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{patientFullName || 'Cargando...'}</p>
+                    )}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="doctorName">Doctor</Label>
+                    {isEditing ? (
+                        <Input id="doctorName" name="doctorName" value={editableResource?.doctorName || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{resource.doctorName}</p>
+                    )}
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor="specialty">Especialidad</Label>
+                     {isEditing ? (
+                        <Input id="specialty" name="specialty" value={editableResource?.specialty || ''} onChange={handleInputChange} />
+                    ) : (
+                        <p className="text-muted-foreground">{resource.specialty || 'No especificada'}</p>
+                    )}
+                </div>
+                 <div className="space-y-1">
+                    <Label>Estado</Label>
+                    <p className="text-muted-foreground capitalize">{translatedStatus}</p>
+                </div>
+                <div className="space-y-1">
+                    <Label>Fecha</Label>
+                    <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+                </div>
+                <div className="space-y-1">
+                    <Label>Tipo de Consulta</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <Briefcase className="h-4 w-4 mr-2"/>
+                        <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
+                    </div>
+                </div>
+                <div className="space-y-1">
+                    <Label>Ubicación</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <MapPin className="h-4 w-4 mr-2"/>
+                        <p className="capitalize">{resource.clinicAddress || 'No especificada'}</p>
+                    </div>
+                </div>
+                <div className="space-y-1">
+                    <Label>ID de Cita</Label>
+                    <div className="flex items-center text-muted-foreground">
+                        <Hash className="h-4 w-4 mr-2"/>
+                        <p className="font-mono text-xs">{resource.id}</p>
+                    </div>
+                </div>
+                <div className="space-y-1">
+                    <Label>ADN Cliente (Referido)</Label>
+                    <div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary">
+                        <p className="font-mono text-sm font-bold text-primary tracking-widest">{patientProfile?.referralCode || 'Cargando...'}</p>
+                        <Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}>
+                            <Copy className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                 {canProcessPayment && <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || anyActionInProgress} onClick={() => setIsProcessingPayment(true)}><DollarSign className="h-4 w-4 mr-2" /> Procesar Pago</Button>}
-                 <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || anyActionInProgress}><RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />{isSyncing ? 'Sincronizando...' : (googleEventId ? 'Refrescar Google' : 'Crear en Google')}</Button>
-                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || anyActionInProgress}><FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto</Button>
-                 <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || anyActionInProgress}><Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />{isSendingReminder ? 'Enviando...' : 'Recordar Cita'}</Button>
-                 <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>{isEditing ? 'Cancelar Edición' : 'Cerrar'}</Button>
+                 {canProcessPayment && (
+                     <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing} onClick={() => setIsProcessingPayment(true)}>
+                        <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
+                    </Button>
+                 )}
+                 <Button className="w-full" onClick={handleSyncCalendar} disabled={isEditing || isSyncing}>
+                    <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                    {isSyncing ? 'Sincronizando...' : (resource.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
+                </Button>
+                 <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
+                    <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => { setIsEditing(false); onClose(); }}>
+                    {isEditing ? 'Cancelar Edición' : 'Cerrar'}
+                </Button>
                 <AlertDialog>
-                    <AlertDialogTrigger asChild><Button variant="destructive" className="w-full" disabled={isEditing || anyActionInProgress}><Trash2 className="h-4 w-4 mr-2" />Eliminar Cita</Button></AlertDialogTrigger>
+                    <AlertDialogTrigger asChild>
+                         <Button variant="destructive" className="w-full" disabled={isEditing || isSyncing}>
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Eliminar Cita
+                        </Button>
+                    </AlertDialogTrigger>
                     <AlertDialogContent>
-                        <AlertDialogHeader><AlertDialogTitle>¿Estás seguro?</AlertDialogTitle><AlertDialogDescription>Esta acción es permanente y no se puede deshacer.</AlertDialogDescription></AlertDialogHeader>
-                        <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeleteAppointment} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction></AlertDialogFooter>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Esta acción es permanente y no se puede deshacer. La cita se eliminará
+                                de la base de datos para siempre.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleDeleteAppointment} className="bg-destructive hover:bg-destructive/90">
+                                Sí, eliminar cita
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
             </div>
         </div>
-        {isProcessingPayment && editableResource && <ProcessPaymentForm appointment={editableResource} onConfirm={handleProcessPayment} onClose={() => setIsProcessingPayment(false)} />}
+        {isProcessingPayment && (
+            <ProcessPaymentForm 
+                appointment={resource}
+                onConfirm={handleProcessPayment}
+                onClose={() => setIsProcessingPayment(false)}
+            />
+        )}
         </>
     );
 };
