@@ -336,8 +336,6 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
     const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(0);
-    const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
-    const canSendFeedback = resource.status === 'completada' || resource.status === 'confirmada';
 
     return (
         <>
@@ -423,17 +421,13 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             </div>
 
             <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                 {canProcessPayment && (
-                     <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing} onClick={() => setIsProcessingPayment(true)}>
-                        <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
-                    </Button>
-                 )}
-                 {canSendFeedback && (
-                    <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}>
-                        <Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />
-                        {isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}
-                    </Button>
-                 )}
+                 <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing || isSyncing} onClick={() => setIsProcessingPayment(true)}>
+                    <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
+                </Button>
+                <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}>
+                    <Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />
+                    {isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}
+                </Button>
                  <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
                     <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
                 </Button>
