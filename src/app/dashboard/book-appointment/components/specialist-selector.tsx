@@ -6,8 +6,9 @@ import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
 
 // Services and Types for real data fetching
 import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
-import { getDoctorsBySpecialty, DoctorProfile } from '@/features/doctors/services/doctorService';
-import { SpecialtySlug } from '@/features/specialties/services/specialtyService';
+// AHORA IMPORTAMOS LA SERVER ACTION
+import { getDoctorsBySpecialtyForClient, DoctorProfileForClient } from '@/features/doctors/actions';
+import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 interface SpecialistSelectorProps {
   onSelectionChange: (selection: { specialtyId: string | null; cityId: string | null; consultationType: string | null }) => void;
@@ -16,19 +17,15 @@ interface SpecialistSelectorProps {
 export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProps) => {
   const [consultationType, setConsultationType] = useState<string | null>(null);
   
-  // State for data from Firestore
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   
-  // State for user's current selection
   const [selectedSpecialty, setSelectedSpecialty] = useState<string | null>(null);
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
 
-  // Loading states for better UX
   const [isLoadingSpecialties, setIsLoadingSpecialties] = useState(true);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
 
-  // 1. Fetch all specialties when the component first loads
   useEffect(() => {
     const fetchSpecialties = async () => {
       try {
@@ -44,28 +41,26 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
     fetchSpecialties();
   }, []);
   
-  // 2. Notify the parent page of any selection change
   useEffect(() => {
     onSelectionChange({ specialtyId: selectedSpecialty, cityId: selectedCity, consultationType });
   }, [selectedSpecialty, selectedCity, consultationType, onSelectionChange]);
 
-  // 3. Handle specialty selection to fetch relevant cities
   const handleSpecialtyChange = async (specialtySlug: string) => {
     setSelectedSpecialty(specialtySlug);
-    setSelectedCity(null); // Reset city
-    setAvailableCities([]); // Clear old city list
+    setSelectedCity(null);
+    setAvailableCities([]);
     
     if (!specialtySlug) return;
 
     try {
       setIsLoadingCities(true);
-      const { doctors } = await getDoctorsBySpecialty(specialtySlug as SpecialtySlug);
+      // LLAMADA A LA SERVER ACTION
+      const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
-      // 4. Extract unique city names from the list of doctors
       const citySet = new Set<string>();
-      doctors.forEach((doctor: DoctorProfile) => {
-        // CORRECCIÓN: Usar doctor.city del nivel superior
-        if (doctor.city) {
+      doctors.forEach((doctor: DoctorProfileForClient) => {
+        // Leemos el campo 'city' que la Server Action preparó para nosotros
+        if (doctor.city && doctor.city !== 'N/A') {
           citySet.add(doctor.city);
         }
       });
@@ -73,7 +68,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       setAvailableCities(Array.from(citySet));
 
     } catch (error) {
-      console.error(`Failed to fetch doctors for specialty ${specialtySlug}:`, error);
+      console.error(`Failed to fetch doctors via Server Action for ${specialtySlug}:`, error);
     } finally {
       setIsLoadingCities(false);
     }
@@ -89,7 +84,6 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
 
   return (
     <div className="space-y-6">
-        {/* --- PASO 1: TIPO DE CONSULTA --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">1. Elige tu tipo de consulta</h3>
             <Select onValueChange={handleConsultationTypeChange} value={consultationType || ''}>
@@ -103,7 +97,6 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
             </Select>
         </div>
 
-        {/* --- PASO 2: ESPECIALISTA Y CIUDAD --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">2. Selecciona tu especialista</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
