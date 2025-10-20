@@ -170,4 +170,5 @@ export interface Payment {
   method: 'stripe' | 'zelle' | 'cash' | 'transfer' | 'manual_admin';
   transactionId?: string;
   notes?: string;
+  receiptUrl?: string; // URL del comprobante de pago
 }

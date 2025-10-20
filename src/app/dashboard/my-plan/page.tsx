@@ -11,7 +11,6 @@ import { db } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
 import JourneyStepper from '@/components/shared/JourneyStepper';
 import Image from 'next/image';
-import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { calculateFinancials } from '@/features/finance/services/financialService';
@@ -19,9 +18,10 @@ import { calculateFinancials } from '@/features/finance/services/financialServic
 const getStepFromProposal = (proposal: Proposal | null): number => {
     if (!proposal) return 1;
     if (proposal.status === 'active' || proposal.status === 'completed') return 4;
-    if (proposal.status === 'approved' && proposal.contractAcceptedDate) return 3; // Todavía en formalización
-    if (proposal.status === 'approved') return 3;
-    return 2;
+    // Si el contrato está aceptado, ya estamos en el paso 3, independientemente del pago
+    if (proposal.contractAcceptedDate || proposal.status === 'approved') return 3; 
+    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'draft') return 2;
+    return 1;
 };
 
 const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patientName: string }) => {
@@ -117,6 +117,21 @@ export default function MyPlanPage() {
     }
   };
 
+  const handleAcceptContract = async () => {
+    if (!proposal) return;
+    setIsProcessing(true);
+    try {
+        await updateDoc(doc(db, 'proposals', proposal.id), {
+            contractAcceptedDate: Timestamp.now(),
+        });
+        toast({ title: 'Contrato Aceptado', description: 'Ahora puedes proceder a realizar el aporte inicial.' });
+    } catch(error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'No se pudo guardar tu aceptación.' });
+    } finally {
+        setIsProcessing(false);
+    }
+  }
+
 
   const handleScroll = (event: UIEvent<HTMLDivElement>) => {
     const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
@@ -197,7 +212,7 @@ export default function MyPlanPage() {
                 )}
             </CardContent>
             <CardFooter>
-                <Button onClick={() => handleDecision('approved')} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
+                <Button onClick={handleAcceptContract} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
                     {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
                     He leído y acepto los términos
                 </Button>
@@ -206,7 +221,16 @@ export default function MyPlanPage() {
       )}
 
       {proposal.status === 'approved' && proposal.contractAcceptedDate && (
-        <InitialPaymentManager proposal={proposal} />
+         <Card>
+            <CardHeader>
+                <CardTitle>Paso 2 de 2: Realiza tu Aporte al Plan</CardTitle>
+                <CardDescription>El equipo administrativo se pondrá en contacto contigo para coordinar el pago del aporte inicial y los gastos administrativos. Una vez confirmados, tu plan será activado.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-center">
+                 <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
+                 <p className="mt-4 text-muted-foreground">Esperando confirmación de pagos por parte del administrador...</p>
+            </CardContent>
+        </Card>
       )}
       
       {proposal.status === 'negotiation' && (
