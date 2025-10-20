@@ -133,14 +133,14 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
                 
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
                     <h3 style="margin-top:0; color: #34495e;">1. ¿Asististe a tu cita?</h3>
-                    <a href="${BASE_URL}/api/feedback?attended=yes&token=${attendedYesToken}" style="display: inline-block; background-color: #27ae60; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">Sí, asistí</a>
-                    <a href="${BASE_URL}/api/feedback?attended=no&token=${attendedNoToken}" style="display: inline-block; background-color: #c0392b; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">No asistí</a>
+                    <a href="${BASE_URL}/api/feedback?token=${attendedYesToken}" style="display: inline-block; background-color: #27ae60; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">Sí, asistí</a>
+                    <a href="${BASE_URL}/api/feedback?token=${attendedNoToken}" style="display: inline-block; background-color: #c0392b; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">No asistí</a>
                 </div>
 
                 <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
                     <h3 style="margin-top:0; color: #34495e;">2. ¿Cómo valorarías la atención del doctor/a?</h3>
                     <div style="font-size: 32px; letter-spacing: 5px;">
-                        ${ratingTokens.map((token, i) => `<a href="${BASE_URL}/api/feedback?rating=${i + 1}&token=${token}" style="text-decoration: none;">⭐</a>`).join(' ')}
+                        ${ratingTokens.map((token, i) => `<a href="${BASE_URL}/api/feedback?token=${token}" style="text-decoration: none;">⭐</a>`).join(' ')}
                     </div>
                 </div>
 
