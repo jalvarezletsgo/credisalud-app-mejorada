@@ -392,7 +392,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                         <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
                     </div>
                 </div>
-                <div className="space-y-1">
+                 <div className="space-y-1">
                     <Label>Ubicación</Label>
                     <div className="flex items-center text-muted-foreground">
                         <MapPin className="h-4 w-4 mr-2"/>
@@ -430,7 +430,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                  <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing || isSyncing}>
                     <FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto
                 </Button>
-                <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}>
+                 <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}>
                     <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
                     {isSendingReminder ? 'Enviando...' : 'Recordar Cita'}
                 </Button>
