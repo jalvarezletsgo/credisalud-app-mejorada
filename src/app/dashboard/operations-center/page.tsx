@@ -9,7 +9,7 @@ import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
 import { HeartPulse, Eye } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AppointmentDetailPanel } from '@/app/dashboard/admin/calendar/page';
+import { AppointmentDetailPanel, CalendarEvent } from '@/app/dashboard/admin/calendar/AppointmentDetailPanel';
 import { useRouter } from 'next/navigation';
 import { ColumnDef } from '@tanstack/react-table';
 import { Button } from '@/components/ui/button';
@@ -89,13 +89,19 @@ export default function OperationsCenterPage() {
   const [appointments, setAppointments] = useState<AppointmentWithPatient[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedAppointment, setSelectedAppointment] = useState<{ resource: AppointmentWithPatient } | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<CalendarEvent | null>(null);
   const { toast } = useToast();
   const router = useRouter();
 
   // --- Handlers ---
   const handleViewAppointmentDetails = (appointment: AppointmentWithPatient) => {
-    setSelectedAppointment({ resource: appointment });
+    const event: CalendarEvent = {
+        title: `${appointment.patientName} ${appointment.patientLastName}`,
+        start: appointment.appointmentDate.toDate(),
+        end: new Date(appointment.appointmentDate.toDate().getTime() + 60 * 60 * 1000), // Asumimos 1 hora de duración
+        resource: { ...appointment, type: 'firestore' },
+    };
+    setSelectedAppointment(event);
   };
   
   const handleViewProposalDetails = (proposalId: string) => {
@@ -198,12 +204,7 @@ export default function OperationsCenterPage() {
       
       {selectedAppointment && (
         <AppointmentDetailPanel 
-          event={{
-            ...selectedAppointment,
-            start: selectedAppointment.resource.appointmentDate instanceof Timestamp ? selectedAppointment.resource.appointmentDate.toDate() : new Date(selectedAppointment.resource.appointmentDate),
-            end: new Date(),
-            title: selectedAppointment.resource.patientName
-          }}
+          event={selectedAppointment}
           onClose={() => setSelectedAppointment(null)} 
         />
       )}

@@ -4,7 +4,7 @@ import {
   getSpecialtyBySlug as getSpecialtyNameBySlug,
   type SpecialtySlug 
 } from '@/features/specialties/services/specialtyService';
-import type { UserProfile, DoctorInfo } from '@/types';
+import type { UserProfile, DoctorInfo, DayOfWeek } from '@/types';
 
 // --- Tipos de Datos (Reflejo de Firestore) ---
 // Usamos la interfaz unificada de 'types' y la extendemos si es necesario
@@ -18,6 +18,28 @@ export interface DoctorProfile extends UserProfile {
 interface DoctorsBySpecialtyResponse {
   specialtyName: string | null;
   doctors: DoctorProfile[];
+}
+
+/**
+ * Normaliza la información del doctor, asegurando que todos los campos requeridos tengan un valor por defecto.
+ */
+function normalizeDoctorInfo(doctorInfo: Partial<DoctorInfo> | undefined): DoctorInfo {
+    const defaults: DoctorInfo = {
+        specialty: '',
+        medicalLicense: '',
+        consultationPrice: 0,
+        clinicAddress: '',
+        isActive: false,
+        consultationDays: [],
+        consultationStartHour: 9, // 9 AM
+        consultationEndHour: 17, // 5 PM
+    };
+
+    return {
+        ...defaults,
+        ...doctorInfo,
+        consultationPrice: Number(doctorInfo?.consultationPrice) || 0,
+    };
 }
 
 /**
@@ -52,13 +74,10 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       const data = docSnapshot.data() as UserProfile;
       
       return {
-        ...data,
+        ...(data as Omit<UserProfile, 'doctorInfo'>),
         id: docSnapshot.id,
         role: 'doctor',
-        doctorInfo: {
-            ...data.doctorInfo,
-            consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
-        },
+        doctorInfo: normalizeDoctorInfo(data.doctorInfo),
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
       } as DoctorProfile;
     });
@@ -92,13 +111,10 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
     const data = docSnap.data() as UserProfile;
     
     const doctor: DoctorProfile = {
-      ...data,
+      ...(data as Omit<UserProfile, 'doctorInfo'>),
       id: docSnap.id,
       role: 'doctor',
-      doctorInfo: {
-          ...data.doctorInfo,
-          consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
-      },
+      doctorInfo: normalizeDoctorInfo(data.doctorInfo),
       imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnap.id}/128/128`,
     };
 

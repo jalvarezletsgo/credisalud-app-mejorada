@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition, useEffect } from 'react';
-import { UserProfile, Appointment, DoctorInfo } from '@/types';
+import { UserProfile, Appointment, DoctorInfo, DayOfWeek } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter, SheetClose } from '@/components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -32,13 +32,14 @@ const getInitials = (name: string, lastName: string) => {
   return `${nameInitial}${lastNameInitial}`.toUpperCase();
 };
 
-const WeekdaySelector = ({ selectedDays, onDayToggle, disabled }: { selectedDays: string[], onDayToggle: (day: string) => void, disabled?: boolean }) => {
-    const weekdays = [
-        { id: 'monday', label: 'L' }, { id: 'tuesday', label: 'M' }, { id: 'wednesday', label: 'X' },
-        { id: 'thursday', label: 'J' }, { id: 'friday', label: 'V' }, { id: 'saturday', label: 'S' },
-        { id: 'sunday', label: 'D' }
-    ];
+const weekdays = [
+    { id: 'monday', label: 'L' }, { id: 'tuesday', label: 'M' }, { id: 'wednesday', label: 'X' },
+    { id: 'thursday', label: 'J' }, { id: 'friday', label: 'V' }, { id: 'saturday', label: 'S' },
+    { id: 'sunday', label: 'D' }
+] as const; // Use as const for stricter typing
 
+
+const WeekdaySelector = ({ selectedDays, onDayToggle, disabled }: { selectedDays: readonly DayOfWeek[], onDayToggle: (day: DayOfWeek) => void, disabled?: boolean }) => {
     return (
         <div className="flex justify-center gap-1">
             {weekdays.map(day => (
@@ -179,10 +180,10 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     setEditedUser(prev => ({...prev, doctorInfo: { ...prev.doctorInfo, [name]: checked }}));
   };
 
-   const handleDayToggle = (day: string) => {
+   const handleDayToggle = (day: DayOfWeek) => {
     setEditedUser(prev => {
         const currentDays = prev.doctorInfo?.consultationDays || [];
-        const newDays = currentDays.includes(day as any)
+        const newDays = currentDays.includes(day)
             ? currentDays.filter(d => d !== day)
             : [...currentDays, day];
         return { ...prev, doctorInfo: { ...prev.doctorInfo, consultationDays: newDays } };
@@ -375,7 +376,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                                    <div className="space-y-1"><Label htmlFor="consultationStartHour">Hora Inicio (24h)</Label><Input type="number" id="consultationStartHour" name="consultationStartHour" value={editedUser.doctorInfo?.consultationStartHour || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
                                    <div className="space-y-1"><Label htmlFor="consultationEndHour">Hora Fin (24h)</Label><Input type="number" id="consultationEndHour" name="consultationEndHour" value={editedUser.doctorInfo?.consultationEndHour || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
                                 </div>
-                                <div className="space-y-2"><Label>Días de Consulta</Label><WeekdaySelector selectedDays={editedUser.doctorInfo?.consultationDays || []} onDayToggle={handleDayToggle} disabled={!isEditing || isPending} /></div>
+                                <div className="space-y-2"><Label>Días de Consulta</Label><WeekdaySelector selectedDays={(editedUser.doctorInfo?.consultationDays as DayOfWeek[] | undefined) || []} onDayToggle={handleDayToggle} disabled={!isEditing || isPending} /></div>
                             </CardContent>
                         </Card>
                     </TabsContent>

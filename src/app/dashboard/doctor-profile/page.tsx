@@ -80,7 +80,7 @@ export default function DoctorProfilePage() {
     }
   };
 
-  if (authLoading || !userProfile) {
+  if (authLoading || !userProfile || !user) {
     return <p>Cargando perfil...</p>;
   }
 
