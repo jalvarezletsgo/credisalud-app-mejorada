@@ -10,7 +10,7 @@ import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail, sendFeedback
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail, MapPin, Star } from 'lucide-react';
+import { Pencil, Save, Trash2, RefreshCw, Briefcase, Hash, Copy, FileText, DollarSign, Mail, MapPin, Star, Phone, Instagram, AtSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -18,6 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { FaTiktok } from 'react-icons/fa6';
+
 
 interface CalendarEvent extends BigCalendarEvent {
     resource: FirestoreAppointment & { type: 'firestore' };
@@ -115,16 +117,14 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     const [isSendingReminder, setIsSendingReminder] = useState(false);
     const [editableResource, setEditableResource] = useState(event?.resource);
     const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
+    const [doctorProfile, setDoctorProfile] = useState<UserProfile | null>(null);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-    const [doctorAddress, setDoctorAddress] = useState<string | null>(null);
     const [isSendingFeedback, setIsSendingFeedback] = useState(false);
-
 
     useEffect(() => {
         const resource = event?.resource;
         setEditableResource(resource);
         setIsEditing(false);
-        setDoctorAddress(resource?.clinicAddress || null);
 
         const fetchExtraData = async () => {
             if (resource) {
@@ -133,13 +133,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                     const profileSnap = await getDoc(profileRef);
                     setPatientProfile(profileSnap.exists() ? profileSnap.data() as UserProfile : null);
                 }
-                if (!resource.clinicAddress && resource.doctorId) {
+                if (resource.doctorId) {
                     const doctorRef = doc(db, 'profiles', resource.doctorId);
                     const doctorSnap = await getDoc(doctorRef);
-                    if (doctorSnap.exists()) {
-                        const doctorData = doctorSnap.data() as UserProfile;
-                        setDoctorAddress(doctorData.doctorInfo?.clinicAddress || 'Dirección no disponible');
-                    }
+                    setDoctorProfile(doctorSnap.exists() ? doctorSnap.data() as UserProfile : null);
                 }
             }
         };
@@ -158,29 +155,20 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede sincronizar sin un ID de cita y una fecha." });
             return;
         }
-
         setIsSyncing(true);
-        const result = await syncGoogleCalendarEvent({ ...resource, clinicAddress: doctorAddress } as any);
-
-        if (result.success && result.googleEventId) {
-            toast({
-                title: "Sincronización Exitosa",
-                description: `La cita ha sido ${resource.googleEventId ? 'actualizada' : 'creada'} en Google Calendar.`,
-            });
+        const result = await syncGoogleCalendarEvent({ ...resource, clinicAddress: doctorProfile?.doctorInfo?.clinicAddress } as any);
+        if (result.success) {
+            toast({ title: "Sincronización Exitosa", description: "La cita ha sido actualizada en Google Calendar." });
             onClose();
         } else {
-            toast({
-                variant: 'destructive',
-                title: "Error de Sincronización",
-                description: result.error || "Ocurrió un error inesperado.",
-            });
+            toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error || "Ocurrió un error." });
         }
         setIsSyncing(false);
     };
     
     const handleSendReminder = async () => {
         if (!resource?.patientEmail || !event?.start) {
-            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede enviar un recordatorio sin un email y una fecha de cita." });
+            toast({ variant: 'destructive', title: "Datos incompletos" });
             return;
         }
         setIsSendingReminder(true);
@@ -191,20 +179,19 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             specialty: resource.specialty,
             appointmentDate: event.start,
             consultationType: resource.consultationType,
-            clinicAddress: doctorAddress || 'Dirección no especificada',
+            clinicAddress: doctorProfile?.doctorInfo?.clinicAddress,
         });
-
         if (result.success) {
-            toast({ title: "Recordatorio Enviado", description: `Se ha enviado un correo de recordatorio a ${resource.patientName}.`});
+            toast({ title: "Recordatorio Enviado" });
         } else {
-            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error || "No se pudo enviar el correo."});
+            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error });
         }
         setIsSendingReminder(false);
     };
 
     const handleSendFeedbackEmail = async () => {
         if (!resource.id || !resource.patientEmail || !resource.patientUid) {
-            toast({ variant: 'destructive', title: "Datos incompletos", description: "Faltan datos del paciente para enviar la valoración." });
+            toast({ variant: 'destructive', title: "Datos incompletos" });
             return;
         }
         setIsSendingFeedback(true);
@@ -217,9 +204,9 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         });
 
         if (result.success) {
-            toast({ title: "Solicitud de Valoración Enviada", description: `Se ha enviado un correo a ${resource.patientName}.` });
+            toast({ title: "Solicitud de Valoración Enviada" });
         } else {
-            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error || "No se pudo enviar la solicitud." });
+            toast({ variant: 'destructive', title: "Error al Enviar", description: result.error });
         }
         setIsSendingFeedback(false);
     };
@@ -236,23 +223,19 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 doctorName: resource.doctorName,
                 status: 'draft',
                 createdAt: Timestamp.now(),
+                patientName: resource.patientName,
+                specialty: resource.specialty,
             };
-
-            if (resource.patientName) proposalData.patientName = resource.patientName;
-            if (resource.specialty) proposalData.specialty = resource.specialty;
-            
             const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
-
             toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
             router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
         } catch (error) {
-            console.error("Error al crear la propuesta:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
         }
     };
 
     const handleUpdateAppointment = async () => {
-        if (!editableResource || !editableResource.id) return;
+        if (!editableResource?.id) return;
         const appointmentRef = doc(db, 'appointments', editableResource.id);
         try {
             await updateDoc(appointmentRef, {
@@ -260,11 +243,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 doctorName: editableResource.doctorName,
                 specialty: editableResource.specialty
             });
-            toast({ title: "Cita Actualizada", description: "Los detalles de la cita se han guardado." });
+            toast({ title: "Cita Actualizada" });
             setIsEditing(false);
             onClose();
         } catch (error) {
-            console.error("Error al actualizar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo actualizar la cita." });
         }
     };
@@ -273,58 +255,37 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         if (!resource.id) return;
         try {
             await deleteDoc(doc(db, 'appointments', resource.id));
-            toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
+            toast({ title: "Cita Eliminada" });
             onClose();
         } catch (error) {
-            console.error("Error al eliminar la cita:", error);
             toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
         }
     };
     
     const handleProcessPayment = async (paymentDetails: any) => {
-        if (!resource || !resource.id || !resource.patientUid) {
-            toast({ variant: 'destructive', title: "Error", description: "Faltan datos para registrar el pago." });
-            return;
-        }
-
+        if (!resource?.id || !resource.patientUid) return;
         const appointmentRef = doc(db, 'appointments', resource.id);
         const profileRef = doc(db, 'profiles', resource.patientUid);
-
         try {
             await runTransaction(db, async (transaction) => {
                 const profileDoc = await transaction.get(profileRef);
-                if (!profileDoc.exists()) {
-                    throw new Error("El perfil del paciente no fue encontrado.");
-                }
-                const profileData = profileDoc.data();
-                const currentPulse = (profileData.crediPulse || 0) as number;
-                
-                transaction.update(appointmentRef, { 
-                    status: 'completada',
-                    paymentMethod: paymentDetails.paymentMethod,
-                    exchangeRate: paymentDetails.exchangeRate,
-                    paymentNotes: paymentDetails.notes,
-                    paidAt: Timestamp.now(),
-                });
+                if (!profileDoc.exists()) throw new Error("Perfil del paciente no encontrado.");
+                const currentPulse = (profileDoc.data().crediPulse || 0);
+                transaction.update(appointmentRef, { status: 'completada', ...paymentDetails, paidAt: Timestamp.now() });
                 transaction.update(profileRef, { crediPulse: currentPulse + 15 });
             });
-
-            toast({ title: "Pago Procesado", description: "La cita se marcó como completada y la información de pago fue guardada." });
+            toast({ title: "Pago Procesado" });
             setIsProcessingPayment(false);
             onClose();
         } catch (error: any) {
-            console.error("Error al procesar el pago:", error);
-            toast({ variant: 'destructive', title: "Error en la transacción", description: error.message || "No se pudo registrar el pago." });
+            toast({ variant: 'destructive', title: "Error en la transacción", description: error.message });
             setIsProcessingPayment(false);
         }
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        setEditableResource(prev => {
-            if (!prev) return prev;
-            return { ...prev, [name]: value };
-        });
+        setEditableResource(prev => prev ? { ...prev, [name]: value } : prev);
     };
     
     const handleCopyCode = (code: string | undefined) => {
@@ -358,81 +319,83 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
             <div className="flex-grow space-y-4 overflow-y-auto pr-2">
                  <div className="space-y-1">
-                    <Label htmlFor="patientName">Paciente</Label>
-                    {isEditing ? (
-                        <Input id="patientName" name="patientName" value={ editableResource?.patientName || ''} onChange={handleInputChange} />
-                    ) : (
-                        <p className="text-muted-foreground">{patientFullName || 'Cargando...'}</p>
-                    )}
+                    <Label>Paciente</Label>
+                    <p className="text-muted-foreground">{patientFullName || 'Cargando...'}</p>
                 </div>
-                <div className="space-y-1">
-                    <Label htmlFor="doctorName">Doctor</Label>
-                    {isEditing ? (
-                        <Input id="doctorName" name="doctorName" value={editableResource?.doctorName || ''} onChange={handleInputChange} />
-                    ) : (
-                        <p className="text-muted-foreground">{resource.doctorName}</p>
-                    )}
+
+                <div className="border-t pt-4 mt-4 space-y-4">
+                    <h3 className="text-lg font-semibold">Contacto del Paciente</h3>
+                    <div className="flex items-center text-muted-foreground">
+                        <Mail className="h-4 w-4 mr-2"/>
+                        <p>{patientProfile?.email || 'No disponible'}</p>
+                    </div>
+                     <div className="flex items-center text-muted-foreground">
+                        <Phone className="h-4 w-4 mr-2"/>
+                        <p>{patientProfile?.telefono || 'No disponible'}</p>
+                    </div>
                 </div>
-                <div className="space-y-1">
-                    <Label htmlFor="specialty">Especialidad</Label>
-                     {isEditing ? (
-                        <Input id="specialty" name="specialty" value={editableResource?.specialty || ''} onChange={handleInputChange} />
-                    ) : (
+
+                <div className="border-t pt-4 mt-4 space-y-4">
+                     <h3 className="text-lg font-semibold">Detalles del Doctor</h3>
+                    <p className="text-muted-foreground">{resource.doctorName}</p>
+                    <div className="flex items-center text-muted-foreground">
+                        <AtSign className="h-4 w-4 mr-2"/>
+                        <p>{doctorProfile?.doctorInfo?.personalEmail || 'No disponible'}</p>
+                    </div>
+                    <div className="flex items-center text-muted-foreground">
+                        <Phone className="h-4 w-4 mr-2"/>
+                        <p>{doctorProfile?.doctorInfo?.whatsappNumber || 'No disponible'}</p>
+                    </div>
+                    <div className="flex items-center gap-4 text-muted-foreground">
+                        <a href={doctorProfile?.doctorInfo?.instagramUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-primary"><Instagram className="h-4 w-4"/> Instagram</a>
+                        <a href={doctorProfile?.doctorInfo?.tiktokUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-primary"><FaTiktok className="h-4 w-4"/> TikTok</a>
+                    </div>
+                </div>
+                 
+                <div className="border-t pt-4 mt-4 space-y-4">
+                    <h3 className="text-lg font-semibold">Detalles de la Cita</h3>
+                    <div className="space-y-1">
+                        <Label>Especialidad</Label>
                         <p className="text-muted-foreground">{resource.specialty || 'No especificada'}</p>
-                    )}
-                </div>
-                 <div className="space-y-1">
-                    <Label>Estado</Label>
-                    <p className="text-muted-foreground capitalize">{translatedStatus}</p>
-                </div>
-                <div className="space-y-1">
-                    <Label>Fecha</Label>
-                    <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
-                </div>
-                <div className="space-y-1">
-                    <Label>Tipo de Consulta</Label>
-                    <div className="flex items-center text-muted-foreground">
-                        <Briefcase className="h-4 w-4 mr-2"/>
-                        <p className="capitalize">{resource.consultationType || 'No especificado'}</p>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Estado</Label>
+                        <p className="text-muted-foreground capitalize">{translatedStatus}</p>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Fecha</Label>
+                        <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Tipo de Consulta</Label>
+                        <div className="flex items-center text-muted-foreground"><Briefcase className="h-4 w-4 mr-2"/><p className="capitalize">{resource.consultationType || 'No especificado'}</p></div>
+                    </div>
+                    <div className="space-y-1">
+                        <Label>Ubicación</Label>
+                        <div className="flex items-center text-muted-foreground"><MapPin className="h-4 w-4 mr-2"/><p>{resource.clinicAddress || 'No especificada'}</p></div>
                     </div>
                 </div>
-                <div className="space-y-1">
-                    <Label>Ubicación</Label>
-                    <div className="flex items-center text-muted-foreground">
-                        <MapPin className="h-4 w-4 mr-2"/>
-                        <p>{doctorAddress || 'No especificada'}</p>
-                    </div>
-                </div>
-                <div className="space-y-1">
+                
+                 <div className="border-t pt-4 mt-4 space-y-2">
                     <Label>ID de Cita</Label>
-                    <div className="flex items-center text-muted-foreground">
-                        <Hash className="h-4 w-4 mr-2"/>
-                        <p className="font-mono text-xs">{resource.id}</p>
-                    </div>
+                    <div className="flex items-center text-muted-foreground"><Hash className="h-4 w-4 mr-2"/><p className="font-mono text-xs">{resource.id}</p></div>
                 </div>
                 <div className="space-y-1">
                     <Label>ADN Cliente (Referido)</Label>
                     <div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary">
                         <p className="font-mono text-sm font-bold text-primary tracking-widest">{patientProfile?.referralCode || 'Cargando...'}</p>
-                        <Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}>
-                            <Copy className="h-4 w-4" />
-                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}><Copy className="h-4 w-4" /></Button>
                     </div>
                 </div>
-                 {/* NUEVA SECCIÓN DE FEEDBACK */}
                 {(resource.attended !== undefined || resource.doctorRating !== undefined) && (
                     <div className="space-y-2 border-t pt-4">
                         <Label>Feedback del Paciente</Label>
-                        {resource.attended !== undefined && (
-                            <p className="text-sm text-muted-foreground">Asistencia: <span className="font-semibold">{resource.attended ? 'Sí' : 'No'}</span></p>
-                        )}
+                        {resource.attended !== undefined && (<p className="text-sm text-muted-foreground">Asistencia: <span className="font-semibold">{resource.attended ? 'Sí' : 'No'}</span></p>)}
                         {resource.doctorRating !== undefined && (
                             <div className="flex items-center">
                                 <p className="text-sm text-muted-foreground mr-2">Valoración:</p>
                                 <div className="flex items-center">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                        <Star key={star} className={`h-5 w-5 ${star <= (resource.doctorRating || 0) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />
-                                    ))}
+                                    {[1, 2, 3, 4, 5].map((star) => (<Star key={star} className={`h-5 w-5 ${star <= (resource.doctorRating || 0) ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`} />))}
                                 </div>
                             </div>
                         )}
@@ -468,16 +431,11 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                Esta acción es permanente y no se puede deshacer. La cita se eliminará
-                                de la base de datos para siempre.
-                            </AlertDialogDescription>
+                            <AlertDialogDescription>Esta acción es permanente. La cita se eliminará de la base de datos.</AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
                             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                            <AlertDialogAction onClick={handleDeleteAppointment} className="bg-destructive hover:bg-destructive/90">
-                                Sí, eliminar cita
-                            </AlertDialogAction>
+                            <AlertDialogAction onClick={handleDeleteAppointment} className="bg-destructive hover:bg-destructive/90">Sí, eliminar</AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
