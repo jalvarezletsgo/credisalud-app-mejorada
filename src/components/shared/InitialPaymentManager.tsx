@@ -9,14 +9,16 @@ import { useToast } from '@/components/ui/use-toast';
 import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
+import { useAuth } from '@/context/AuthContext'; // Importar useAuth para obtener el UID
 import { calculateFinancials } from '@/features/finance/services/financialService';
-import { uploadPaymentReceipt } from '@/features/payments/actions'; // Importar la Server Action
+import { uploadPaymentReceipt } from '@/features/payments/actions';
 
 interface InitialPaymentManagerProps {
     proposal: Proposal;
 }
 
 export default function InitialPaymentManager({ proposal }: InitialPaymentManagerProps) {
+    const { user } = useAuth(); // Obtener el usuario autenticado
     const { toast } = useToast();
     const [amount, setAmount] = useState('');
     const [receipt, setReceipt] = useState<File | null>(null);
@@ -43,19 +45,22 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             toast({ variant: 'destructive', title: 'Monto inválido', description: 'Por favor, introduce un monto numérico válido.' });
             return;
         }
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Error de Autenticación', description: 'No se pudo identificar al usuario. Por favor, recarga la página.' });
+            return;
+        }
 
         setIsProcessing(true);
         try {
             const paymentsCollection = collection(db, 'proposals', proposal.id, 'payments');
-            const newPaymentRef = doc(paymentsCollection); // Generar referencia para obtener el ID
+            const newPaymentRef = doc(paymentsCollection); 
 
             let receiptUrl = '';
             if (receipt) {
                 const formData = new FormData();
                 formData.append('receipt', receipt);
-
-                // Llamar a la Server Action para subir el archivo
-                const uploadResult = await uploadPaymentReceipt(proposal.id, newPaymentRef.id, formData);
+                // La Server Action necesita el patientUid para construir la ruta correcta
+                const uploadResult = await uploadPaymentReceipt(proposal.patientUid, proposal.id, newPaymentRef.id, formData);
 
                 if (!uploadResult.success || !uploadResult.url) {
                     throw new Error(uploadResult.error || 'La subida del archivo falló en el servidor.');

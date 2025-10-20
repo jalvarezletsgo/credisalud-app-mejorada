@@ -1,9 +1,10 @@
 'use server';
 
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '@/lib/firebase/config'; // Importa la instancia de storage
+import { storage } from '@/lib/firebase/config';
 
 export async function uploadPaymentReceipt(
+  userId: string, // El UID del paciente, para la regla de seguridad
   proposalId: string,
   paymentId: string,
   formData: FormData
@@ -13,15 +14,16 @@ export async function uploadPaymentReceipt(
   if (!file) {
     return { success: false, error: 'No se encontró el archivo en el formulario.' };
   }
+  if (!userId) {
+    return { success: false, error: 'No se proporcionó el ID de usuario.' };
+  }
 
   try {
-    const filePath = `payment-receipts/${proposalId}/${paymentId}-${file.name}`;
+    // RUTA CORREGIDA: Ajustada para coincidir con las reglas de Storage.
+    const filePath = `payment_proofs/${userId}/${proposalId}/${paymentId}-${file.name}`;
     const storageRef = ref(storage, filePath);
     
-    // Sube el archivo
     const uploadResult = await uploadBytes(storageRef, file);
-    
-    // Obtiene la URL de descarga
     const downloadURL = await getDownloadURL(uploadResult.ref);
 
     return { success: true, url: downloadURL };
