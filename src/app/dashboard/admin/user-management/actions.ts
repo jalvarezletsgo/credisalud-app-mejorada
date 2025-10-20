@@ -5,18 +5,16 @@ import { Timestamp, doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config'; // Import db instance
 import * as nodemailer from 'nodemailer'; // Importar Nodemailer
 
-// Define the structure of an appointment from your app
 interface Appointment {
-  id: string; // ID is now mandatory
+  id: string;
   patientName: string;
   doctorName: string;
   specialty: string;
   appointmentDate: Date | Timestamp;
-  googleEventId?: string; // Optional: The ID of the Google Calendar event
-  clinicAddress?: string; // NUEVO: Dirección de la clínica
+  googleEventId?: string;
+  clinicAddress?: string;
 }
 
-// Define la estructura completa de los datos que la función de correo necesita
 interface AppointmentEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -24,10 +22,9 @@ interface AppointmentEmailData {
     specialty?: string;
     appointmentDate: Date;
     consultationType?: string;
-    clinicAddress?: string; // NUEVO: Dirección de la clínica
+    clinicAddress?: string;
 }
 
-// NUEVA INTERFAZ PARA CORREO DE PRESUPUESTO
 interface ProposalEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -36,16 +33,22 @@ interface ProposalEmailData {
     amountToFinance: number;
     suggestedMonths: number;
     monthlyPayment: number;
-    adminFee: number; // NUEVO: Gasto Administrativo
+    adminFee: number;
     treatmentDescription?: string;
     ccEmail?: string;
 }
 
-// INTERFAZ PARA CAMPAÑA DE MARKETING
 interface MarketingCampaignEmailData {
     patientEmail?: string;
     patientName?: string;
     imageUrl?: string;
+}
+
+interface FeedbackRequestEmailData {
+    appointmentId: string;
+    patientEmail: string;
+    patientName: string;
+    doctorName: string;
 }
 
 const capitalizeName = (name: string) => {
@@ -53,7 +56,7 @@ const capitalizeName = (name: string) => {
     return name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
 
-const appointmentEmailConfig = {
+const emailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
     secure: true,
@@ -63,39 +66,81 @@ const appointmentEmailConfig = {
     },
 };
 
-const proposalEmailConfig = {
-    host: "mail.astrumweb.net",
-    port: 465,
-    secure: true,
-    auth: {
-        user: "planes@credisaludve.com",
-        pass: "Clinica*25",
-    },
+const FROM_ADDRESSES = {
+    citas: { name: 'CrediSalud Citas', address: 'citas@credisaludve.com' },
+    planes: { name: 'CrediSalud Planes', address: 'planes@credisaludve.com' },
+    info: { name: 'CrediSalud', address: 'info@credisaludve.com' },
 };
 
-const marketingEmailConfig = {
-    host: "mail.astrumweb.net",
-    port: 465,
-    secure: true,
-    auth: {
-        user: "info@credisaludve.com",
-        pass: "Clinica*25",
-    },
-};
+export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
+    const { appointmentId, patientEmail, patientName, doctorName } = data;
+    if (!patientEmail) {
+        return { success: false, error: 'El correo del paciente es requerido.' };
+    }
 
-// --- NUEVA ACCIÓN PARA CAMPAÑA DE MARKETING ---
+    const transporter = nodemailer.createTransport(emailConfig);
+    const capitalizedPatientName = capitalizeName(patientName || 'paciente');
+    
+    // TODO: La URL base debería ser una variable de entorno
+    const baseUrl = "https://www.credisaludve.com/api/feedback";
+
+    const mailOptions = {
+        from: FROM_ADDRESSES.info,
+        to: patientEmail,
+        subject: `Queremos conocer tu opinión sobre tu cita, ${capitalizedPatientName}`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <img src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="CrediSalud Logo" style="width: 150px;"/>
+                </div>
+                <h1 style="color: #2c3e50; text-align: center;">¡Tu opinión es muy importante!</h1>
+                <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
+                <p style="font-size: 16px;">Esperamos que tu cita con el Dr./Dra. ${doctorName} haya sido excelente. Para ayudarnos a mejorar, te pedimos que dediques un momento a valorar tu experiencia.</p>
+                
+                <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h3 style="margin-top:0; color: #34495e;">1. ¿Asististe a tu cita?</h3>
+                    <a href="${baseUrl}?appointmentId=${appointmentId}&attended=yes" style="display: inline-block; background-color: #27ae60; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">Sí, asistí</a>
+                    <a href="${baseUrl}?appointmentId=${appointmentId}&attended=no" style="display: inline-block; background-color: #c0392b; color: white; padding: 10px 20px; margin: 5px; text-decoration: none; border-radius: 5px;">No asistí</a>
+                </div>
+
+                <div style="background-color: #f9f9f9; padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h3 style="margin-top:0; color: #34495e;">2. ¿Cómo valorarías la atención del doctor/a?</h3>
+                    <div style="font-size: 32px; letter-spacing: 5px;">
+                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=1" style="text-decoration: none;">⭐</a>
+                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=2" style="text-decoration: none;">⭐</a>
+                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=3" style="text-decoration: none;">⭐</a>
+                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=4" style="text-decoration: none;">⭐</a>
+                        <a href="${baseUrl}?appointmentId=${appointmentId}&rating=5" style="text-decoration: none;">⭐</a>
+                    </div>
+                </div>
+
+                <p style="font-size: 14px; color: #7f8c8d; margin-top: 30px;">Tu feedback es confidencial y nos ayuda a mantener la alta calidad de nuestra red de especialistas. ¡Gracias por ser parte de CrediSalud!</p>
+            </div>
+        `,
+    };
+
+    try {
+        await transporter.sendMail(mailOptions);
+        return { success: true };
+    } catch (error: any) {
+        console.error(`Error al enviar correo de valoración a ${patientEmail}:`, error);
+        return { success: false, error: error.message };
+    }
+}
+
+
 export async function sendMarketingCampaignEmail(data: MarketingCampaignEmailData) {
     const { patientEmail, patientName, imageUrl } = data;
     if (!patientEmail) {
         return { success: false, error: 'El correo del destinatario es requerido.' };
     }
     
-    const transporter = nodemailer.createTransport(marketingEmailConfig);
+    const transporter = nodemailer.createTransport(emailConfig);
     const capitalizedPatientName = capitalizeName(patientName || 'miembro de CrediSalud');
     const defaultImage = "https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/marketing%2Fdefault-campaign-banner.png?alt=media&token=c1e1c7f7-e43c-4b68-9c1c-3e28400f8d1c";
 
     const mailOptions = {
-        from: { name: 'CrediSalud', address: 'info@credisaludve.com' },
+        from: FROM_ADDRESSES.info,
         to: patientEmail,
         subject: `Un Mensaje Importante de CrediSalud para ti, ${capitalizedPatientName}`,
         html: `
@@ -133,7 +178,6 @@ export async function sendMarketingCampaignEmail(data: MarketingCampaignEmailDat
 }
 
 
-// --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
 
@@ -141,16 +185,13 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(proposalEmailConfig);
+    const transporter = nodemailer.createTransport(emailConfig);
     
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
     const mailOptions = {
-        from: { 
-            name: 'Planes CrediSalud', 
-            address: 'planes@credisaludve.com'
-        },
+        from: FROM_ADDRESSES.planes,
         to: patientEmail,
         cc: ccEmail || '',
         subject: `¡Hola ${capitalizedPatientName}! Tu presupuesto de CrediSalud está listo`,
@@ -198,7 +239,6 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
 }
 
 
-// --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE CONFIRMACIÓN DE CITA ---
 export async function sendAppointmentConfirmationEmail(appointmentData: AppointmentEmailData) {
     const { patientEmail, patientName, doctorName, specialty, appointmentDate, consultationType, clinicAddress } = appointmentData;
 
@@ -206,7 +246,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
         return { success: false, error: 'El correo del paciente es requerido.' };
     }
 
-    const transporter = nodemailer.createTransport(appointmentEmailConfig);
+    const transporter = nodemailer.createTransport(emailConfig);
     
     const formattedDate = new Date(appointmentDate).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const formattedTime = new Date(appointmentDate).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -214,10 +254,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
 
     const mailOptions = {
-        from: { 
-            name: 'CrediSalud', 
-            address: 'citas@credisaludve.com'
-        },
+        from: FROM_ADDRESSES.citas,
         to: patientEmail,
         subject: `✅ ¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
         html: `
@@ -264,12 +301,9 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 }
 
 
-// --- ACTION TO SYNC (CREATE/UPDATE) A GOOGLE CALENDAR EVENT ---
 export async function syncGoogleCalendarEvent(appointment: Appointment) {
-    // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
     const privateKey = "-----BEGIN PRIVATE KEY-----\\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\\n1-fI+TmeT1fGXD3PQgKvCl1z\\n-----END PRIVATE KEY-----\\n";
-    // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
 
     if (!serviceAccountEmail || !privateKey) {
         const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor.';
@@ -341,7 +375,6 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
     }
 }
 
-// --- ACTION TO ENSURE A USER HAS THE ADMIN ROLE ---
 export async function ensureAdminRole(userId: string) {
     if (!userId) {
         return { success: false, error: 'User ID is required.' };
