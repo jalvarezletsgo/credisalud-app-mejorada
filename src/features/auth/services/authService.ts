@@ -4,11 +4,12 @@ import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,  // Cambiado de signInWithPopup
   signOut,
   isSignInWithEmailLink,
   signInWithEmailLink,
-  UserCredential
+  UserCredential,
+  getRedirectResult    // Añadido para manejar el resultado de la redirección
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
@@ -55,13 +56,20 @@ export const signInWithEmail = (email: string, pass: string): Promise<UserCreden
 };
 
 /**
- * Inicia el flujo de inicio de sesión con Google.
- * Devuelve las credenciales del usuario para que el вызывающий código gestione el perfil y la redirección.
+ * Inicia el flujo de inicio de sesión con Google usando redirección.
  */
-export const signInWithGoogle = async (): Promise<UserCredential> => {
+export const signInWithGoogle = async (): Promise<void> => {
   const provider = new GoogleAuthProvider();
-  return await signInWithPopup(auth, provider);
+  await signInWithRedirect(auth, provider);
 };
+
+/**
+ * Obtiene el resultado del inicio de sesión después de una redirección.
+ * Se debe llamar al cargar la página.
+ */
+export const handleRedirectResult = async (): Promise<UserCredential | null> => {
+    return await getRedirectResult(auth);
+}
 
 /**
  * Envía un enlace de inicio de sesión (Magic Link) al correo del usuario.

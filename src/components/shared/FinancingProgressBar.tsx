@@ -22,13 +22,13 @@ export default function FinancingProgressBar({ proposal, payments }: FinancingPr
   
   // 2. Lógica de cálculo para la barra
   const totalTreatmentCost = finalTotal;
-  const totalPaid = payments.reduce((acc, p) => acc + p.amount, 0);
+  const totalPaid = payments.filter(p => p.status === 'verified').reduce((acc, p) => acc + p.amount, 0);
 
   const adminFeeCovered = Math.min(totalPaid, adminFee);
   const amountAppliedToInstallments = Math.max(0, totalPaid - adminFee);
   
   const totalInstallments = proposal.doctorSuggestedMonths || 1;
-  const singleInstallmentValue = totalInstallments > 0 ? totalTreatmentCost / totalInstallments : totalTreatmentCost;
+  const singleInstallmentValue = totalInstallments > 0 ? totalTreatmentCost / totalInstallments : 0;
 
   const installmentsCovered = singleInstallmentValue > 0 ? Math.floor(amountAppliedToInstallments / singleInstallmentValue) : 0;
   const percentageOfNextInstallment = singleInstallmentValue > 0 ? (amountAppliedToInstallments % singleInstallmentValue) / singleInstallmentValue * 100 : 0;

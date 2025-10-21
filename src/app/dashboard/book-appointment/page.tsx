@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -28,13 +27,19 @@ interface ScheduledAppointment {
   slot: TimeSlot;
 }
 
+interface PaymentDetails {
+  method: string | null;
+  reference?: string;
+}
+
+
 // --- Componente de Resumen ---
 const AppointmentSummary = ({ 
     selection, 
     scheduledAppointment,
     paymentMethod,
-    onConfirm, // Nueva prop para manejar la confirmación
-    isConfirming, // Nueva prop para mostrar estado de carga
+    onConfirm, 
+    isConfirming,
 }: { 
     selection: Selection, 
     scheduledAppointment: ScheduledAppointment | null,
@@ -42,12 +47,10 @@ const AppointmentSummary = ({
     onConfirm: () => void,
     isConfirming: boolean,
 }) => {
-  const { specialtyId, cityId, consultationType } = selection;
   const { doctor, date, slot } = scheduledAppointment || {};
 
   const isButtonDisabled = !scheduledAppointment || !paymentMethod || isConfirming;
   
-  // CORRECCIÓN: El precio se obtiene del perfil del doctor
   const totalAmount = paymentMethod === 'referido' 
     ? '$0.00' 
     : doctor?.doctorInfo?.consultationPrice 
@@ -98,18 +101,26 @@ export default function BookAppointmentPage() {
 
   const [selection, setSelection] = useState<Selection>({ specialtyId: null, cityId: null, consultationType: null });
   const [scheduledAppointment, setScheduledAppointment] = useState<ScheduledAppointment | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<string | null>(null);
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({ method: null }); // ESTADO CORREGIDO
   const [isConfirming, setIsConfirming] = useState(false);
 
-  // Lógica para activar/desactivar pasos
   const isStep3Active = !!(selection.specialtyId && selection.cityId && selection.consultationType);
   const isStep4Active = !!scheduledAppointment;
 
   const handleConfirmAppointment = async () => {
-    if (!user || !userProfile || !scheduledAppointment || !selection.specialtyId || !selection.cityId || !selection.consultationType || !paymentMethod) {
+    if (!user || !userProfile || !scheduledAppointment || !selection.specialtyId || !selection.cityId || !selection.consultationType || !paymentDetails.method) {
         toast({
             title: "Faltan datos",
             description: "Por favor, completa todos los pasos antes de confirmar.",
+            variant: "destructive",
+        });
+        return;
+    }
+    
+    if (paymentDetails.method === 'pago_movil' && !paymentDetails.reference) {
+        toast({
+            title: "Falta Referencia de Pago",
+            description: "Por favor, ingresa el número de referencia de tu Pago Móvil.",
             variant: "destructive",
         });
         return;
@@ -124,24 +135,25 @@ export default function BookAppointmentPage() {
         specialtyId: selection.specialtyId,
         cityId: selection.cityId,
         consultationType: selection.consultationType,
-        paymentMethod: paymentMethod,
+        paymentMethod: paymentDetails.method, // CORREGIDO
+        paymentReference: paymentDetails.reference, // CORREGIDO
         patient: userProfile,
     };
 
     try {
         const appointmentId = await createAppointment(appointmentData);
         toast({
-            title: "¡Cita Confirmada!",
-            description: `Tu cita con ${appointmentData.doctor.nombre} ha sido agendada con éxito.`,
+            title: "¡Cita Agendada!", // Cambiado para reflejar estado pendiente
+            description: `Tu cita con ${appointmentData.doctor.nombre} está pendiente de confirmación. Te notificaremos pronto.`,
         });
-        // Resetear el formulario o redirigir
+
         setSelection({ specialtyId: null, cityId: null, consultationType: null });
         setScheduledAppointment(null);
-        setPaymentMethod(null);
+        setPaymentDetails({ method: null });
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "No se pudo guardar tu cita. Por favor, intenta de nuevo.";
         toast({
-            title: "Error al confirmar",
+            title: "Error al agendar",
             description: errorMessage,
             variant: "destructive",
         });
@@ -166,14 +178,14 @@ export default function BookAppointmentPage() {
                     </div>
                     <PaymentSelector 
                         isActive={isStep4Active} 
-                        onMethodChange={setPaymentMethod} 
+                        onPaymentChange={setPaymentDetails} // PROP CORREGIDA
                     />
                 </div>
             </main>
             <AppointmentSummary 
                 selection={selection} 
                 scheduledAppointment={scheduledAppointment} 
-                paymentMethod={paymentMethod}
+                paymentMethod={paymentDetails.method} // CORREGIDO
                 onConfirm={handleConfirmAppointment}
                 isConfirming={isConfirming}
             />

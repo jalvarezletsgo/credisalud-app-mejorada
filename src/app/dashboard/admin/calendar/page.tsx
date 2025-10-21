@@ -20,15 +20,48 @@ import { Search, HeartPulse, FileWarning, CalendarCheck2 } from 'lucide-react';
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
 
+// Paleta de colores actualizada
+const STATUS_COLORS = {
+  programada: '#3b82f6',       // Azul
+  confirmada: '#10b981',       // Verde
+  completada: '#8b5cf6',       // Morado
+  cancelada: '#ef4444',        // Rojo
+  clinic_payment_pending: '#f97316', // Naranja
+  feedback: '#facc15'            // Amarillo
+};
+
 const getStatusColor = (status: string | undefined) => {
-  if (!status) return '#6b7280';
   switch (status) {
-    case 'confirmada': return '#10b981';
-    case 'clinic_payment_pending': return '#f97316';
-    case 'cancelada': return '#ef4444';
-    case 'completada': return '#8b5cf6';
-    default: return '#6b7280'; // 'programada' y otros
+    case 'confirmada': return STATUS_COLORS.confirmada;
+    case 'clinic_payment_pending': return STATUS_COLORS.clinic_payment_pending;
+    case 'cancelada': return STATUS_COLORS.cancelada;
+    case 'completada': return STATUS_COLORS.completada;
+    case 'programada':
+    default:
+        return STATUS_COLORS.programada;
   }
+};
+
+const ColorLegend = () => {
+    const legends = [
+        { color: STATUS_COLORS.programada, label: 'Programada' },
+        { color: STATUS_COLORS.confirmada, label: 'Confirmada' },
+        { color: STATUS_COLORS.feedback, label: 'Con Feedback' },
+        { color: STATUS_COLORS.completada, label: 'Completada' },
+        { color: STATUS_COLORS.clinic_payment_pending, label: 'Pago Pendiente' },
+        { color: STATUS_COLORS.cancelada, label: 'Cancelada' },
+    ];
+
+    return (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 justify-center items-center mt-4 border-t pt-4 mb-4">
+            {legends.map(legend => (
+                <div key={legend.label} className="flex items-center">
+                    <div className="h-3 w-3 rounded-full mr-2" style={{ backgroundColor: legend.color }}></div>
+                    <span className="text-xs text-muted-foreground font-medium">{legend.label}</span>
+                </div>
+            ))}
+        </div>
+    );
 };
 
 export default function GlobalCalendarPage() {
@@ -139,8 +172,25 @@ export default function GlobalCalendarPage() {
 
 
   const eventStyleGetter = (event: CalendarEvent) => {
-    const status = event.resource.status;
-    return { style: { backgroundColor: getStatusColor(status), borderColor: 'transparent' } };
+    const resource = event.resource;
+    let backgroundColor = '';
+
+    const hasFeedback = resource.feedbackAttended || typeof resource.feedbackRating === 'number' || resource.feedbackComment;
+
+    if (hasFeedback) {
+        backgroundColor = STATUS_COLORS.feedback;
+    } else {
+        backgroundColor = getStatusColor(resource.status);
+    }
+    
+    return { 
+        style: { 
+            backgroundColor, 
+            borderColor: 'transparent',
+            color: 'white',
+            borderRadius: '5px'
+        } 
+    };
   };
 
   return (
@@ -170,6 +220,8 @@ export default function GlobalCalendarPage() {
             <p className="text-sm mt-1 whitespace-pre-wrap">{error}</p>
         </div>
       )}
+
+      <ColorLegend />
 
       <div className="flex-grow" style={{ minHeight: '80vh' }}>
         <Calendar

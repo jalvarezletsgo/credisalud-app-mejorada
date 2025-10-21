@@ -19,7 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" suppressHydrationWarning>
-      <head />
+      <head>
+        <meta charSet="UTF-8" />
+      </head>
       <body
         className={cn(
           "min-h-screen bg-background font-sans antialiased",

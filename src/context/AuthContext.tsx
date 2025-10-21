@@ -41,6 +41,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null);
   const router = useRouter();
 
+  // Efecto para manejar el resultado de la redirección de Google
+  useEffect(() => {
+    const processRedirectResult = async () => {
+        try {
+            const userCredential = await authService.handleRedirectResult();
+            if (userCredential && userCredential.user) {
+                setLoading(true); 
+                await userService.getOrCreateUserProfile(userCredential.user);
+                router.push('/dashboard');
+            }
+        } catch (error) {
+            console.error("Error al manejar el resultado de la redirección de Google:", error);
+            setLoading(false);
+        }
+    };
+    processRedirectResult();
+  }, [router]);
+
+  // Efecto para el estado de autenticación general
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
@@ -60,6 +79,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
+  // Efecto para el Magic Link
   useEffect(() => {
     const handleMagicLink = async () => {
       if (typeof window !== 'undefined' && authService.isMagicLinkSignIn()) {
@@ -83,9 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const googleSignIn = async () => {
     try {
-      const userCredential = await authService.signInWithGoogle();
-      await userService.getOrCreateUserProfile(userCredential.user);
-      router.push('/dashboard');
+      await authService.signInWithGoogle(); // Ahora solo inicia la redirección
     } catch (error) {
       console.error("Error en el flujo de inicio de sesión con Google: ", error);
     }

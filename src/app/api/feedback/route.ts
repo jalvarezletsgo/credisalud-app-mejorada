@@ -1,20 +1,17 @@
-'use server';
 
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase/config';
-import { doc, updateDoc, Timestamp, getDoc } from 'firebase/firestore';
 import * as jwt from 'jsonwebtoken';
+import { doc, updateDoc, getDoc, increment } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
 
-// ¡IMPORTANTE! Este secreto debe estar en una variable de entorno en un entorno de producción.
 const JWT_SECRET = process.env.JWT_SECRET || 'este-es-un-secreto-muy-largo-y-seguro-para-el-desarrollo';
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+const FEEDBACK_THANK_YOU_URL = process.env.NEXT_PUBLIC_BASE_URL ? `${process.env.NEXT_PUBLIC_BASE_URL}/feedback/thank-you` : 'http://localhost:3000/feedback/thank-you';
 
-
-interface FeedbackTokenPayload {
+interface FeedbackPayload {
   appointmentId: string;
   patientId: string;
   action: 'attended_yes' | 'attended_no' | 'rate';
-  value?: number;
+  value?: number; 
 }
 
 export async function GET(request: Request) {
@@ -22,56 +19,58 @@ export async function GET(request: Request) {
   const token = searchParams.get('token');
 
   if (!token) {
-    return NextResponse.redirect(`${BASE_URL}/feedback/error?message=Token no proporcionado`);
+    return new Response('Token no proporcionado.', { status: 400 });
   }
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as FeedbackTokenPayload;
+    const payload = jwt.verify(token, JWT_SECRET) as FeedbackPayload;
     const { appointmentId, patientId, action, value } = payload;
+
     const appointmentRef = doc(db, 'appointments', appointmentId);
-    
-    // Verificación de seguridad: El paciente en el token debe coincidir con el de la cita
+    const profileRef = doc(db, 'profiles', patientId);
+
+    // Verificar que la cita y el perfil existen antes de hacer cambios
     const appointmentSnap = await getDoc(appointmentRef);
-    if (!appointmentSnap.exists() || appointmentSnap.data().patientUid !== patientId) {
-        throw new jwt.JsonWebTokenError("Token inválido o no autorizado para esta cita.");
-    }
-    
-    const updateData: { [key: string]: any } = {
-      feedbackReceivedAt: Timestamp.now(),
-    };
-    
-    let points = 0;
+    const profileSnap = await getDoc(profileRef);
 
-    if (action === 'attended_yes') {
-      updateData.attended = true;
-      points = 30; // Puntos por confirmar asistencia
-    } else if (action === 'attended_no') {
-      updateData.attended = false;
-      points = -50; // Puntos por inasistencia
-    } else if (action === 'rate' && value) {
-      updateData.doctorRating = value;
-      points = 20; // Puntos por valorar
+    if (!appointmentSnap.exists() || !profileSnap.exists()) {
+      // Redirigir a una página de error o a la de gracias con un mensaje de advertencia
+      return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=not_found');
     }
 
-    await updateDoc(appointmentRef, updateData);
+    switch (action) {
+      case 'attended_yes':
+        await updateDoc(appointmentRef, { feedbackAttended: 'yes' });
+        // Opcional: Otorgar CrediPulsos por confirmar asistencia
+        await updateDoc(profileRef, { crediPulse: increment(5) }); 
+        break;
 
-    // Actualizar Credi-Pulso
-    if (points !== 0) {
-        const profileRef = doc(db, 'profiles', patientId);
-        const profileSnap = await getDoc(profileRef);
-        if (profileSnap.exists()) {
-            const currentPulse = profileSnap.data().crediPulse || 0;
-            await updateDoc(profileRef, { crediPulse: Math.max(0, currentPulse + points) });
+      case 'attended_no':
+        await updateDoc(appointmentRef, { feedbackAttended: 'no' });
+        break;
+
+      case 'rate':
+        if (typeof value === 'number' && value >= 1 && value <= 5) {
+          await updateDoc(appointmentRef, { 
+            feedbackRating: value,
+            feedbackAttended: 'yes' // Asumimos que si valora, es porque asistió
+          });
+          // Opcional: Otorgar más CrediPulsos por dejar una valoración
+          await updateDoc(profileRef, { crediPulse: increment(10) }); 
         }
+        break;
+
+      default:
+        // Acción no reconocida, no hacemos nada pero igual redirigimos
+        break;
     }
 
-    return NextResponse.redirect(`${BASE_URL}/feedback/gracias`);
+    // Si todo va bien, redirigir a la página de agradecimiento
+    return NextResponse.redirect(FEEDBACK_THANK_YOU_URL);
 
   } catch (error) {
     console.error("Error al procesar el token de feedback:", error);
-    if (error instanceof jwt.JsonWebTokenError) {
-      return NextResponse.redirect(`${BASE_URL}/feedback/error?message=Enlace inválido o expirado`);
-    }
-    return NextResponse.redirect(`${BASE_URL}/feedback/error?message=Ocurrió un error al procesar tu respuesta`);
+    // Si el token es inválido o expiró, igual redirigimos para no mostrar una página rota.
+    return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=invalid_token');
   }
 }

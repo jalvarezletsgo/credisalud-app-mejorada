@@ -20,6 +20,7 @@ export interface NewAppointmentData {
   consultationType: string;
   paymentMethod: string; 
   patient: UserProfile; // Información completa del usuario que agenda
+  paymentReference?: string; // NUEVO: Número de referencia para Pago Móvil
 }
 
 /**
@@ -30,7 +31,7 @@ export interface NewAppointmentData {
  * @throws Si ocurre un error al escribir en la base de datos o al enviar el correo.
  */
 export async function createAppointment(data: NewAppointmentData): Promise<string> {
-  const { doctor, cityId, consultationType, paymentMethod, patient, slot } = data;
+  const { doctor, cityId, consultationType, paymentMethod, patient, slot, paymentReference } = data;
 
   // Determina el estado inicial y el precio basado en el método de pago.
   let status: string;
@@ -40,8 +41,10 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     status = 'programada';
   } else if (paymentMethod === 'efectivo') {
     status = 'clinic_payment_pending';
+  } else if (paymentMethod === 'pago_movil') {
+    status = 'pending_payment_confirmation'; // CORREGIDO: El estado correcto para revisión
   } else {
-    status = 'programada';
+    status = 'programada'; // Un default seguro
   }
   
   const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email?.split('@')[0] || 'Paciente Sin Nombre';
@@ -62,9 +65,9 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     patientPhone: patient.telefono || '',
     selectedCity: cityId,
     specialty: doctor.doctorInfo.specialty,
-    status: status,
-    paymentConfirmationNumber: null,
-    paymentImageUrl: null,
+    status: status, // CORREGIDO: Usa el nuevo estado dinámico
+    paymentConfirmationNumber: paymentReference || null, // CORREGIDO: Guarda el número de referencia
+    paymentImageUrl: null, // Dejamos la imagen para un paso posterior
   };
 
   const appointmentsCollection = collection(db, 'appointments');

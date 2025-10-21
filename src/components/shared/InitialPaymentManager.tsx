@@ -4,11 +4,11 @@ import React, { useState, ChangeEvent } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, DollarSign, Upload } from "lucide-react";
+import { Loader2, DollarSign, Upload, AlertTriangle } from "lucide-react";
 import { useToast } from '@/components/ui/use-toast';
 import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
-import { db, storage } from '@/lib/firebase/config'; // Import storage
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'; // Import storage functions
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, app } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { calculateFinancials } from '@/features/finance/services/financialService';
@@ -53,8 +53,9 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
         setIsProcessing(true);
         try {
+            const storage = getStorage(app);
             const paymentsCollection = collection(db, 'proposals', proposal.id, 'payments');
-            const newPaymentRef = doc(paymentsCollection); 
+            const newPaymentRef = doc(paymentsCollection);
 
             let receiptUrl = '';
             if (receipt) {
@@ -90,6 +91,15 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             setIsProcessing(false);
         }
     };
+    
+    const handleCopyCorsCommand = () => {
+        const command = 'gsutil cors set cors.json gs://credisalud-agenda.appspot.com';
+        navigator.clipboard.writeText(command);
+        toast({
+            title: 'Comando Copiado',
+            description: 'Pega este comando en la terminal para configurar los permisos de Storage (CORS).',
+        });
+    };
 
     return (
         <Card>
@@ -100,6 +110,15 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 </CardDescription>
             </CardHeader>
             <CardContent>
+                {/* Botón de configuración de CORS */}
+                <div className="mb-6 p-4 border border-dashed border-yellow-500 bg-yellow-50 rounded-lg">
+                    <h4 className="font-bold flex items-center text-yellow-800"><AlertTriangle className="h-5 w-5 mr-2"/>Acción Requerida</h4>
+                    <p className="text-sm text-yellow-700 mt-2">Si la subida de archivos falla por un error de CORS, haz clic en este botón y pega el comando copiado en la terminal para configurar los permisos del servidor.</p>
+                    <Button onClick={handleCopyCorsCommand} variant="destructive" className="mt-3">
+                        Configurar Permisos de Storage (CORS)
+                    </Button>
+                </div>
+            
                 <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
                     <p className="text-sm text-muted-foreground">Aporte Inicial Requerido</p>
                     <p className="text-3xl font-bold text-green-600">${financials.initialPayment.finalAmount.toFixed(2)}</p>

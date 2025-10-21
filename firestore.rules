@@ -17,7 +17,8 @@ service cloud.firestore {
     }
     
     function isAdmin() {
-        return isAuthenticated() && getRole(request.auth.uid) == 'admin';
+        // CORREGIDO: Sintaxis válida para firestore.rules
+        return isAuthenticated() && (getRole(request.auth.uid) == 'admin' || getRole(request.auth.uid) == 'superadmin');
     }
 
     function isVendedor() {
@@ -34,6 +35,13 @@ service cloud.firestore {
 
     function isDoctorOrAsistente() {
         return isDoctor() || isAsistente();
+    }
+
+    // --- REGLA PARA GRUPO DE COLECCIÓN 'payments' ---
+    // Permite a los administradores buscar en todos los pagos (Collection Group)
+    // para el Centro de Operaciones.
+    match /{path=**}/payments/{paymentId} {
+      allow read: if isAdmin();
     }
     
     // --- Colecciones Públicas ---
@@ -84,12 +92,12 @@ service cloud.firestore {
         allow update: if isAdmin() || isOwner(resource.data.patientUid);
         allow delete: if isAdmin();
 
-        // --- REGLA AÑADIDA PARA LA SUB-COLECCIÓN DE PAGOS ---
+        // REGLA PARA LA SUB-COLECCIÓN DE PAGOS (ACCESO DIRECTO)
         match /payments/{paymentId} {
-            // El admin puede leer/escribir. El paciente dueño de la propuesta puede leer.
-            allow read: if isAdmin() || isOwner(get(/databases/$(database)/documents/proposals/$(proposalId)).data.patientUid);
-            // Solo el Admin puede registrar pagos manualmente desde el dashboard.
-            allow write: if isAdmin();
+            // El admin puede escribir. El paciente puede crear (reportar) un pago.
+            allow write: if isAdmin() || isOwner(get(/databases/$(database)/documents/proposals/$(proposalId)).data.patientUid);
+             // La lectura individual se maneja por la regla de Collection Group de arriba.
+            allow read: if false; // Se delega a la regla de grupo
         }
     }
     
