@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Lee el rol 'role' directamente del token de autenticación (Custom Claim).
+    function isAdmin() {
+      return isAuthenticated() && (request.auth.token.role == 'admin' || request.auth.token.role == 'superadmin');
+    }
+
+    // Perfil: solo el dueño o un admin pueden escribir. Todos pueden leer.
+    match /profile-pictures/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAuthenticated() && (isOwner(userId) || isAdmin());
+    }
+
+    // Comprobantes de pago: Solo el dueño del perfil o un admin pueden escribir y leer.
+    match /payment_proofs/{userId}/{allPaths=**} {
+      allow read, write: if isAuthenticated() && (isOwner(userId) || isAdmin());
+    }
+    
+    // Documentos de formalización: Mismos permisos que los comprobantes.
+    match /formalizations/{userId}/{allPaths=**} {
+       allow read, write: if isAuthenticated() && (isOwner(userId) || isAdmin());
+    }
+  }
+}

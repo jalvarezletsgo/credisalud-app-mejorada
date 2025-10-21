@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Funciones de Ayuda ---
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function getRole(userId) {
+        return get(/databases/$(database)/documents/profiles/$(userId)).data.role;
+    }
+    
+    function isAdmin() {
+        // CORREGIDO: Sintaxis válida para firestore.rules
+        return isAuthenticated() && (getRole(request.auth.uid) == 'admin' || getRole(request.auth.uid) == 'superadmin');
+    }
+
+    function isVendedor() {
+        return isAuthenticated() && getRole(request.auth.uid) == 'vendedor';
+    }
+
+    function isDoctor() {
+        return isAuthenticated() && getRole(request.auth.uid) == 'doctor';
+    }
+
+    function isAsistente() {
+        return isAuthenticated() && getRole(request.auth.uid) == 'asistente_doctor';
+    }
+
+    function isDoctorOrAsistente() {
+        return isDoctor() || isAsistente();
+    }
+
+    // --- REGLA PARA GRUPO DE COLECCIÓN 'payments' ---
+    // Permite a los administradores buscar en todos los pagos (Collection Group)
+    // para el Centro de Operaciones.
+    match /{path=**}/payments/{paymentId} {
+      allow read: if isAdmin();
+    }
+    
+    // --- Colecciones Públicas ---
+
+    match /specialties/{specialtyId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /cities/{cityId} {
+        allow read: if isAuthenticated();
+        allow write: if isAdmin();
+    }
+
+    // --- Colecciones de Usuario ---
+
+    match /profiles/{userId} {
+      allow get: if isOwner(userId) || isAdmin() || isDoctor() || isVendedor();
+      allow list: if isAuthenticated();
+      allow create: if isOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if false;
+    }
+
+    match /appointments/{appointmentId} {
+      allow create: if isAuthenticated() && (request.resource.data.patientUid == request.auth.uid || isVendedor());
+      allow read: if isAuthenticated() && 
+                    (isOwner(resource.data.patientUid) || 
+                     (isVendedor() && resource.data.vendedorUid == request.auth.uid) || 
+                     isDoctorOrAsistente() || 
+                     isAdmin());
+      allow update: if isDoctorOrAsistente() || isAdmin() || isOwner(resource.data.patientUid);
+      allow delete: if isAdmin();
+    }
+
+    match /proposals/{proposalId} {
+        allow create: if isAdmin();
+        allow read: if isAuthenticated() && 
+                      (isOwner(resource.data.patientUid) || 
+                       (isVendedor() && resource.data.vendedorUid == request.auth.uid) || 
+                       isDoctorOrAsistente() || 
+                       isAdmin());
+        allow update: if isAdmin() || isOwner(resource.data.patientUid);
+        allow delete: if isAdmin();
+
+        // REGLA PARA LA SUB-COLECCIÓN DE PAGOS (ACCESO DIRECTO)
+        match /payments/{paymentId} {
+            // El admin puede escribir. El paciente puede crear (reportar) un pago.
+            allow write: if isAdmin() || isOwner(get(/databases/$(database)/documents/proposals/$(proposalId)).data.patientUid);
+             // La lectura individual se maneja por la regla de Collection Group de arriba.
+            allow read: if false; // Se delega a la regla de grupo
+        }
+    }
+    
+    match /formalizations/{formalizationId} {
+        allow create: if isOwner(request.resource.data.patientUid) || isAdmin();
+        allow read, update, delete: if isAdmin() || isOwner(resource.data.patientUid);
+    }
+    
+    match /reviews/{reviewId} {
+        allow create: if isOwner(request.resource.data.patientUid);
+        allow read: if isAuthenticated();
+        allow update, delete: if false;
+    }
+
+    match /mail/{mailId} {
+      allow read, update, delete: if false;
+      allow create: if request.auth == null; // Backend
+    }
+  }
+}
