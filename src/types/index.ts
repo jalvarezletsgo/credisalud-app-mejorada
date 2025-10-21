@@ -14,7 +14,8 @@ export type AppointmentStatus =
   | 'clinic_payment_pending'
   | 'paid'
   | 'pending_refund'
-  | 'refunded';
+  | 'refunded'
+  | 'pending_payment_confirmation'; // Estado para cuando se sube un comprobante
 
 /**
  * Representa la estructura de un documento en la colección 'appointments' de Firestore.
@@ -29,21 +30,22 @@ export interface Appointment {
   doctorId?: string;
   clinicAddress?: string; // Dirección del consultorio al momento de la cita
   patientEmail: string;
-  patientLastName: string;
+  patientLastName?: string;
   patientName: string;
   patientPhone?: string;
   patientUid: string;
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;
+  specialtySlug?: string; // AÑADIDO: Para consistencia en las búsquedas
   status: AppointmentStatus | string;
   googleEventId?: string; // ID del evento de Google Calendar
   
   // Campos de pago
-  paymentMethod?: 'cash_usd' | 'cash_ves' | 'transfer' | 'zelle'; // Métodos de pago
-  exchangeRate?: number; // Tasa de cambio si el pago fue en Bs.
-  paymentNotes?: string; // Notas adicionales sobre el pago
-  paidAt?: Timestamp; // Fecha y hora en que se registró el pago
+  paymentMethod?: string;
+  exchangeRate?: number;
+  paymentNotes?: string;
+  paidAt?: Timestamp;
 
   // Campos de Feedback
   feedbackAttended?: 'yes' | 'no' | null;
@@ -59,12 +61,13 @@ export interface Appointment {
  */
 export interface DoctorInfo {
   specialty: string;
+  specialtySlug?: string; // AÑADIDO: Slug para búsquedas consistentes
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
   city?: string;
   isActive: boolean;
-  consultationDays: DayOfWeek[];
+  consultationDays: readonly DayOfWeek[];
   consultationStartHour: number;
   consultationEndHour: number;
   calendarEmail?: string;
@@ -79,9 +82,9 @@ export interface DoctorInfo {
  * Define la estructura del micro-crédito Vital-Express para un usuario.
  */
 export interface VitalExpressInfo {
-  creditLimit: number;      // El límite máximo de crédito que tiene el usuario ($40, $80, etc.)
-  currentDebt: number;      // La cantidad que debe actualmente de este crédito.
-  lastTransactionDate?: Timestamp; // Fecha de la última disposición de crédito.
+  creditLimit: number;
+  currentDebt: number;
+  lastTransactionDate?: Timestamp;
 }
 
 
@@ -98,28 +101,24 @@ export interface UserProfile {
   role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest';
   crediPulse: number;
   createdAt: Timestamp;
-  referrerId?: string; // ID de quien reifirió a este usuario
+  referrerId?: string;
   progressStep?: number;
   referralCode?: string;
-  imageUrl?: string | null; // Puede ser una URL o null
+  imageUrl?: string | null;
   
-  // --- Campos Adicionales para Paciente/Vendedor ---
   address?: string;
   city?: string;
   country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
   
-  // --- Campos Específicos de Paciente ---
   edad?: string;
   estatura?: string;
   peso?: string;
   allergies?: string;
   
-  // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;
 
-  // --- NUEVO: Información de Vital-Express ---
   vitalExpress?: VitalExpressInfo;
 }
 
@@ -140,13 +139,12 @@ export interface Proposal {
   doctorSuggestedMonths?: number;
   treatmentDescription?: string;
   ccEmail?: string;
-  // Campos para la contra-oferta del paciente
   patientInitialOffer?: number;
   patientMonthlyOffer?: number;
-  patientDecisionDate?: Timestamp; // Fecha en que el paciente aprueba o rechaza
-  contractAcceptedDate?: Timestamp; // Fecha en que el paciente firma/acepta el contrato
-  planActivationDate?: Timestamp; // Fecha de activación del plan
-  adminFeePercent?: number; // % de Fee Administrativo
+  patientDecisionDate?: Timestamp;
+  contractAcceptedDate?: Timestamp;
+  planActivationDate?: Timestamp; // CORREGIDO: Debería ser planActivationDate
+  adminFeePercent?: number;
 }
 
 
@@ -167,11 +165,11 @@ export interface Payment {
   amount: number;
   createdAt: Timestamp;
   method: 'stripe' | 'zelle' | 'cash' | 'transfer' | 'manual_admin';
-  status: 'pending' | 'verified' | 'rejected'; // Nuevo estado de verificación
-  paidTo: 'credisalud' | 'doctor'; // Quién recibió el pago
+  status: 'pending' | 'verified' | 'rejected';
+  paidTo: 'credisalud' | 'doctor';
   transactionId?: string;
   notes?: string;
-  receiptUrl?: string; // URL del comprobante de pago
-  verifiedBy?: string; // UID del admin que verificó
-  verifiedAt?: Timestamp; // Fecha de verificación
+  receiptUrl?: string;
+  verifiedBy?: string;
+  verifiedAt?: Timestamp;
 }
