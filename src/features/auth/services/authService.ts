@@ -4,12 +4,13 @@ import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
   signInWithEmailAndPassword,
-  signInWithRedirect,  // Cambiado de signInWithPopup
+  signInWithPopup,
+  signInWithRedirect, // <--- AÑADIDO: Importado para el fallback
   signOut,
   isSignInWithEmailLink,
   signInWithEmailLink,
   UserCredential,
-  getRedirectResult    // Añadido para manejar el resultado de la redirección
+  getRedirectResult
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
@@ -37,12 +38,10 @@ export const signUpWithEmail = async (email: string, pass: string, fullName: str
   const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
   const user = userCredential.user;
   
-  // Dividir el nombre completo en nombre y apellido
   const nameParts = fullName.trim().split(/\s+/);
   const nombre = nameParts.shift() || '';
   const apellido = nameParts.join(' ');
   
-  // Usamos el photoURL del userCredential si existe (p.ej. de un proveedor social)
   await getOrCreateUserProfile(user, { nombre, apellido });
 
   return userCredential;
@@ -56,16 +55,29 @@ export const signInWithEmail = (email: string, pass: string): Promise<UserCreden
 };
 
 /**
- * Inicia el flujo de inicio de sesión con Google usando redirección.
+ * Inicia el flujo de inicio de sesión con Google usando un enfoque híbrido (Popup con fallback a Redirect).
  */
-export const signInWithGoogle = async (): Promise<void> => {
+export const signInWithGoogle = async (): Promise<UserCredential | void> => {
   const provider = new GoogleAuthProvider();
-  await signInWithRedirect(auth, provider);
+  try {
+    // Intenta el método de popup primero para la mejor experiencia de usuario.
+    return await signInWithPopup(auth, provider);
+  } catch (error: any) {
+    // Si el popup es bloqueado por el navegador, recurre al método de redirección.
+    if (error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
+      console.log('Popup bloqueado o cancelado. Usando método de redirección como fallback.');
+      await signInWithRedirect(auth, provider);
+      // No se retorna credencial aquí, se maneja al recargar la página con handleRedirectResult.
+    } else {
+      // Si el error es otro, lo lanzamos para que sea manejado.
+      console.error("Error con Google Sign In:", error);
+      throw error;
+    }
+  }
 };
 
 /**
  * Obtiene el resultado del inicio de sesión después de una redirección.
- * Se debe llamar al cargar la página.
  */
 export const handleRedirectResult = async (): Promise<UserCredential | null> => {
     return await getRedirectResult(auth);
@@ -75,8 +87,10 @@ export const handleRedirectResult = async (): Promise<UserCredential | null> => 
  * Envía un enlace de inicio de sesión (Magic Link) al correo del usuario.
  */
 export const sendMagicLink = async (email: string): Promise<void> => {
+  const productionUrl = 'https://credisalud-agenda.web.app/dashboard';
+
   const actionCodeSettings = {
-    url: `${window.location.origin}/dashboard`, 
+    url: productionUrl, 
     handleCodeInApp: true,
   };
   await sendSignInLinkToEmail(auth, email, actionCodeSettings);
@@ -96,7 +110,6 @@ export const isMagicLinkSignIn = (): boolean => {
 export const completeMagicLinkSignIn = async (): Promise<UserCredential> => {
     let email = window.localStorage.getItem('emailForSignIn');
     if (!email) {
-      // Esto es un fallback, idealmente el email siempre debería estar en localStorage.
       email = window.prompt('Por favor, ingresa tu email para completar el inicio de sesión.');
     }
     if (!email) throw new Error("No se pudo obtener el email para el inicio de sesión con Magic Link.");

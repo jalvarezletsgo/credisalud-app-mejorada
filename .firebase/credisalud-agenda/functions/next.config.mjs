@@ -1,5 +1,9 @@
 // next.config.mjs
 var nextConfig = {
+  i18n: {
+    locales: ["es", "en"],
+    defaultLocale: "es"
+  },
   images: {
     remotePatterns: [
       {

@@ -4,18 +4,19 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase/config';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 
 import * as authService from '@/features/auth/services/authService';
 import * as userService from '@/features/user/services/userService';
 import type { UserProfile } from '@/types';
+import { toast } from '@/components/ui/use-toast'; // Import useToast
 
 // --- Interfaces y Tipos ---
 
 interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
-  realUserProfile: UserProfile | null; // Perfil real del usuario autenticado
+  realUserProfile: UserProfile | null;
   loading: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
@@ -37,92 +38,132 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [realUserProfile, setRealUserProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); // Empieza cargando
   const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
 
-  // Efecto para manejar el resultado de la redirección de Google
-  useEffect(() => {
-    const processRedirectResult = async () => {
-        try {
-            const userCredential = await authService.handleRedirectResult();
-            if (userCredential && userCredential.user) {
-                setLoading(true); 
-                await userService.getOrCreateUserProfile(userCredential.user);
-                router.push('/dashboard');
-            }
-        } catch (error) {
-            console.error("Error al manejar el resultado de la redirección de Google:", error);
-            setLoading(false);
-        }
-    };
-    processRedirectResult();
-  }, [router]);
-
-  // Efecto para el estado de autenticación general
+  // Efecto principal para manejar el estado de autenticación
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (authUser) => {
       if (authUser) {
-        const unsubscribeProfile = userService.getUserProfileStream(authUser.uid, (profile) => {
-          setUser(authUser);
-          setRealUserProfile(profile);
-          setLoading(false);
+        // Usuario autenticado en Firebase, ahora buscamos su perfil
+        const unsubscribeProfile = userService.getUserProfileStream(authUser.uid, async (profile) => {
+          if (profile) {
+            // Perfil encontrado, estado de autenticación completo
+            setUser(authUser);
+            setRealUserProfile(profile);
+            setLoading(false); // AHORA podemos dejar de cargar
+          } else {
+            // Esto puede pasar momentáneamente si el perfil se está creando
+            // getOrCreateUserProfile se asegura de que se cree si no existe
+          }
         });
+
+        // En paralelo, nos aseguramos de que el perfil exista o lo creamos
+        try {
+          await userService.getOrCreateUserProfile(authUser);
+        } catch (error) {
+            console.error("Error al crear o verificar el perfil de usuario:", error);
+            // Si la creación del perfil falla, es un estado irrecuperable. Deslogueamos.
+            await authService.logout();
+        }
+
         return () => unsubscribeProfile();
       } else {
+        // No hay usuario autenticado en Firebase
         setUser(null);
         setRealUserProfile(null);
         setImpersonatedUser(null);
-        setLoading(false);
+        setLoading(false); // Dejamos de cargar
       }
     });
     return () => unsubscribe();
   }, []);
 
-  // Efecto para el Magic Link
+  // Efecto secundario para manejar las redirecciones
   useEffect(() => {
-    const handleMagicLink = async () => {
-      if (typeof window !== 'undefined' && authService.isMagicLinkSignIn()) {
-        setLoading(true);
+    // No hacer absolutamente nada mientras se determina el estado de auth
+    if (loading) {
+      return;
+    }
+
+    const isAuthPage = pathname === '/login' || pathname === '/signup';
+
+    // Si tenemos un usuario y estamos en una página de autenticación, vamos al dashboard
+    if (user && realUserProfile && isAuthPage) {
+      router.push('/dashboard');
+    }
+
+    // Si NO tenemos usuario y NO estamos en una página pública, vamos al login
+    if (!user && !isAuthPage && pathname !== '/' && !pathname.startsWith('/feedback')) {
+      router.push('/login');
+    }
+  }, [user, realUserProfile, loading, pathname, router]);
+
+
+  // Efectos para completar los flujos de login (sin redirecciones aquí)
+  useEffect(() => {
+    const handleLoginFlows = async () => {
         try {
-          await authService.completeMagicLinkSignIn();
-          router.push('/dashboard');
+            // Maneja el resultado de la redirección de Google
+            const userCredential = await authService.handleRedirectResult();
+            if (userCredential) {
+                // El onAuthStateChanged se encargará del resto
+                return;
+            }
+            
+            // Maneja el resultado del magic link
+            if (authService.isMagicLinkSignIn()) {
+                await authService.completeMagicLinkSignIn();
+                 // El onAuthStateChanged se encargará del resto
+            }
         } catch (error) {
-          console.error("Error al completar el inicio de sesión con Magic Link:", error);
-          router.push('/login');
+            console.error("Error durante el flujo de inicio de sesión:", error);
+            toast({
+                title: "Error de inicio de sesión",
+                description: error instanceof Error ? error.message : "Ocurrió un error desconocido.",
+                variant: "destructive",
+            });
         }
-      }
     };
-    handleMagicLink();
-  }, [router]);
+
+    handleLoginFlows();
+  }, []);
+
 
   const signUp = async (email: string, pass: string, nombre: string) => {
-    const userCredential = await authService.signUpWithEmail(email, pass, nombre);
-    return userCredential;
+    try {
+      return await authService.signUpWithEmail(email, pass, nombre);
+    } catch (error) {
+       console.error("Error en el registro:", error);
+       toast({ title: "Error en el registro", description: error instanceof Error ? error.message : "Error desconocido", variant: "destructive" });
+       throw error;
+    }
   }
 
   const googleSignIn = async () => {
     try {
-      await authService.signInWithGoogle(); // Ahora solo inicia la redirección
+      await authService.signInWithGoogle();
     } catch (error) {
-      console.error("Error en el flujo de inicio de sesión con Google: ", error);
+      console.error("Error con Google Sign In:", error);
+      toast({ title: "Error con Google", description: error instanceof Error ? error.message : "Error desconocido", variant: "destructive" });
     }
   };
 
   const magicLinkSignIn = async (email: string) => {
     try {
       await authService.sendMagicLink(email);
-      alert('¡Revisa tu correo! Te hemos enviado un enlace mágico para iniciar sesión.');
+      toast({ title: "Enlace enviado", description: "¡Revisa tu correo! Te hemos enviado un enlace mágico para iniciar sesión." });
     } catch (error) {
-      console.error("Error al enviar el Magic Link: ", error);
-      alert('Hubo un error al enviar el enlace. Por favor, intenta de nuevo.');
+      console.error("Error al enviar Magic Link:", error);
+      toast({ title: "Error al enviar enlace", description: error instanceof Error ? error.message : "Error desconocido", variant: "destructive" });
     }
   };
 
   const logout = async () => {
     await authService.logout();
-    setImpersonatedUser(null); 
-    router.push('/login');
+    setImpersonatedUser(null);
   };
   
   const impersonateUser = (userToImpersonate: UserProfile) => {
@@ -144,7 +185,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const value: AuthContextType = {
     user,
     userProfile,
-    realUserProfile, // Exponemos el perfil real
+    realUserProfile, 
     loading,
     isAdmin,
     isSuperAdmin,
