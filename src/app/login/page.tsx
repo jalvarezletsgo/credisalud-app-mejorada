@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useAuth } from '@/context/AuthContext'; // Importamos el hook refactorizado
+import { useAuth } from '@/context/AuthContext';
 import Image from 'next/image';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
@@ -11,17 +11,11 @@ import Link from 'next/link';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
-  const { googleSignIn, magicLinkSignIn } = useAuth(); // Usamos las nuevas funciones del contexto
-
-  const handleGoogleSignIn = async () => {
-    // La lógica compleja ahora vive en el contexto y servicios
-    await googleSignIn(); 
-  };
+  const { googleSignIn, magicLinkSignIn } = useAuth();
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    // La lógica compleja ahora vive en el contexto y servicios
     await magicLinkSignIn(email);
   };
 
@@ -45,7 +39,7 @@ export default function LoginPage() {
         <Button 
           variant="outline" 
           className="w-full text-lg py-6 flex items-center justify-center gap-3 border-2 hover:bg-slate-100 transition-all"
-          onClick={handleGoogleSignIn}
+          onClick={googleSignIn} // CORRECTO: Pasar la función directamente
         >
           <Image src="/google-logo.svg" alt="Google Logo" width={24} height={24} />
           <span className="font-semibold">Continuar con Google</span>
