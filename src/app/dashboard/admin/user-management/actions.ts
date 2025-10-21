@@ -23,9 +23,10 @@ interface AppointmentEmailData {
     specialty?: string;
     appointmentDate: Date;
     consultationType?: string;
+    clinicAddress?: string;
 }
 
-// NUEVA INTERFAZ PARA CORREO DE PRESUPUESTO
+// INTERFAZ PARA CORREO DE PRESUPUESTO ACTUALIZADA
 interface ProposalEmailData {
     patientEmail?: string;
     patientName?: string;
@@ -34,7 +35,9 @@ interface ProposalEmailData {
     amountToFinance: number;
     suggestedMonths: number;
     monthlyPayment: number;
-    adminFee: number; // NUEVO: Gasto Administrativo
+    adminFee: number;
+    treatmentDescription?: string; // <-- CAMBIO: Añadido
+    ccEmail?: string; // <-- CAMBIO: Añadido
 }
 
 const capitalizeName = (name: string) => {
@@ -62,9 +65,9 @@ const proposalEmailConfig = {
     },
 };
 
-// --- NUEVA ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ---
+// --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE PROPUESTA ACTUALIZADA ---
 export async function sendProposalEmail(proposalData: ProposalEmailData) {
-    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee } = proposalData;
+    const { patientEmail, patientName, totalAmount, initialPayment, amountToFinance, suggestedMonths, monthlyPayment, adminFee, treatmentDescription, ccEmail } = proposalData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -75,7 +78,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const capitalizedPatientName = capitalizeName(patientName || 'paciente');
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
-    const mailOptions = {
+    const mailOptions: nodemailer.SendMailOptions = {
         from: { 
             name: 'Planes CrediSalud', 
             address: 'planes@credisaludve.com'
@@ -91,6 +94,13 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
                 <p style="font-size: 16px;">Hola ${capitalizedPatientName},</p>
                 <p style="font-size: 16px;">Hemos preparado tu presupuesto personalizado para que puedas dar el siguiente paso hacia tu bienestar. Aquí están los detalles:</p>
                 
+                ${treatmentDescription ? `
+                <div style="background-color: #ffffff; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #eee;">
+                    <h3 style="color: #2c3e50; margin-top:0; border-bottom:1px solid #eee; padding-bottom:10px;">Descripción del Tratamiento</h3>
+                    <p style="font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${treatmentDescription}</p>
+                </div>
+                ` : ''}
+
                 <div style="background-color: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 5px solid #3498db; text-align: left;">
                     <p style="margin: 5px 0; font-size: 16px; color: #555;">Monto Total del Plan: <strong style="float: right; color: #2c3e50;">${formatCurrency(totalAmount)}</strong></p>
                     <p style="margin: 5px 0; font-size: 14px; color: #777;">+ G. Admin (4%): <strong style="float: right; color: #777;">${formatCurrency(adminFee)}</strong> <em style="font-size:12px; display:block; text-align:right;">(A pagar al formalizar)</em></p>
@@ -120,6 +130,10 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
             </div>
         `,
     };
+    
+    if (ccEmail) {
+        mailOptions.cc = ccEmail;
+    }
 
     try {
         await transporter.sendMail(mailOptions);
@@ -133,7 +147,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
 
 // --- ACCIÓN DE SERVIDOR PARA ENVIAR CORREO DE CONFIRMACIÓN DE CITA ---
 export async function sendAppointmentConfirmationEmail(appointmentData: AppointmentEmailData) {
-    const { patientEmail, patientName, doctorName, specialty, appointmentDate, consultationType } = appointmentData;
+    const { patientEmail, patientName, doctorName, specialty, appointmentDate, consultationType, clinicAddress } = appointmentData;
 
     if (!patientEmail) {
         return { success: false, error: 'El correo del paciente es requerido.' };
@@ -168,6 +182,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
                     <p style="margin: 5px 0;"><strong>Fecha:</strong> ${formattedDate}</p>
                     <p style="margin: 5px 0;"><strong>Hora:</strong> ${formattedTime}</p>
                     <p style="margin: 5px 0;"><strong>Tipo:</strong> ${consultationType ? consultationType.charAt(0).toUpperCase() + consultationType.slice(1) : 'N/A'}</p>
+                    <p style="margin: 5px 0;"><strong>Lugar:</strong> ${clinicAddress || 'No especificada'}</p>
                 </div>
 
                 <hr style="margin: 25px 0; border: none; border-top: 1px solid #eee;">
@@ -196,15 +211,15 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     }
 }
 
+// Placeholder for the private key
+const GOOGLE_PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY || 'ADD_YOUR_PRIVATE_KEY_HERE';
 
 // --- ACTION TO SYNC (CREATE/UPDATE) A GOOGLE CALENDAR EVENT ---
 export async function syncGoogleCalendarEvent(appointment: Appointment) {
-    // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\n7VeBtqI/n1AS9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\n1-fI+TmeT1fGXD3PQgKvCl1z\n-----END PRIVATE KEY-----\n";
-    // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
+    const privateKey = GOOGLE_PRIVATE_KEY;
 
-    if (!serviceAccountEmail || !privateKey) {
+    if (!serviceAccountEmail || !privateKey || privateKey === "ADD_YOUR_PRIVATE_KEY_HERE") {
         const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor.';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
@@ -213,19 +228,17 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
     const auth = new google.auth.GoogleAuth({
         credentials: {
             client_email: serviceAccountEmail,
-            private_key: privateKey.replace(/\n/g, '\n'),
+            private_key: privateKey.replace(/\\n/g, '\n'),
         },
         scopes: ['https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/calendar.events'],
     });
 
     const calendar = google.calendar({ version: 'v3', auth });
 
-    // CORRECCIÓN: Lógica de conversión de fecha robustecida
     const startDate = appointment.appointmentDate instanceof Timestamp
         ? appointment.appointmentDate.toDate()
         : new Date(appointment.appointmentDate);
 
-    // Si después de la conversión la fecha no es válida, detenemos la ejecución.
     if (isNaN(startDate.getTime())) {
         const errorMsg = "La fecha de la cita proporcionada no es válida.";
         console.error(errorMsg, "Valor recibido:", appointment.appointmentDate);
@@ -244,14 +257,12 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
     try {
         let googleEvent;
         if (appointment.googleEventId) {
-            // If event ID exists, update it
             googleEvent = await calendar.events.update({
                 calendarId: 'primary',
                 eventId: appointment.googleEventId,
                 requestBody: eventDetails,
             });
         } else {
-            // Otherwise, create a new event
             googleEvent = await calendar.events.insert({
                 calendarId: 'primary',
                 requestBody: eventDetails,
@@ -263,7 +274,6 @@ export async function syncGoogleCalendarEvent(appointment: Appointment) {
             throw new Error("No event ID returned from Google Calendar API.");
         }
 
-        // If the local appointment doesn't have the eventId, update it in Firestore
         if (!appointment.googleEventId) {
             const appointmentRef = doc(db, 'appointments', appointment.id);
             await updateDoc(appointmentRef, { googleEventId: eventId });
@@ -287,12 +297,10 @@ interface GetCalendarEventsParams {
 export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
     const { timeMin, timeMax } = params;
     
-    // --- INICIO: SOLUCIÓN TEMPORAL DE CREDENCIALES (NO USAR EN PRODUCCIÓN) ---
     const serviceAccountEmail = "clicksalud-calendar-writer@credisalud-agenda.iam.gserviceaccount.com";
-    const privateKey = "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCkqPwDyozIqzaH\nsAngkMsT2V2U39YvkoTq4Vxj/9PHuWINmoyuA31oC/F7QxdY4fyvKvoRYSDEMStZ\nNia+ewh4PtTT+xVMvFZIUe9Ky2W9MxVyyZ9PiaSBp/PmBMcbdFZGH3ltsJE0hujg\n6Rz2yfmbknAhSHQRmtkUf3C8pq5yEVIbORC/6j+zAWYQwNK6vUG0ULtR64v2xUD5\nonmHiqtOXkhnB85QCavNob437cOGVfcLRtPrxnL7vteLwauZJj4hPzcTg6hmDLtP\nzGp+1Mo6fml4FDMK79hFTghJzq9gBBeXetTKwu6LycQnvUL1dopWZ3yVcv1w4KI7\n6sqGmAGxAgMBAAECggEABP38U4VZYLdbpjAcsYy0QnocaahCZTN2EQyzdVLvFdrh\njZfoIFm53Gzhxa7cWykRVRJ6jcq2AIq81aXkFXHzmRkvEMz3yal7XHKS/J+Xal29\nTotNN58swBNSbECsdHEx0SsQvnYMJfV546E/q/4GQbymJoUswzCgmJvvRCHxz6KZ\nN0A7u32KLNq6nlN0Ywg1z6KEQKmkERrLR0TnD13QjH21Hep6rSTZnPZYaT7xKX99\nIPA0J3O1BlpbXb74Uy+GzKBTD0hfxvvibekgk8soAEZ9H1qAgaeVa9Xmmk9jlAlW\nxUA/XPN1hF1hYo+tFEHbvSgSCWyD/IsnB1qOp0j+YQKBgQDVRn/h4vQvt4VeVrF6\n2XTMMGt8gUB3juckOU3/ux+p1nQ5aScfT+zKPshcZvCUbb/ARBqFg6G65NnMvjWo\nFXM/TKGLB7xaP8WuvvlDZmaajyK5H1866S1fJHk7ECY/4QUkSHzYr+IJ7ctBuzp7\nom3SPcOwv2oGkXFqIhaYJQCoEQKBgQDFpVMFnwJ9iyGFxFd7sxzyajCNN1pCK1Be\nmOWzwCVYekG8xmIHUD+zGDUkQCZaRhKR6RqowMGFrjXKHolvkXjfrfSfyMHcrr+G\n7VeBtqI/n1as9nkwUZzXd3vmot274nCjPPO2CbeYbAyRv1cLAcZ8rqsI5k10hJEz\nJ+K9JdBfoQKBgGnZOXLUfriH7qspf6Am+K62gUIjq+kqhVEXF70KE+boxnoP1BjY\nQ/8ENdCWTmR8K6SyqC8Ha2ckWWwiIuMu8inCUJJ93l80M1pM8c0fr2CaFXOnPE4y\nmBAWPAyyMSmW9kRRrZSlhhvDZxNSZu4haTvk55B7D5X+7TjtfiU4iCDhAoGBAJWi\nae2aihckS7frg1QqseKyFJoFazcndcx4s4dYFK4cuUJDa5of3mooDKuqSZ8U6CBB\nvCZA8QLVdvHUFrc6CqpGGCsUofkC8AwmCpcw/ztt0QDaS7wSPc0/L7XYXklN0Xs0\nvUp3puEmBIofs7WonW5uCx1Mxx1M9GUncFlFlLGhAoGBAKX9YkSeVp80oEp4C3GL\nnzckC/Yfv0zgrfKVbBk9IsKKMoGzyZjvVqD+PA9jqw0xeo1IU9RnwaxF7hPz7NT8\neWWWEHLxlWdBKDHKstv6cX13clyCY6W/0JgD1hUqDy6jjNjAZ+8EusD/vWc2NvjK\n1QfI+TmeT1fGXD3PQgKvCl1z\n-----END PRIVATE KEY-----\n";
-    // --- FIN: SOLUCIÓN TEMPORAL DE CREDENCIALES ---
+    const privateKey = GOOGLE_PRIVATE_KEY;
 
-    if (!serviceAccountEmail || !privateKey) {
+    if (!serviceAccountEmail || !privateKey || privateKey === "ADD_YOUR_PRIVATE_KEY_HERE") {
         const errorMsg = 'Las credenciales de la cuenta de servicio de Google no están configuradas en el servidor (para leer eventos).';
         console.error(errorMsg);
         return { success: false, error: errorMsg };
@@ -302,7 +310,7 @@ export async function getUserCalendarEvents(params: GetCalendarEventsParams) {
         const auth = new google.auth.GoogleAuth({
             credentials: {
                 client_email: serviceAccountEmail,
-                private_key: privateKey.replace(/\n/g, '\n'),
+                private_key: privateKey.replace(/\\n/g, '\n'),
             },
             scopes: ['https://www.googleapis.com/auth/calendar.readonly'],
         });
@@ -343,17 +351,14 @@ export async function ensureAdminRole(userId: string) {
         const profileSnap = await getDoc(profileRef);
 
         if (profileSnap.exists()) {
-            // El perfil existe, verificar el rol
             const currentRole = profileSnap.data().role;
             if (currentRole === 'admin') {
                 return { success: true, message: `User ${userId} already has the admin role.` };
             } else {
-                // El rol no es admin, actualizarlo
                 await setDoc(profileRef, { role: 'admin' }, { merge: true });
                 return { success: true, message: `Role for user ${userId} updated to admin.` };
             }
         } else {
-            // El perfil no existe, crearlo
             await setDoc(profileRef, { role: 'admin' });
             return { success: true, message: `Admin profile created for user ${userId}.` };
         }

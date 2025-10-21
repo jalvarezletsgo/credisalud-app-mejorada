@@ -6,7 +6,9 @@ import { Event as BigCalendarEvent } from 'react-big-calendar';
 import { Timestamp, getDoc, doc, updateDoc, deleteDoc, runTransaction, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
-import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail, sendFeedbackRequestEmail } from '../user-management/actions';
+// import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail, sendFeedbackRequestEmail } from '../user-management/actions';
+import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail } from '../user-management/actions';
+
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
@@ -267,25 +269,25 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
         }
     };
 
-    const handleSendFeedbackEmail = async () => {
-        if (!resource?.id || !resource.patientUid || !patientProfile?.email) return;
-        setIsSendingFeedback(true);
-        try {
-            await sendFeedbackRequestEmail({
-                appointmentId: resource.id,
-                patientId: resource.patientUid,
-                patientEmail: patientProfile.email,
-                patientName: resource.patientName,
-                doctorName: resource.doctorName
-            });
-            toast({ title: 'Éxito', description: 'Se ha enviado la solicitud de valoración por correo.' });
-        } catch (error: any) {
-            console.error('Error sending feedback email:', error);
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo enviar la solicitud de valoración.' });
-        } finally {
-            setIsSendingFeedback(false);
-        }
-    };
+    // const handleSendFeedbackEmail = async () => {
+    //     if (!resource?.id || !resource.patientUid || !patientProfile?.email) return;
+    //     setIsSendingFeedback(true);
+    //     try {
+    //         await sendFeedbackRequestEmail({
+    //             appointmentId: resource.id,
+    //             patientId: resource.patientUid,
+    //             patientEmail: patientProfile.email,
+    //             patientName: resource.patientName,
+    //             doctorName: resource.doctorName
+    //         });
+    //         toast({ title: 'Éxito', description: 'Se ha enviado la solicitud de valoración por correo.' });
+    //     } catch (error: any) {
+    //         console.error('Error sending feedback email:', error);
+    //         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo enviar la solicitud de valoración.' });
+    //     } finally {
+    //         setIsSendingFeedback(false);
+    //     }
+    // };
 
     const handleCreateProposal = () => {
         if (!resource?.id) return;
@@ -397,7 +399,8 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                         <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing} onClick={() => setIsProcessingPayment(true)}>
                             <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
                         </Button>
-                        <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}><Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />{isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}</Button>
+                        {/* <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}><Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />{isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}</Button> */}
+                        <Button className="w-full" variant="outline" disabled={true}><Star className="h-4 w-4 mr-2" />Enviar Valoración</Button>
                         <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing}><FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto</Button>
                         <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}><Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />{isSendingReminder ? 'Enviando...' : 'Recordar Cita'}</Button>
                     </div>
