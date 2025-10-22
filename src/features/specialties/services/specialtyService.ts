@@ -75,24 +75,12 @@ export async function getAllSpecialties(): Promise<Specialty[]> {
 }
 
 /**
- * Obtiene el nombre de una especialidad a partir de su slug (ID del documento) desde Firestore.
- * @param slug El slug (ID del documento) de la especialidad.
- * @returns Una promesa que resuelve al nombre de la especialidad o `null` si no se encuentra.
+ * Obtiene el nombre de una especialidad a partir de su slug.
+ * Esta función es ahora SÍNCRONA y busca en la lista maestra local.
+ * @param slug El slug de la especialidad.
+ * @returns El nombre de la especialidad o `null` si no se encuentra.
  */
-export async function getSpecialtyBySlug(slug: SpecialtySlug): Promise<string | null> {
-  try {
-    const docRef = doc(db, "specialties", slug);
-    const docSnap = await getDoc(docRef);
-    
-    if (docSnap.exists()) {
-      return docSnap.data().name;
-    } else {
-      // Fallback a la lista maestra si no está en la DB por alguna razón.
-      return masterSpecialtiesList[slug] || null;
-    }
-
-  } catch (error) {
-    console.error(`Error al obtener la especialidad con slug '${slug}' de Firestore:`, error);
-    return masterSpecialtiesList[slug] || null; // Fallback
-  }
+export function getSpecialtyBySlug(slug: SpecialtySlug): string | null {
+  // Búsqueda directa en el objeto local. Es instantánea y no puede fallar.
+  return masterSpecialtiesList[slug] || null;
 }
