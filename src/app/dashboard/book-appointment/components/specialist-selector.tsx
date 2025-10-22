@@ -1,21 +1,34 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
 
 // Services and Types for real data fetching
-import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
-import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient } from '@/features/doctors/actions';
-import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import { getAllSpecialties, Specialty, SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import type { UserProfile } from '@/types';
+
+// La información del doctor que se expone al cliente es un subconjunto seguro.
+export interface DoctorProfileForClient {
+  id: string;
+  nombre: string;
+  apellido: string;
+  imageUrl: string | null;
+  city: string; 
+  doctorInfo: {
+      specialty: string;
+      consultationPrice: number;
+      clinicAddress?: string;
+  };
+}
 
 interface SpecialistSelectorProps {
   onSelectionChange: (selection: { specialtyId: string | null; cityId: string | null; consultationType: string | null }) => void;
-  // NUEVA PROP PARA DEPURACIÓN
-  onDebugData: (data: any) => void;
 }
 
-export const SpecialistSelector = ({ onSelectionChange, onDebugData }: SpecialistSelectorProps) => {
+export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProps) => {
   const [consultationType, setConsultationType] = useState<string | null>(null);
   
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -27,7 +40,7 @@ export const SpecialistSelector = ({ onSelectionChange, onDebugData }: Specialis
   const [isLoadingSpecialties, setIsLoadingSpecialties] = useState(true);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
 
-  // 1. Fetch all specialties when the component first loads
+  // --- OBTENCIÓN DE ESPECIALIDADES ---
   useEffect(() => {
     const fetchSpecialties = async () => {
       try {
@@ -43,44 +56,55 @@ export const SpecialistSelector = ({ onSelectionChange, onDebugData }: Specialis
     fetchSpecialties();
   }, []);
   
-  // 2. Notify the parent page of any selection change
+  // --- EFECTO PARA NOTIFICAR CAMBIOS ---
   useEffect(() => {
     onSelectionChange({ specialtyId: selectedSpecialty, cityId: selectedCity, consultationType });
   }, [selectedSpecialty, selectedCity, consultationType, onSelectionChange]);
 
-  // 3. Handle specialty selection to fetch relevant cities
-  const handleSpecialtyChange = async (specialtySlug: string) => {
+  // --- LÓGICA CLAVE: ESCUCHAR DOCTORES EN TIEMPO REAL ---
+  const handleSpecialtyChange = useCallback((specialtySlug: string) => {
     setSelectedSpecialty(specialtySlug);
-    setSelectedCity(null); // Reset city
-    setAvailableCities([]); // Clear old city list
-    onDebugData(null); // Limpiar datos de depuración
-    
-    if (!specialtySlug) return;
+    setSelectedCity(null);
+    setAvailableCities([]);
+    setIsLoadingCities(true);
 
-    try {
-      setIsLoadingCities(true);
-      const response = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
-      
-      // *** INICIO DE LA LÓGICA DE DEPURACIÓN ***
-      // Pasamos la respuesta COMPLETA al componente padre para mostrarla
-      onDebugData(response); 
-      // *** FIN DE LA LÓGICA DE DEPURACIÓN ***
-
-      // Lógica para extraer ciudades
-      if (response && response.doctors) {
-          const citySet = new Set(response.doctors.map(doctor => doctor.city).filter(Boolean));
-          setAvailableCities(Array.from(citySet));
-      } else {
-          setAvailableCities([]);
-      }
-
-    } catch (error) {
-      console.error(`Failed to fetch doctors via Server Action for ${specialtySlug}:`, error);
-      onDebugData({ error: `Error en Server Action: ${error instanceof Error ? error.message : String(error)}` });
-    } finally {
-      setIsLoadingCities(false);
+    if (!specialtySlug) {
+        setIsLoadingCities(false);
+        return;
     }
-  };
+    
+    // CONSTRUIR LA CONSULTA DIRECTA A FIRESTORE
+    const q = query(
+      collection(db, 'profiles'),
+      where('role', '==', 'doctor'),
+      where('doctorInfo.isActive', '==', true),
+      where('doctorInfo.specialtySlug', '==', specialtySlug)
+    );
+
+    // USAR onSnapshot para escuchar los cambios
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (snapshot.empty) {
+        console.warn(`[CLIENT] No doctors found for specialty slug: ${specialtySlug}`);
+        setAvailableCities([]);
+      } else {
+        const citySet = new Set<string>();
+        snapshot.forEach(doc => {
+            const data = doc.data() as UserProfile;
+            if (data.doctorInfo?.city) {
+                citySet.add(data.doctorInfo.city);
+            }
+        });
+        setAvailableCities(Array.from(citySet));
+      }
+      setIsLoadingCities(false);
+    }, (error) => {
+      console.error(`[CLIENT] Error fetching doctors for ${specialtySlug}:`, error);
+      setIsLoadingCities(false);
+    });
+
+    // Limpiar el listener cuando el componente se desmonte o la especialidad cambie
+    return () => unsubscribe();
+  }, []);
 
   const handleCityChange = (cityId: string) => {
       setSelectedCity(cityId);
@@ -92,7 +116,6 @@ export const SpecialistSelector = ({ onSelectionChange, onDebugData }: Specialis
 
   return (
     <div className="space-y-6">
-        {/* --- PASO 1: TIPO DE CONSULTA --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">1. Elige tu tipo de consulta</h3>
             <Select onValueChange={handleConsultationTypeChange} value={consultationType || ''}>
@@ -106,7 +129,6 @@ export const SpecialistSelector = ({ onSelectionChange, onDebugData }: Specialis
             </Select>
         </div>
 
-        {/* --- PASO 2: ESPECIALISTA Y CIUDAD --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">2. Selecciona tu especialista</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -132,7 +154,7 @@ export const SpecialistSelector = ({ onSelectionChange, onDebugData }: Specialis
                     <SelectTrigger>
                         <div className="flex items-center">
                             {isLoadingCities ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
-                            <SelectValue placeholder={isLoadingCities ? "Buscando..." : (selectedSpecialty ? "Ciudad" : "Elige especialidad")} />
+                            <SelectValue placeholder={isLoadingCities ? "Buscando..." : (selectedSpecialty ? (availableCities.length > 0 ? "Ciudad" : "Sin ciudades disp.") : "Elige especialidad")} />
                         </div>
                     </SelectTrigger>
                     <SelectContent>

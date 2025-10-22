@@ -1,14 +1,20 @@
+// ESTE ARCHIVO HA QUEDADO OBSOLETO.
+
+// La funcionalidad de `getDoctorsBySpecialty` ha sido reemplazada por una consulta
+// directa en el componente `specialist-selector.tsx` para solucionar el error
+// de obtención de datos.
+
+// La funcionalidad de `getDoctorById` sigue activa para obtener perfiles individuales.
+
 import { db } from '@/lib/firebase/config';
 import { getDoc, doc } from 'firebase/firestore';
 import type { UserProfile, DoctorInfo } from '@/types';
 
-// --- Tipos de Datos (Reflejo de Firestore) ---
 export interface DoctorProfile extends UserProfile {
   role: 'doctor';
   doctorInfo: DoctorInfo;
 }
 
-// --- Funciones del Servicio Asíncronas (Conectadas a Firestore) ---
 
 /**
  * Obtiene el perfil de un doctor específico por su ID (UID) desde Firestore.

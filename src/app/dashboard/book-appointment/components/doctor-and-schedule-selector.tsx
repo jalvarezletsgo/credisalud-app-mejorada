@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { DayPicker, type Matcher } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { es } from 'date-fns/locale';
@@ -11,24 +10,44 @@ import { Card, CardContent } from '@/components/ui/card';
 import Image from 'next/image';
 import { Clock, Loader2, User, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
 
-import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import type { UserProfile } from '@/types';
+
+
+// La información del doctor que se expone al cliente es un subconjunto seguro.
+export interface DoctorProfileForClient {
+  id: string;
+  nombre: string;
+  apellido: string;
+  imageUrl: string | null;
+  city: string; 
+  doctorInfo: {
+      specialty: string;
+      consultationPrice: number;
+      clinicAddress?: string;
+  };
+}
+
 
 interface DoctorAndScheduleSelectorProps {
   specialtyId: string;
   cityId: string;
-  onScheduleSelect: (details: { doctor: DoctorProfile; date: Date; slot: TimeSlot } | null) => void;
+  onScheduleSelect: (details: { doctor: DoctorProfileForClient; date: Date; slot: TimeSlot } | null) => void;
 }
 
 export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelect }: DoctorAndScheduleSelectorProps) => {
-  const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
+  // State for data and loading
+  const [doctors, setDoctors] = useState<DoctorProfileForClient[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
   const [doctorSchedule, setDoctorSchedule] = useState<DailySchedule[] | null>(null);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   
-  const [selectedDoctor, setSelectedDoctor] = useState<DoctorProfile | null>(null);
+  // State for user selection
+  const [selectedDoctor, setSelectedDoctor] = useState<DoctorProfileForClient | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | undefined>();
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [currentDaySlots, setCurrentDaySlots] = useState<TimeSlot[]>([]);
@@ -39,28 +58,53 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
         setDoctors([]);
         return;
     }
-    const fetchAndFilterDoctors = async () => {
-      try {
-        setIsLoadingDoctors(true);
-        const { doctors: allDoctors } = await getDoctorsBySpecialtyForClient(specialtyId as SpecialtySlug);
-        const filtered = allDoctors.filter(doc => doc.city === cityId);
-        setDoctors(filtered);
-      } catch (error) {
-        console.error("Failed to fetch or filter doctors:", error);
-        setDoctors([]);
-      } finally {
-        setIsLoadingDoctors(false);
-      }
-    };
-    fetchAndFilterDoctors();
+    
+    setIsLoadingDoctors(true);
+
+    const q = query(
+      collection(db, 'profiles'),
+      where('role', '==', 'doctor'),
+      where('doctorInfo.isActive', '==', true),
+      where('doctorInfo.specialtySlug', '==', specialtyId),
+      where('doctorInfo.city', '==', cityId)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const fetchedDoctors: DoctorProfileForClient[] = snapshot.docs.map(doc => {
+            const data = doc.data() as UserProfile;
+            return {
+                id: doc.id,
+                nombre: data.nombre || '',
+                apellido: data.apellido || '',
+                imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+                city: data.doctorInfo?.city || 'N/A',
+                doctorInfo: {
+                    specialty: data.doctorInfo?.specialty || 'N/A',
+                    consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
+                    clinicAddress: data.doctorInfo?.clinicAddress || 'N/A',
+                },
+            };
+        });
+
+      setDoctors(fetchedDoctors);
+      setIsLoadingDoctors(false);
+    }, (error) => {
+      console.error("Failed to fetch doctors:", error);
+      setDoctors([]);
+      setIsLoadingDoctors(false);
+    });
+    
     // Reset selections when inputs change
     setSelectedDoctor(null);
     setDoctorSchedule(null);
     onScheduleSelect(null);
+
+    return () => unsubscribe();
+
   }, [specialtyId, cityId, onScheduleSelect]);
 
   // 2. Fetch schedule when a doctor is selected
-  const handleDoctorSelect = async (doctor: DoctorProfile) => {
+  const handleDoctorSelect = async (doctor: DoctorProfileForClient) => {
     setSelectedDoctor(doctor);
     setSelectedDay(undefined);
     setSelectedSlot(null);
@@ -162,7 +206,7 @@ const LoadingIndicator = ({ text }: { text: string }) => (
     </div>
 );
 
-const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => {
+const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfileForClient, onSelect: () => void }) => {
     const [imageError, setImageError] = useState(false);
     const imageSrc = imageError || !doctor.imageUrl ? 'https://picsum.photos/seed/doctor-fallback/80/80' : doctor.imageUrl;
 
@@ -192,7 +236,7 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
 };
 
 
-const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
+const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfileForClient[], onSelect: (doc: DoctorProfileForClient) => void }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
         {doctors.map(doctor => (
             <DoctorCard key={doctor.id} doctor={doctor} onSelect={() => onSelect(doctor)} />
