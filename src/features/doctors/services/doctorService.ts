@@ -37,32 +37,51 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
 
     // 2. Construir la consulta a Firestore
     const profilesCollection = collection(db, 'profiles');
-    const q = query(
+    // AHORA hacemos dos consultas: una por slug y otra por nombre para ser retrocompatible
+    const queryBySlug = query(
       profilesCollection,
       where('role', '==', 'doctor'),
       where('doctorInfo.isActive', '==', true),
-      // CORRECCIÓN: Se debe buscar por el SLUG, no por el nombre, para consistencia.
       where('doctorInfo.specialtySlug', '==', slug)
     );
+    const queryByName = query(
+      profilesCollection,
+      where('role', '==', 'doctor'),
+      where('doctorInfo.isActive', '==', true),
+      where('doctorInfo.specialty', '==', specialtyName)
+    );
 
-    // 3. Ejecutar la consulta
-    const querySnapshot = await getDocs(q);
+    // 3. Ejecutar ambas consultas
+    const [slugSnapshot, nameSnapshot] = await Promise.all([
+        getDocs(queryBySlug),
+        getDocs(queryByName)
+    ]);
+    
+    const doctorsMap = new Map<string, DoctorProfile>();
 
-    // 4. Mapear los resultados
-    const filteredDoctors: DoctorProfile[] = querySnapshot.docs.map(docSnapshot => {
-      const data = docSnapshot.data() as UserProfile;
-      
-      return {
-        ...data,
-        id: docSnapshot.id,
-        role: 'doctor',
-        doctorInfo: {
-            ...data.doctorInfo,
-            consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
-        },
-        imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
-      } as DoctorProfile;
-    });
+    // 4. Mapear los resultados, evitando duplicados
+    const processSnapshot = (snapshot: any) => {
+        snapshot.docs.forEach((docSnapshot: any) => {
+            if (!doctorsMap.has(docSnapshot.id)) {
+                const data = docSnapshot.data() as UserProfile;
+                doctorsMap.set(docSnapshot.id, {
+                    ...data,
+                    id: docSnapshot.id,
+                    role: 'doctor',
+                    doctorInfo: {
+                        ...data.doctorInfo,
+                        consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
+                    },
+                    imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
+                } as DoctorProfile);
+            }
+        });
+    }
+
+    processSnapshot(slugSnapshot);
+    processSnapshot(nameSnapshot);
+
+    const filteredDoctors = Array.from(doctorsMap.values());
 
     return {
       specialtyName: specialtyName,
@@ -74,6 +93,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
     throw new Error('No se pudieron obtener los doctores desde la base de datos.');
   }
 }
+
 
 /**
  * Obtiene el perfil de un doctor específico por su ID (UID) desde Firestore.

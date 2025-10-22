@@ -19,45 +19,48 @@ interface DoctorsBySpecialtyResponse {
 // FUNCIÓN CORREGIDA
 export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   try {
-    // Obtenemos el nombre de la especialidad para devolverlo, pero NO para la consulta principal
     const specialtyName = await getSpecialtyBySlug(slug);
+    if (!specialtyName) {
+      console.warn(`[Server Action] No se encontró una especialidad para el slug: ${slug}`);
+      return { specialtyName: null, doctors: [] };
+    }
 
     const profilesCollection = collection(db, 'profiles');
     
-    // LA CONSULTA AHORA USA EL SLUG DIRECTAMENTE - ESTA ES LA CORRECCIÓN
-    const q = query(
-      profilesCollection,
-      where('role', '==', 'doctor'),
-      where('doctorInfo.isActive', '==', true),
-      // Se busca por el slug, que es más consistente y robusto.
-      where('doctorInfo.specialtySlug', '==', slug) 
-    );
+    // Unificamos las dos posibles consultas en un solo array
+    const queries = [
+      query(profilesCollection, where('role', '==', 'doctor'), where('doctorInfo.isActive', '==', true), where('doctorInfo.specialtySlug', '==', slug)),
+      query(profilesCollection, where('role', '==', 'doctor'), where('doctorInfo.isActive', '==', true), where('doctorInfo.specialty', '==', specialtyName))
+    ];
+    
+    const querySnapshots = await Promise.all(queries.map(q => getDocs(q)));
 
-    const querySnapshot = await getDocs(q);
+    const doctorsMap = new Map<string, DoctorProfileForClient>();
 
-    if (querySnapshot.empty) {
-        console.log(`[Server Action] No se encontraron doctores activos para el slug: ${slug}`);
-    }
-
-    const doctors: DoctorProfileForClient[] = querySnapshot.docs.map(docSnapshot => {
-      const data = docSnapshot.data() as UserProfile;
-      
-      return {
-        ...data,
-        id: docSnapshot.id,
-        uid: docSnapshot.id, 
-        role: 'doctor',
-        city: data.doctorInfo?.city || 'N/A', 
-        doctorInfo: {
-          ...data.doctorInfo,
-          consultationPrice: Number(data.doctorInfo?.consultationPrice || 0),
-        },
-        imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
-      } as DoctorProfileForClient;
+    querySnapshots.forEach(snapshot => {
+      snapshot.forEach(docSnapshot => {
+        if (!doctorsMap.has(docSnapshot.id)) {
+            const data = docSnapshot.data() as UserProfile;
+            doctorsMap.set(docSnapshot.id, {
+                ...data,
+                id: docSnapshot.id,
+                uid: docSnapshot.id, 
+                role: 'doctor',
+                city: data.doctorInfo?.city || 'N/A', 
+                doctorInfo: {
+                    ...data.doctorInfo,
+                    consultationPrice: Number(data.doctorInfo?.consultationPrice || 0),
+                },
+                imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
+            } as DoctorProfileForClient);
+        }
+      });
     });
 
+    const doctors = Array.from(doctorsMap.values());
+
     return {
-      specialtyName: specialtyName, // Lo devolvemos por si la UI lo necesita
+      specialtyName: specialtyName,
       doctors: doctors,
     };
   } catch (error) {
