@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -11,6 +10,7 @@ import { useToast } from "@/components/ui/use-toast";
 // Contexto y Servicios
 import { useAuth } from '@/context/AuthContext';
 import { createAppointment } from '@/features/appointments/services/appointmentService';
+// TIPOS CORREGIDOS
 import type { DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import type { TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { NewAppointmentData } from '@/features/appointments/services/appointmentService';
@@ -102,7 +102,7 @@ export default function BookAppointmentPage() {
 
   const [selection, setSelection] = useState<Selection>({ specialtyId: null, cityId: null, consultationType: null });
   const [scheduledAppointment, setScheduledAppointment] = useState<ScheduledAppointment | null>(null);
-  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({ method: null }); // ESTADO CORREGIDO
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({ method: null });
   const [isConfirming, setIsConfirming] = useState(false);
 
   const isStep3Active = !!(selection.specialtyId && selection.cityId && selection.consultationType);
@@ -136,15 +136,15 @@ export default function BookAppointmentPage() {
         specialtyId: selection.specialtyId,
         cityId: selection.cityId,
         consultationType: selection.consultationType,
-        paymentMethod: paymentDetails.method, // CORREGIDO
-        paymentReference: paymentDetails.reference, // CORREGIDO
+        paymentMethod: paymentDetails.method,
+        paymentReference: paymentDetails.reference,
         patient: userProfile,
     };
 
     try {
         const appointmentId = await createAppointment(appointmentData);
         toast({
-            title: "¡Cita Agendada!", // Cambiado para reflejar estado pendiente
+            title: "¡Cita Agendada!",
             description: `Tu cita con ${appointmentData.doctor.nombre} está pendiente de confirmación. Te notificaremos pronto.`,
         });
 
@@ -179,14 +179,14 @@ export default function BookAppointmentPage() {
                     </div>
                     <PaymentSelector 
                         isActive={isStep4Active} 
-                        onPaymentChange={setPaymentDetails} // PROP CORREGIDA
+                        onPaymentChange={setPaymentDetails}
                     />
                 </div>
             </main>
             <AppointmentSummary 
                 selection={selection} 
                 scheduledAppointment={scheduledAppointment} 
-                paymentMethod={paymentDetails.method} // CORREGIDO
+                paymentMethod={paymentDetails.method}
                 onConfirm={handleConfirmAppointment}
                 isConfirming={isConfirming}
             />

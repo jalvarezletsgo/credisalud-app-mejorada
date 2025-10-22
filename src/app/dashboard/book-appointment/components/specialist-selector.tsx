@@ -57,8 +57,10 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       // LLAMADA A LA SERVER ACTION CORRECTA
       const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
+      // LÓGICA CORREGIDA PARA EXTRAER CIUDADES
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfileForClient) => {
+        // Asegurarse de que el campo `city` exista y no sea un valor placeholder
         if (doctor.city && doctor.city !== 'N/A') {
           citySet.add(doctor.city);
         }
@@ -83,6 +85,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
 
   return (
     <div className="space-y-6">
+        {/* --- PASO 1: TIPO DE CONSULTA --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">1. Elige tu tipo de consulta</h3>
             <Select onValueChange={handleConsultationTypeChange} value={consultationType || ''}>
@@ -96,6 +99,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
             </Select>
         </div>
 
+        {/* --- PASO 2: ESPECIALISTA Y CIUDAD --- */}
         <div className="p-6 border rounded-lg shadow-sm bg-white">
             <h3 className="text-lg font-semibold text-gray-800 mb-3">2. Selecciona tu especialista</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

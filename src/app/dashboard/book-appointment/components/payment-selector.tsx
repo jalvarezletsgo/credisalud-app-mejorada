@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 interface PaymentSelectorProps {
   isActive: boolean;
-  onPaymentChange: (details: { method: string | null; reference?: string }) => void; // MODIFICADO
+  onPaymentChange: (details: { method: string | null; reference?: string }) => void;
 }
 
 export const PaymentSelector = ({ isActive, onPaymentChange }: PaymentSelectorProps) => {
@@ -76,8 +76,8 @@ export const PaymentSelector = ({ isActive, onPaymentChange }: PaymentSelectorPr
                     id="pago-movil-ref" 
                     placeholder="Ej: 00123456" 
                     className="mt-1" 
-                    value={referenceNumber} // Controlado por el estado
-                    onChange={(e) => setReferenceNumber(e.target.value)} // Actualiza el estado
+                    value={referenceNumber}
+                    onChange={(e) => setReferenceNumber(e.target.value)}
                   />
                 </div>
                 <div>

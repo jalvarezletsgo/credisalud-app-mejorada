@@ -11,7 +11,6 @@ import Image from 'next/image';
 import { Clock, Loader2, User, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// CORRECCIÓN: Importar la Server Action en lugar del servicio obsoleto.
 import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
@@ -23,19 +22,16 @@ interface DoctorAndScheduleSelectorProps {
 }
 
 export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelect }: DoctorAndScheduleSelectorProps) => {
-  // State for data and loading
   const [doctors, setDoctors] = useState<DoctorProfile[]>([]);
   const [isLoadingDoctors, setIsLoadingDoctors] = useState(false);
   const [doctorSchedule, setDoctorSchedule] = useState<DailySchedule[] | null>(null);
   const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
   
-  // State for user selection
   const [selectedDoctor, setSelectedDoctor] = useState<DoctorProfile | null>(null);
   const [selectedDay, setSelectedDay] = useState<Date | undefined>();
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [currentDaySlots, setCurrentDaySlots] = useState<TimeSlot[]>([]);
 
-  // 1. Fetch and filter doctors based on specialty and city
   useEffect(() => {
     if (!specialtyId || !cityId) {
         setDoctors([]);
@@ -44,9 +40,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     const fetchAndFilterDoctors = async () => {
       try {
         setIsLoadingDoctors(true);
-        // CORRECCIÓN: Llamada a la Server Action.
         const { doctors: allDoctors } = await getDoctorsBySpecialtyForClient(specialtyId as SpecialtySlug);
-        // El filtrado por ciudad ahora ocurre en el lado del cliente después de obtener los doctores.
         const filtered = allDoctors.filter(doc => doc.city === cityId);
         setDoctors(filtered);
       } catch (error) {
@@ -57,12 +51,10 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       }
     };
     fetchAndFilterDoctors();
-    // Reset selections when inputs change
     setSelectedDoctor(null);
     setDoctorSchedule(null);
   }, [specialtyId, cityId]);
 
-  // 2. Fetch schedule when a doctor is selected
   const handleDoctorSelect = async (doctor: DoctorProfile) => {
     setSelectedDoctor(doctor);
     setSelectedDay(undefined);
@@ -81,7 +73,6 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     }
   };
 
-  // 3. Update available slots when a day is selected
   useEffect(() => {
     if (!selectedDay || !doctorSchedule) {
       setCurrentDaySlots([]);
@@ -90,11 +81,10 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     const dayStart = startOfDay(selectedDay);
     const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
     setCurrentDaySlots(scheduleForDay?.slots || []);
-    setSelectedSlot(null); // Reset slot selection
+    setSelectedSlot(null);
     onScheduleSelect(null);
   }, [selectedDay, doctorSchedule, onScheduleSelect]);
 
-  // 4. Handle slot selection and notify parent
   const handleSlotSelect = (slot: TimeSlot) => {
     if (!slot.isAvailable) return;
     setSelectedSlot(slot);
@@ -103,10 +93,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     }
   };
 
-  // --- RENDER LOGIC ---
-
   const disabledDays: Matcher[] = doctorSchedule ? [
-      { before: new Date() }, // Días pasados
+      { before: new Date() },
       (day: Date) => {
           const dayStart = startOfDay(day);
           const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
@@ -122,10 +110,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
             <LoadingIndicator text="Buscando doctores disponibles..." />
         ) : doctors.length > 0 ? (
             <>
-                {/* Stage 1: Doctor Card List */}
                 {!selectedDoctor && <DoctorCardList doctors={doctors} onSelect={handleDoctorSelect} />}
                 
-                {/* Stage 2: Schedule for Selected Doctor */}
                 {selectedDoctor && (
                     <div>
                         <Button variant="link" onClick={() => { setSelectedDoctor(null); onScheduleSelect(null); }} className='mb-4 px-0'>
@@ -156,8 +142,6 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
   );
 };
 
-// --- Sub-components for cleaner structure ---
-
 const LoadingIndicator = ({ text }: { text: string }) => (
     <div className="flex items-center justify-center min-h-[150px]">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -167,9 +151,7 @@ const LoadingIndicator = ({ text }: { text: string }) => (
 
 const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () => void }) => {
     const [imageError, setImageError] = useState(false);
-
-    // El servicio ya nos da una URL segura, sea la real o la de fallback.
-    const imageSrc = doctor.imageUrl || 'https://picsum.photos/seed/doctor-fallback/80/80';
+    const imageSrc = imageError || !doctor.imageUrl ? 'https://picsum.photos/seed/doctor-fallback/80/80' : doctor.imageUrl;
 
     return (
         <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={onSelect}>
@@ -180,7 +162,7 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
                     width={80} 
                     height={80} 
                     className="rounded-lg bg-gray-200 object-cover"
-                    onError={() => setImageError(true)} // Como fallback final si la URL falla
+                    onError={() => setImageError(true)}
                 />
                 <div className="flex-grow">
                     <p className="font-bold text-md">{`${doctor.nombre} ${doctor.apellido}`}</p>
@@ -195,7 +177,6 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
         </Card>
     );
 };
-
 
 const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">
