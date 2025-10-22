@@ -255,7 +255,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
         </SheetHeader>
         
         <div className="flex-1 overflow-y-auto">
-            <Tabs defaultValue={defaultTab} value={isDoctor ? 'professional' : 'profile'} className="flex flex-col h-full">
+            <Tabs defaultValue={defaultTab} className="flex flex-col h-full">
                 <TabsList className="m-4">
                     <TabsTrigger value="profile"><UserCog className="h-4 w-4 mr-2"/>Perfil y Rol</TabsTrigger>
                     {isDoctor ? (
