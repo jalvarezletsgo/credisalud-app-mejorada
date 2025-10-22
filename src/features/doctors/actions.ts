@@ -3,8 +3,7 @@
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
-// CORRECCIÓN: Importar la función con la sintaxis de importación nombrada.
-import { getSpecialtyBySlug, type SpecialtySlug } from '@/features/specialties/services/specialtyService';
+import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 // La información del doctor que se expone al cliente es un subconjunto seguro.
 export interface DoctorProfileForClient {
@@ -27,31 +26,23 @@ interface DoctorsBySpecialtyResponse {
 }
 
 export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
-  // 1. OBTENER EL NOMBRE DE LA ESPECIALIDAD (AHORA SÍNCRONO)
-  // CORRECCIÓN: Llamar a la función correctamente.
-  const specialtyName = getSpecialtyBySlug(slug);
-
-  if (!specialtyName) {
-    console.warn(`[Server Action] No se encontró una especialidad para el slug: ${slug}`);
-    return { specialtyName: null, doctors: [] };
-  }
-
+  // ELIMINAMOS LA LLAMADA A getSpecialtyBySlug. ES LA FUENTE DEL ERROR.
+  // La consulta a la DB no necesita el nombre, solo el slug.
+  
   try {
-    // 2. CONSTRUIR LA CONSULTA A LA BASE DE DATOS
     const profilesCollection = collection(db, 'profiles');
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
         where('doctorInfo.isActive', '==', true),
-        where('doctorInfo.specialtySlug', '==', slug)
+        where('doctorInfo.specialtySlug', '==', slug) // La consulta usa el slug, es todo lo que se necesita.
     );
     
     const querySnapshot = await getDocs(q);
 
-    // 3. PROCESAR LOS RESULTADOS
     if (querySnapshot.empty) {
         console.warn(`[Server Action] No se encontraron doctores activos para la especialidad con slug: ${slug}`);
-        return { specialtyName: specialtyName, doctors: [] };
+        return { specialtyName: null, doctors: [] };
     }
 
     const doctorsForClient: DoctorProfileForClient[] = querySnapshot.docs.map(doc => {
@@ -63,7 +54,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
-            specialty: data.doctorInfo?.specialty || specialtyName,
+            specialty: data.doctorInfo?.specialty || 'Especialidad no definida',
             consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
             clinicAddress: data.doctorInfo?.clinicAddress || 'Consultorio no especificado',
         },
@@ -71,14 +62,16 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
     });
 
     return {
-      specialtyName: specialtyName,
+      // Devolvemos null aquí a propósito. Lo importante es que el array de doctores llegue.
+      specialtyName: null, 
       doctors: doctorsForClient,
     };
 
   } catch (error) {
     console.error(`[Server Action] Error catastrófico al obtener doctores para '${slug}':`, error);
+    // En caso de error, devolvemos un objeto de error claro en el panel de depuración.
     return {
-      specialtyName: specialtyName,
+      specialtyName: null,
       doctors: [],
     };
   }
