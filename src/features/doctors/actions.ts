@@ -1,4 +1,3 @@
-
 'use server';
 
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -36,17 +35,20 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
+    // CORRECCIÓN DRÁSTICA: Usar 'specialty' (nombre) en lugar de 'specialtySlug'.
+    // Esto es menos ideal para el rendimiento a gran escala, pero es infinitamente más robusto
+    // contra inconsistencias de datos, que es nuestro problema actual.
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
         where('doctorInfo.isActive', '==', true),
-        where('doctorInfo.specialtySlug', '==', slug)
+        where('doctorInfo.specialty', '==', specialtyName) // <-- ¡EL CAMBIO CLAVE!
     );
     
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
-        console.warn(`[Server Action] No se encontraron doctores activos para el slug: ${slug}`);
+        console.warn(`[Server Action] No se encontraron doctores activos para la especialidad: ${specialtyName}`);
         return { specialtyName: specialtyName, doctors: [] };
     }
 
@@ -57,7 +59,6 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         nombre: data.nombre || '',
         apellido: data.apellido || '',
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
-        // La ciudad ahora se toma consistentemente de doctorInfo
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
             specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',
