@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -10,7 +11,7 @@ import { useToast } from "@/components/ui/use-toast";
 // Contexto y Servicios
 import { useAuth } from '@/context/AuthContext';
 import { createAppointment } from '@/features/appointments/services/appointmentService';
-import type { DoctorProfile } from '@/features/doctors/services/doctorService';
+import type { DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import type { TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { NewAppointmentData } from '@/features/appointments/services/appointmentService';
 

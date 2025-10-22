@@ -12,9 +12,8 @@ import Image from 'next/image';
 import { Clock, Loader2, User, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-
 // REAL DATA SERVICES
-import { getDoctorsBySpecialty, type DoctorProfile } from '@/features/doctors/services/doctorService';
+import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
@@ -46,7 +45,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     const fetchAndFilterDoctors = async () => {
       try {
         setIsLoadingDoctors(true);
-        const { doctors: allDoctors } = await getDoctorsBySpecialty(specialtyId as SpecialtySlug);
+        const { doctors: allDoctors } = await getDoctorsBySpecialtyForClient(specialtyId as SpecialtySlug);
         // CORRECCIÓN: Filtrar por el campo `city` del nivel superior
         const filtered = allDoctors.filter(doc => doc.city === cityId);
         setDoctors(filtered);
@@ -150,7 +149,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
         ) : (
              <div className="text-center py-6">
                 <User className="mx-auto h-10 w-10 text-gray-400" />
-                <p className="mt-3 text-gray-500">Selecciona una especialidad y ciudad para ver los doctores.</p>
+                <p className="mt-3 text-gray-500">No hay doctores disponibles para esta ciudad y especialidad.</p>
             </div>
         )}
     </div>

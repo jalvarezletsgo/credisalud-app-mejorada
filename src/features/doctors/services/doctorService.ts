@@ -1,3 +1,4 @@
+
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { 
@@ -35,53 +36,32 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
       return { specialtyName: null, doctors: [] };
     }
 
-    // 2. Construir la consulta a Firestore
     const profilesCollection = collection(db, 'profiles');
-    // AHORA hacemos dos consultas: una por slug y otra por nombre para ser retrocompatible
-    const queryBySlug = query(
-      profilesCollection,
-      where('role', '==', 'doctor'),
-      where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialtySlug', '==', slug)
-    );
-    const queryByName = query(
-      profilesCollection,
-      where('role', '==', 'doctor'),
-      where('doctorInfo.isActive', '==', true),
-      where('doctorInfo.specialty', '==', specialtyName)
-    );
-
-    // 3. Ejecutar ambas consultas
-    const [slugSnapshot, nameSnapshot] = await Promise.all([
-        getDocs(queryBySlug),
-        getDocs(queryByName)
-    ]);
     
-    const doctorsMap = new Map<string, DoctorProfile>();
+    // CORRECCIÓN: Consulta más amplia y filtrado manual para compatibilidad.
+    const q = query(
+        profilesCollection, 
+        where('role', '==', 'doctor'),
+        where('doctorInfo.isActive', '==', true)
+    );
+    
+    const querySnapshot = await getDocs(q);
 
-    // 4. Mapear los resultados, evitando duplicados
-    const processSnapshot = (snapshot: any) => {
-        snapshot.docs.forEach((docSnapshot: any) => {
-            if (!doctorsMap.has(docSnapshot.id)) {
-                const data = docSnapshot.data() as UserProfile;
-                doctorsMap.set(docSnapshot.id, {
-                    ...data,
-                    id: docSnapshot.id,
-                    role: 'doctor',
-                    doctorInfo: {
-                        ...data.doctorInfo,
-                        consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
-                    },
-                    imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
-                } as DoctorProfile);
-            }
-        });
-    }
-
-    processSnapshot(slugSnapshot);
-    processSnapshot(nameSnapshot);
-
-    const filteredDoctors = Array.from(doctorsMap.values());
+    const filteredDoctors: DoctorProfile[] = querySnapshot.docs
+      .map(docSnapshot => ({ id: docSnapshot.id, ...docSnapshot.data() } as UserProfile))
+      .filter(doc => 
+        doc.doctorInfo?.specialty === specialtyName || doc.doctorInfo?.specialtySlug === slug
+      )
+      .map(doc => ({
+        ...doc,
+        id: doc.id, // Asegurar que el id esté presente
+        role: 'doctor',
+        doctorInfo: {
+            ...doc.doctorInfo,
+            consultationPrice: Number(doc.doctorInfo?.consultationPrice) || 0,
+        },
+        imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+      } as DoctorProfile));
 
     return {
       specialtyName: specialtyName,
