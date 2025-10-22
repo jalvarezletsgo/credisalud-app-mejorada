@@ -37,7 +37,7 @@ const getStatusColor = (status: string | undefined) => {
     case 'clinic_payment_pending': return '#f97316';
     case 'cancelada': return '#ef4444';
     case 'completada': return '#8b5cf6';
-    default: return '#3b82f6'; // 'programada' y otros (Azul)
+    default: return '#6b7280'; // 'programada' y otros
   }
 };
 
@@ -312,13 +312,13 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
 
     const patientFullName = patientProfile ? `${patientProfile.nombre || ''} ${patientProfile.apellido || ''}`.trim() : resource.patientName;
     const translatedStatus = statusTranslations[resource.status] || resource.status;
-    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(0);
+    const startDate = resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate);
     const canProcessPayment = resource.status === 'clinic_payment_pending' || resource.status === 'confirmada';
     const consultationPrice = resource.consultationPrice || 0;
 
     return (
         <>
-        <div className="fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-xl z-50 p-6 flex flex-col">
+        <div className="fixed inset-y-0 right-0 w-full max-w-2xl bg-white shadow-xl z-50 p-6 flex flex-col">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold">Detalles de la Cita</h2>
                 {!isEditing ? (
@@ -365,7 +365,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </div>
                 <div className="space-y-1">
                     <Label>Fecha</Label>
-                    <p className="text-muted-foreground">{!isNaN(startDate.getTime()) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
+                    <p className="text-muted-foreground">{isValid(startDate) ? format(startDate, "d MMM yyyy, h:mm a", { locale: es }) : 'N/A'}</p>
                 </div>
                 <div className="space-y-1">
                     <Label>Tipo de Consulta</Label>
