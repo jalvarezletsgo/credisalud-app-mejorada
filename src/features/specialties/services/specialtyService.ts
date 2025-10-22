@@ -1,5 +1,7 @@
+'use client';
+
 import { db } from '@/lib/firebase/config';
-import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore';
 
 // --- Tipos de Datos ---
 
@@ -11,9 +13,9 @@ export interface Specialty {
   name: string;
 }
 
-// --- SIMULACIÓN DE BASE DE DATOS ---
-// Estos datos simulan lo que obtendrías de tu colección de Firestore.
-const specialtiesFromDB: Record<SpecialtySlug, string> = {
+// --- FUENTE ÚNICA DE VERDAD ---
+// Esta es nuestra lista maestra. El sistema se asegurará de que Firestore refleje esto.
+const masterSpecialtiesList: Record<SpecialtySlug, string> = {
   'cirugia-plastica': 'Cirugía Plástica',
   'tratamientos-esteticos': 'Tratamientos Estéticos',
   'odontologia': 'Odontología',
@@ -27,18 +29,13 @@ const specialtiesFromDB: Record<SpecialtySlug, string> = {
   'farmacia': 'Farmacia',
   'laboratorio': 'Laboratorio',
   'prueba-de-esfuerzo': 'Prueba de Esfuerzo',
+  'medicina-general': 'Medicina General',
+  'neurologia': 'Neurología',
 };
 
 /**
- * Simula una pequeña demora de red, como la que tendría una llamada a Firestore.
- */
-const fakeNetworkDelay = () => new Promise(res => setTimeout(res, 300));
-
-// --- Funciones del Servicio Asíncronas ---
-
-/**
  * Obtiene una lista de todas las especialidades médicas disponibles desde Firestore.
- * Si la colección está vacía, la puebla con los datos de `specialtiesFromDB`.
+ * Si la colección en Firestore está incompleta, la puebla con los datos de `masterSpecialtiesList`.
  * @returns Una promesa que resuelve a un array de objetos Specialty.
  */
 export async function getAllSpecialties(): Promise<Specialty[]> {
@@ -46,31 +43,34 @@ export async function getAllSpecialties(): Promise<Specialty[]> {
     const specialtiesCollection = collection(db, "specialties");
     const snapshot = await getDocs(specialtiesCollection);
 
-    // Si la colección de Firestore está vacía, la poblamos
-    if (snapshot.empty) {
-      console.warn("La colección 'specialties' está vacía. Poblando con datos locales...");
-      // Aquí iría la lógica para escribir cada especialidad en Firestore.
-      // Por ahora, solo devolvemos la lista local como si viniera de la DB.
-      return (Object.keys(specialtiesFromDB) as SpecialtySlug[]).map(slug => ({
-        slug,
-        name: specialtiesFromDB[slug],
-      }));
+    const existingSlugs = new Set(snapshot.docs.map(doc => doc.id));
+    const missingSpecialties = Object.keys(masterSpecialtiesList).filter(slug => !existingSlugs.has(slug));
+
+    // Si faltan especialidades, las creamos en un batch.
+    if (missingSpecialties.length > 0) {
+      console.warn(`Detectadas ${missingSpecialties.length} especialidades faltantes. Poblando Firestore...`);
+      const batch = writeBatch(db);
+      missingSpecialties.forEach(slug => {
+        const specialtyRef = doc(db, "specialties", slug);
+        batch.set(specialtyRef, { name: masterSpecialtiesList[slug] });
+      });
+      await batch.commit();
+      console.log("¡Especialidades pobladas con éxito!");
     }
 
-    const data = snapshot.docs.map(doc => ({
-      slug: doc.id,
-      name: doc.data().name || 'Nombre no definido',
-    }));
-    
-    return data;
+    // Leemos la lista completa y actualizada desde la fuente maestra.
+    return (Object.keys(masterSpecialtiesList) as SpecialtySlug[]).map(slug => ({
+      slug,
+      name: masterSpecialtiesList[slug],
+    })).sort((a, b) => a.name.localeCompare(b.name)); // Devolver ordenado alfabéticamente
 
   } catch (error) {
-    console.error("Error al obtener las especialidades de Firestore:", error);
-    // Como fallback en caso de error de lectura, usamos la lista local.
-    return (Object.keys(specialtiesFromDB) as SpecialtySlug[]).map(slug => ({
+    console.error("Error crítico al obtener/poblar las especialidades de Firestore:", error);
+    // Como fallback, usamos la lista maestra para no romper la UI.
+    return (Object.keys(masterSpecialtiesList) as SpecialtySlug[]).map(slug => ({
       slug,
-      name: specialtiesFromDB[slug],
-    }));
+      name: masterSpecialtiesList[slug],
+    })).sort((a, b) => a.name.localeCompare(b.name));
   }
 }
 
@@ -84,15 +84,15 @@ export async function getSpecialtyBySlug(slug: SpecialtySlug): Promise<string | 
     const docRef = doc(db, "specialties", slug);
     const docSnap = await getDoc(docRef);
     
-    // Fallback: si no se encuentra en DB, buscar en la lista local.
     if (docSnap.exists()) {
       return docSnap.data().name;
     } else {
-      return specialtiesFromDB[slug] || null;
+      // Fallback a la lista maestra si no está en la DB por alguna razón.
+      return masterSpecialtiesList[slug] || null;
     }
 
   } catch (error) {
     console.error(`Error al obtener la especialidad con slug '${slug}' de Firestore:`, error);
-    return specialtiesFromDB[slug] || null; // Fallback
+    return masterSpecialtiesList[slug] || null; // Fallback
   }
 }

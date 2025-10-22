@@ -36,7 +36,7 @@ const weekdays = [
     { id: 'monday', label: 'L' }, { id: 'tuesday', label: 'M' }, { id: 'wednesday', label: 'X' },
     { id: 'thursday', label: 'J' }, { id: 'friday', label: 'V' }, { id: 'saturday', label: 'S' },
     { id: 'sunday', label: 'D' }
-] as const; // Use as const for stricter typing
+] as const;
 
 
 const WeekdaySelector = ({ selectedDays, onDayToggle, disabled }: { selectedDays: readonly DayOfWeek[], onDayToggle: (day: DayOfWeek) => void, disabled?: boolean }) => {
@@ -173,7 +173,17 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   };
   
   const handleDoctorInfoSelectChange = (name: string, value: string) => {
-    setEditedUser(prev => ({ ...prev, doctorInfo: { ...prev.doctorInfo, [name]: value } }));
+    setEditedUser(prev => {
+        const selectedSpecialty = specialties.find(s => s.slug === value);
+        return { 
+            ...prev, 
+            doctorInfo: { 
+                ...prev.doctorInfo, 
+                [name]: selectedSpecialty?.name, // Guardar el nombre
+                specialtySlug: value // Guardar el slug
+            } 
+        };
+    });
   };
 
   const handleDoctorInfoSwitchChange = (name: string, checked: boolean) => {
@@ -186,7 +196,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
         const newDays = currentDays.includes(day)
             ? currentDays.filter(d => d !== day)
             : [...currentDays, day];
-        return { ...prev, doctorInfo: { ...prev.doctorInfo, consultationDays: newDays } };
+        return { ...prev, doctorInfo: { ...prev.doctorInfo, consultationDays: newDays as readonly DayOfWeek[] } };
     });
   };
 
@@ -210,7 +220,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
         loading: 'Guardando cambios...',
         success: () => {
           setIsEditing(false);
-          onClose(); // Cerrar el panel al guardar con éxito
+          onClose();
           return 'Perfil actualizado con éxito.';
         },
         error: 'No se pudieron guardar los cambios.',
@@ -328,16 +338,16 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                             <CardHeader><CardTitle>Datos Profesionales</CardTitle></CardHeader>
                             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                <div className="space-y-1"><Label htmlFor="specialty">Especialidad</Label>
-                                    <Select value={editedUser.doctorInfo?.specialty} onValueChange={(value) => handleDoctorInfoSelectChange('specialty', value)} disabled={!isEditing || isPending}>
+                                    <Select value={editedUser.doctorInfo?.specialtySlug} onValueChange={(value) => handleDoctorInfoSelectChange('specialty', value)} disabled={!isEditing || isPending}>
                                         <SelectTrigger><SelectValue placeholder="Selecciona una especialidad" /></SelectTrigger>
                                         <SelectContent>
-                                            {specialties.map(s => <SelectItem key={s.slug} value={s.name}>{s.name}</SelectItem>)}
+                                            {specialties.map(s => <SelectItem key={s.slug} value={s.slug}>{s.name}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-1"><Label htmlFor="medicalLicense">Licencia Médica (MPPS)</Label><Input id="medicalLicense" name="medicalLicense" value={editedUser.doctorInfo?.medicalLicense || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
                                 <div className="md:col-span-2 space-y-1"><Label htmlFor="clinicAddress">Dirección del Consultorio</Label><Input id="clinicAddress" name="clinicAddress" value={editedUser.doctorInfo?.clinicAddress || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
-                                <div className="space-y-1"><Label htmlFor="city">Ciudad de Consulta</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
+                                <div className="space-y-1"><Label htmlFor="city">Ciudad de Consulta</Label><Input id="city" name="city" value={editedUser.doctorInfo?.city || ''} onChange={handleDoctorInfoChange} disabled={!isEditing || isPending}/></div>
                             </CardContent>
                         </Card>
 
