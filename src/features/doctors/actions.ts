@@ -35,30 +35,42 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
-    // CORRECCIÓN DRÁSTICA: Usar 'specialty' (nombre) en lugar de 'specialtySlug'.
-    // Esto es menos ideal para el rendimiento a gran escala, pero es infinitamente más robusto
-    // contra inconsistencias de datos, que es nuestro problema actual.
+    // =================================================================================
+    // CORRECCIÓN FINAL: ESTRATEGIA DE FUERZA BRUTA
+    // 1. Traer TODOS los doctores activos.
+    // 2. Filtrar en el servidor. Esto es menos eficiente pero a prueba de fallos de índices.
+    // =================================================================================
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
-        where('doctorInfo.isActive', '==', true),
-        where('doctorInfo.specialty', '==', specialtyName) // <-- ¡EL CAMBIO CLAVE!
+        where('doctorInfo.isActive', '==', true)
     );
     
     const querySnapshot = await getDocs(q);
 
     if (querySnapshot.empty) {
-        console.warn(`[Server Action] No se encontraron doctores activos para la especialidad: ${specialtyName}`);
+        console.warn(`[Server Action] No se encontraron doctores activos en la base de datos.`);
         return { specialtyName: specialtyName, doctors: [] };
     }
 
-    const doctors: DoctorProfileForClient[] = querySnapshot.docs.map(doc => {
-      const data = doc.data() as UserProfile;
+    const allActiveDoctors = querySnapshot.docs.map(doc => ({ id: doc.id, ...(doc.data() as UserProfile) }));
+
+    // Filtrado manual en el servidor
+    const filteredDoctors = allActiveDoctors.filter(doctor => 
+        doctor.doctorInfo?.specialtySlug === slug || doctor.doctorInfo?.specialty === specialtyName
+    );
+
+    if (filteredDoctors.length === 0) {
+        console.warn(`[Server Action] Después del filtro, no quedaron doctores para la especialidad: ${specialtyName}`);
+        return { specialtyName: specialtyName, doctors: [] };
+    }
+
+    const doctorsForClient: DoctorProfileForClient[] = filteredDoctors.map(data => {
       return {
-        id: doc.id,
+        id: data.id,
         nombre: data.nombre || '',
         apellido: data.apellido || '',
-        imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+        imageUrl: data.imageUrl || `https://picsum.photos/seed/${data.id}/100/100`,
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
             specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',
@@ -70,11 +82,10 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     return {
       specialtyName: specialtyName,
-      doctors: doctors,
+      doctors: doctorsForClient,
     };
   } catch (error) {
-    console.error(`[Server Action] Error al obtener doctores para la especialidad '${slug}':`, error);
-    // Devuelve un array vacío en caso de error para no romper el cliente.
+    console.error(`[Server Action] Error catastrófico al obtener doctores para '${slug}':`, error);
     return {
       specialtyName: null,
       doctors: [],
