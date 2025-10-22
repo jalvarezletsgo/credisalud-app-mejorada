@@ -263,3 +263,5 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Fallo al asegurar el rol de admin. Detalle: ${error.message}` };
     }
 }
+
+    
