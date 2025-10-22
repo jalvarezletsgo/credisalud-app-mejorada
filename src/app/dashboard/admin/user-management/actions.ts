@@ -112,7 +112,8 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 
                 <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee; text-align: center;">
                     <h3 style="font-size: 18px;">Recursos a tu Disposición</h3>
-                     <p style="font-size: 14px; line-height: 1.6; color: #555;">¿Tienes dudas sobre tus síntomas? Prueba nuestro <strong>Médico Virtual IA</strong> (próximamente). ¿Necesitas ayuda ahora? Comunícate con nuestra <strong>Asistencia 24/7 por WhatsApp al +58 412-5345610</strong>.</p>
+                     <p style="font-size: 14px; line-height: 1.6; color: #555;">¿Tienes dudas sobre tus síntomas? Prueba nuestro <strong>Médico Virtual IA</strong> (próximamente). ¿Necesitas ayuda ahora?</p>
+                     <a href="https://wa.me/584125345610" target="_blank" style="display: inline-block; background-color: #25D366; color: white; padding: 10px 20px; text-decoration: none; border-radius: 25px; font-weight: bold; margin-top: 10px;">Contactar Asistencia 24/7 por WhatsApp</a>
                 </div>
 
                 <div style="margin-top: 30px; padding: 15px; background-color: #10b981; color: white; text-align: center; border-radius: 8px;">
