@@ -94,6 +94,20 @@ const AppointmentSummary = ({
   );
 };
 
+// --- *** NUEVO PANEL DE DEPURACIÓN *** ---
+const DebugPanel = ({ data }: { data: any }) => {
+  if (!data) return null;
+
+  return (
+    <div className="mt-8 p-4 bg-gray-800 text-white rounded-lg shadow-inner">
+      <h3 className="font-bold text-lg text-yellow-300 mb-2">PANEL DE DEPURACIÓN: Respuesta del Servidor</h3>
+      <pre className="text-xs whitespace-pre-wrap">
+        {JSON.stringify(data, null, 2)}
+      </pre>
+    </div>
+  );
+};
+
 
 // --- Página Principal ---
 export default function BookAppointmentPage() {
@@ -104,6 +118,9 @@ export default function BookAppointmentPage() {
   const [scheduledAppointment, setScheduledAppointment] = useState<ScheduledAppointment | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({ method: null });
   const [isConfirming, setIsConfirming] = useState(false);
+  
+  // Nuevo estado para los datos de depuración
+  const [debugData, setDebugData] = useState<any>(null);
 
   const isStep3Active = !!(selection.specialtyId && selection.cityId && selection.consultationType);
   const isStep4Active = !!scheduledAppointment;
@@ -151,6 +168,7 @@ export default function BookAppointmentPage() {
         setSelection({ specialtyId: null, cityId: null, consultationType: null });
         setScheduledAppointment(null);
         setPaymentDetails({ method: null });
+        setDebugData(null); // Limpiar panel de depuración
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "No se pudo guardar tu cita. Por favor, intenta de nuevo.";
         toast({
@@ -169,7 +187,14 @@ export default function BookAppointmentPage() {
         <div className="flex flex-col lg:flex-row gap-8">
             <main className="w-full lg:w-2/3">
                 <div className="space-y-8">
-                    <SpecialistSelector onSelectionChange={setSelection} />
+                    <SpecialistSelector 
+                        onSelectionChange={setSelection}
+                        onDebugData={setDebugData} // Conectamos la prop de depuración
+                    />
+                    
+                    {/* Mostramos el panel de depuración */}
+                    <DebugPanel data={debugData} />
+
                     <div className={`${!isStep3Active && 'opacity-50 pointer-events-none'}`}>
                         <DoctorAndScheduleSelector 
                             specialtyId={selection.specialtyId!} 

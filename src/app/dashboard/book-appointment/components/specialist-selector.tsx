@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -7,14 +6,16 @@ import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
 
 // Services and Types for real data fetching
 import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
-import { getDoctorsBySpecialtyForClient } from '@/features/doctors/actions';
+import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient } from '@/features/doctors/actions';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 interface SpecialistSelectorProps {
   onSelectionChange: (selection: { specialtyId: string | null; cityId: string | null; consultationType: string | null }) => void;
+  // NUEVA PROP PARA DEPURACIÓN
+  onDebugData: (data: any) => void;
 }
 
-export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProps) => {
+export const SpecialistSelector = ({ onSelectionChange, onDebugData }: SpecialistSelectorProps) => {
   const [consultationType, setConsultationType] = useState<string | null>(null);
   
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -52,18 +53,30 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
     setSelectedSpecialty(specialtySlug);
     setSelectedCity(null); // Reset city
     setAvailableCities([]); // Clear old city list
+    onDebugData(null); // Limpiar datos de depuración
     
     if (!specialtySlug) return;
 
     try {
       setIsLoadingCities(true);
-      const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
+      const response = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
-      const citySet = new Set(doctors.map(doctor => doctor.city));
-      setAvailableCities(Array.from(citySet));
+      // *** INICIO DE LA LÓGICA DE DEPURACIÓN ***
+      // Pasamos la respuesta COMPLETA al componente padre para mostrarla
+      onDebugData(response); 
+      // *** FIN DE LA LÓGICA DE DEPURACIÓN ***
+
+      // Lógica para extraer ciudades
+      if (response && response.doctors) {
+          const citySet = new Set(response.doctors.map(doctor => doctor.city).filter(Boolean));
+          setAvailableCities(Array.from(citySet));
+      } else {
+          setAvailableCities([]);
+      }
 
     } catch (error) {
       console.error(`Failed to fetch doctors via Server Action for ${specialtySlug}:`, error);
+      onDebugData({ error: `Error en Server Action: ${error instanceof Error ? error.message : String(error)}` });
     } finally {
       setIsLoadingCities(false);
     }
