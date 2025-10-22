@@ -237,7 +237,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   };
 
   const initials = getInitials(user.nombre || '', user.apellido || '');
-  const isDoctor = user.role === 'doctor';
+  const isDoctor = editedUser.role === 'doctor';
 
   const defaultTab = isDoctor ? "professional" : "profile";
 
@@ -255,8 +255,9 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
         </SheetHeader>
         
         <div className="flex-1 overflow-y-auto">
-            <Tabs defaultValue={defaultTab} className="flex flex-col h-full">
+            <Tabs defaultValue={defaultTab} value={isDoctor ? 'professional' : 'profile'} className="flex flex-col h-full">
                 <TabsList className="m-4">
+                    <TabsTrigger value="profile"><UserCog className="h-4 w-4 mr-2"/>Perfil y Rol</TabsTrigger>
                     {isDoctor ? (
                       <>
                         <TabsTrigger value="professional"><Briefcase className="h-4 w-4 mr-2"/>Info Profesional</TabsTrigger>
@@ -264,7 +265,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                       </>
                     ) : (
                        <>
-                        <TabsTrigger value="profile"><UserCog className="h-4 w-4 mr-2"/>Perfil y Rol</TabsTrigger>
                         <TabsTrigger value="progress"><TrendingUp className="h-4 w-4 mr-2"/>Progreso</TabsTrigger>
                         <TabsTrigger value="appointments"><Calendar className="h-4 w-4 mr-2"/>Citas</TabsTrigger>
                         <TabsTrigger value="plan"><FileText className="h-4 w-4 mr-2"/>Planes y Pagos</TabsTrigger>
@@ -272,65 +272,61 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                     )}
                 </TabsList>
                 
-                {!isDoctor && (
-                    <>
-                        <TabsContent value="profile" className="flex-1 px-6 space-y-6">
-                            <Card>
-                                <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
-                                <CardContent className="space-y-4">
-                                     <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-1"><Label htmlFor="nombre">Nombre</Label><Input id="nombre" name="nombre" value={editedUser.nombre || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                        <div className="space-y-1"><Label htmlFor="apellido">Apellido</Label><Input id="apellido" name="apellido" value={editedUser.apellido || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
-                                     </div>
-                                     <div className="space-y-1"><Label htmlFor="role">Rol de Usuario</Label>
-                                        <Select value={editedUser.role} onValueChange={(value) => handleSelectChange('role', value)} disabled={!isEditing || isPending}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                 <SelectItem value="superadmin">Super Admin</SelectItem>
-                                                 <SelectItem value="admin">Admin</SelectItem>
-                                                 <SelectItem value="patient">Paciente</SelectItem>
-                                                 <SelectItem value="vendor">Vendedor</SelectItem>
-                                                 <SelectItem value="doctor">Doctor</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </CardContent>
-                            </Card>
-                            <Card>
-                                <CardHeader>
-                                  <CardTitle>Datos Personales Adicionales</CardTitle>
-                                  <CardDescription>Esta información ayuda a completar el perfil del usuario para una mejor atención.</CardDescription>
-                                </CardHeader>
-                                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                   <div className="space-y-1"><Label htmlFor="telefono">Teléfono</Label><Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="edad">Edad (años)</Label><Input id="edad" name="edad" value={editedUser.edad || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="estatura">Estatura (cm)</Label><Input id="estatura" name="estatura" value={editedUser.estatura || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="peso">Peso (kg)</Label><Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1 md:col-span-2"><Label htmlFor="allergies">Alergias</Label><Input id="allergies" name="allergies" placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1 md:col-span-2"><Label htmlFor="address">Dirección de Habitación</Label><Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="city">Ciudad</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="country">País</Label><Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                                   <div className="space-y-1"><Label htmlFor="maritalStatus">Estado Civil</Label>
-                                        <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
-                                            <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="soltero">Soltero/a</SelectItem>
-                                                <SelectItem value="casado">Casado/a</SelectItem>
-                                                <SelectItem value="divorciado">Divorciado/a</SelectItem>
-                                                <SelectItem value="viudo">Viudo/a</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-1"><Label htmlFor="numberOfChildren">Número de Hijos</Label><Input type="number" id="numberOfChildren" name="numberOfChildren" value={editedUser.numberOfChildren || 0} onChange={handleInputChange} disabled={!isEditing || isPending} min="0"/></div>
-                                </CardContent>
-                              </Card>
-                        </TabsContent>
-                         <TabsContent value="progress" className="px-6"><ProgressTab user={user} /></TabsContent>
-                         <TabsContent value="appointments" className="px-6"><AppointmentsTab userId={user.id} /></TabsContent>
-                         <TabsContent value="plan" className="px-6"><p>Aquí se mostrarán los planes de pago y financiamientos del usuario.</p></TabsContent>
-                    </>
-                )}
-
+                <TabsContent value="profile" className="flex-1 px-6 space-y-6">
+                    <Card>
+                        <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
+                        <CardContent className="space-y-4">
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1"><Label htmlFor="nombre">Nombre</Label><Input id="nombre" name="nombre" value={editedUser.nombre || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                                <div className="space-y-1"><Label htmlFor="apellido">Apellido</Label><Input id="apellido" name="apellido" value={editedUser.apellido || ''} onChange={handleInputChange} disabled={!isEditing || isPending}/></div>
+                              </div>
+                              <div className="space-y-1"><Label htmlFor="role">Rol de Usuario</Label>
+                                <Select value={editedUser.role} onValueChange={(value) => handleSelectChange('role', value)} disabled={!isEditing || isPending}>
+                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                          <SelectItem value="superadmin">Super Admin</SelectItem>
+                                          <SelectItem value="admin">Admin</SelectItem>
+                                          <SelectItem value="patient">Paciente</SelectItem>
+                                          <SelectItem value="vendor">Vendedor</SelectItem>
+                                          <SelectItem value="doctor">Doctor</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                          <CardTitle>Datos Personales Adicionales</CardTitle>
+                          <CardDescription>Esta información ayuda a completar el perfil del usuario para una mejor atención.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-1"><Label htmlFor="telefono">Teléfono</Label><Input id="telefono" name="telefono" value={editedUser.telefono || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="edad">Edad (años)</Label><Input id="edad" name="edad" value={editedUser.edad || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="estatura">Estatura (cm)</Label><Input id="estatura" name="estatura" value={editedUser.estatura || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="peso">Peso (kg)</Label><Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1 md:col-span-2"><Label htmlFor="allergies">Alergias</Label><Input id="allergies" name="allergies" value={editedUser.allergies || ''} placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1 md:col-span-2"><Label htmlFor="address">Dirección de Habitación</Label><Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="city">Ciudad</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="country">País</Label><Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
+                            <div className="space-y-1"><Label htmlFor="maritalStatus">Estado Civil</Label>
+                                <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
+                                    <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="soltero">Soltero/a</SelectItem>
+                                        <SelectItem value="casado">Casado/a</SelectItem>
+                                        <SelectItem value="divorciado">Divorciado/a</SelectItem>
+                                        <SelectItem value="viudo">Viudo/a</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1"><Label htmlFor="numberOfChildren">Número de Hijos</Label><Input type="number" id="numberOfChildren" name="numberOfChildren" value={editedUser.numberOfChildren || 0} onChange={handleInputChange} disabled={!isEditing || isPending} min="0"/></div>
+                        </CardContent>
+                      </Card>
+                </TabsContent>
+                <TabsContent value="progress" className="px-6"><ProgressTab user={user} /></TabsContent>
+                <TabsContent value="appointments" className="px-6"><AppointmentsTab userId={user.id} /></TabsContent>
+                <TabsContent value="plan" className="px-6"><p>Aquí se mostrarán los planes de pago y financiamientos del usuario.</p></TabsContent>
+                
                 {isDoctor && (
                   <>
                     <TabsContent value="professional" className="flex-1 px-6 space-y-6">

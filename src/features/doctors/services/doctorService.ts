@@ -27,9 +27,7 @@ interface DoctorsBySpecialtyResponse {
  */
 export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   try {
-    // 1. Obtener el nombre de la especialidad correspondiente al slug
     const specialtyName = await getSpecialtyNameBySlug(slug);
-
     if (!specialtyName) {
       console.warn(`No se encontró una especialidad para el slug: ${slug}`);
       return { specialtyName: null, doctors: [] };
@@ -37,7 +35,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
 
     const profilesCollection = collection(db, 'profiles');
     
-    // CORRECCIÓN: Consulta más amplia y filtrado manual para compatibilidad.
+    // Consulta más amplia y filtrado manual para compatibilidad con datos existentes.
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
@@ -56,7 +54,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         id: doc.id, // Asegurar que el id esté presente
         role: 'doctor',
         doctorInfo: {
-            ...doc.doctorInfo,
+            ...(doc.doctorInfo as DoctorInfo), // Hacemos un cast aquí
             consultationPrice: Number(doc.doctorInfo?.consultationPrice || 0),
         },
         imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
@@ -96,8 +94,8 @@ export async function getDoctorById(id: string): Promise<DoctorProfile | null> {
       id: docSnap.id,
       role: 'doctor',
       doctorInfo: {
-          ...data.doctorInfo,
-          consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
+          ...(data.doctorInfo as DoctorInfo),
+          consultationPrice: Number(data.doctorInfo?.consultationPrice || 0),
       },
       imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnap.id}/128/128`,
     };
