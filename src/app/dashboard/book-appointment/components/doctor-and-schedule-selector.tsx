@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -12,7 +11,7 @@ import Image from 'next/image';
 import { Clock, Loader2, User, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// REAL DATA SERVICES
+// CORRECCIÓN: Importar la Server Action en lugar del servicio obsoleto.
 import { getDoctorsBySpecialtyForClient, type DoctorProfileForClient as DoctorProfile } from '@/features/doctors/actions';
 import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
@@ -45,8 +44,9 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     const fetchAndFilterDoctors = async () => {
       try {
         setIsLoadingDoctors(true);
+        // CORRECCIÓN: Llamada a la Server Action.
         const { doctors: allDoctors } = await getDoctorsBySpecialtyForClient(specialtyId as SpecialtySlug);
-        // CORRECCIÓN: Filtrar por el campo `city` del nivel superior
+        // El filtrado por ciudad ahora ocurre en el lado del cliente después de obtener los doctores.
         const filtered = allDoctors.filter(doc => doc.city === cityId);
         setDoctors(filtered);
       } catch (error) {
