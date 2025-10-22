@@ -9,7 +9,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import * as authService from '@/features/auth/services/authService';
 import * as userService from '@/features/user/services/userService';
 import type { UserProfile } from '@/types';
-import { toast } from '@/components/ui/use-toast'; // Import useToast
+import { useToast } from '@/components/ui/use-toast'; // Import useToast
 
 // --- Interfaces y Tipos ---
 
@@ -42,6 +42,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(null);
   const router = useRouter();
   const pathname = usePathname();
+  const { toast } = useToast();
 
   // Efecto principal para manejar el estado de autenticación
   useEffect(() => {
@@ -55,20 +56,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setRealUserProfile(profile);
             setLoading(false); // AHORA podemos dejar de cargar
           } else {
-            // Esto puede pasar momentáneamente si el perfil se está creando
-            // getOrCreateUserProfile se asegura de que se cree si no existe
+            // Esto puede pasar si el perfil se está creando por primera vez.
+            // La llamada a getOrCreateUserProfile se encargará de ello.
+            try {
+              const newProfile = await userService.getOrCreateUserProfile(authUser);
+              setUser(authUser);
+              setRealUserProfile(newProfile);
+            } catch (error) {
+              console.error("Error al crear el perfil de usuario durante la suscripción:", error);
+              await authService.logout();
+            } finally {
+              setLoading(false);
+            }
           }
         });
-
-        // En paralelo, nos aseguramos de que el perfil exista o lo creamos
-        try {
-          await userService.getOrCreateUserProfile(authUser);
-        } catch (error) {
-            console.error("Error al crear o verificar el perfil de usuario:", error);
-            // Si la creación del perfil falla, es un estado irrecuperable. Deslogueamos.
-            await authService.logout();
-        }
-
         return () => unsubscribeProfile();
       } else {
         // No hay usuario autenticado en Firebase
@@ -129,7 +130,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
 
     handleLoginFlows();
-  }, []);
+  }, [toast]);
 
 
   const signUp = async (email: string, pass: string, nombre: string) => {

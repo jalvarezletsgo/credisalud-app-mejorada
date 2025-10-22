@@ -94,6 +94,7 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
   // Fallback or default roles
   guest: [],
   assistant: [],
+  corporate: [],
 };
 
 
@@ -129,13 +130,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [viewRole, setViewRole] = useState<Role>('admin');
-
-  useEffect(() => {
-     // Si la carga ha terminado y no hay usuario, redirigir al login.
-     if (!authLoading && !user) {
-        router.push('/login');
-     }
-  }, [user, authLoading, router]);
 
   useEffect(() => {
     if (impersonatedUser) {
