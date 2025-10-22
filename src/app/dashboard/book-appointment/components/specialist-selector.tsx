@@ -6,7 +6,7 @@ import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
 
 // Services and Types for real data fetching
 import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
-// AHORA IMPORTAMOS LA SERVER ACTION
+// AHORA IMPORTAMOS LA SERVER ACTION CORRECTA
 import { getDoctorsBySpecialtyForClient, DoctorProfileForClient } from '@/features/doctors/actions';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
@@ -54,12 +54,11 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
 
     try {
       setIsLoadingCities(true);
-      // LLAMADA A LA SERVER ACTION
+      // LLAMADA A LA SERVER ACTION CORRECTA
       const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfileForClient) => {
-        // Leemos el campo 'city' que la Server Action preparó para nosotros
         if (doctor.city && doctor.city !== 'N/A') {
           citySet.add(doctor.city);
         }
