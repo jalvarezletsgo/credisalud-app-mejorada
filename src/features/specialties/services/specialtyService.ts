@@ -1,7 +1,7 @@
 'use client';
 
 import { db } from '@/lib/firebase/config';
-import { collection, getDocs, doc, getDoc, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, writeBatch } from 'firebase/firestore';
 
 // --- Tipos de Datos ---
 

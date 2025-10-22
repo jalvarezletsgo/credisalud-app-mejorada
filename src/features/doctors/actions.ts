@@ -3,7 +3,7 @@
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
-// AHORA IMPORTAMOS LA FUNCIÓN SÍNCRONA
+// CORRECCIÓN: Importar la función con la sintaxis de importación nombrada.
 import { getSpecialtyBySlug, type SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 // La información del doctor que se expone al cliente es un subconjunto seguro.
@@ -28,7 +28,9 @@ interface DoctorsBySpecialtyResponse {
 
 export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   // 1. OBTENER EL NOMBRE DE LA ESPECIALIDAD (AHORA SÍNCRONO)
+  // CORRECCIÓN: Llamar a la función correctamente.
   const specialtyName = getSpecialtyBySlug(slug);
+
   if (!specialtyName) {
     console.warn(`[Server Action] No se encontró una especialidad para el slug: ${slug}`);
     return { specialtyName: null, doctors: [] };
@@ -41,8 +43,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         profilesCollection, 
         where('role', '==', 'doctor'),
         where('doctorInfo.isActive', '==', true),
-        // Usamos el slug para la consulta, que es más fiable.
-        where('doctorInfo.specialtySlug', '==', slug) 
+        where('doctorInfo.specialtySlug', '==', slug)
     );
     
     const querySnapshot = await getDocs(q);
@@ -62,7 +63,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
-            specialty: data.doctorInfo?.specialty || specialtyName, // Usamos el nombre como fallback
+            specialty: data.doctorInfo?.specialty || specialtyName,
             consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
             clinicAddress: data.doctorInfo?.clinicAddress || 'Consultorio no especificado',
         },
@@ -76,7 +77,6 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
   } catch (error) {
     console.error(`[Server Action] Error catastrófico al obtener doctores para '${slug}':`, error);
-    // Devolvemos el nombre de la especialidad si lo encontramos, para depuración.
     return {
       specialtyName: specialtyName,
       doctors: [],
