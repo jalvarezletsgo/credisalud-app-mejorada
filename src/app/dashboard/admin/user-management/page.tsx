@@ -12,7 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 // import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
 import { ensureAdminRole } from './actions';
 import { useToast } from '@/components/ui/use-toast';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -156,10 +156,25 @@ export default function UserManagementPage() {
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {isFixing ? 'Corrigiendo...' : 'Corregir Permisos'}
             </Button>
-            <Button>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Añadir Miembro
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Añadir Miembro
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Añadir Nuevo Miembro</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Esta funcionalidad para crear perfiles de persona y corporativos está en desarrollo y se habilitará próximamente.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Entendido</AlertDialogCancel>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
         </div>
       </div>
       

@@ -1,4 +1,3 @@
-
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
 import { 
@@ -58,7 +57,7 @@ export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<Doctor
         role: 'doctor',
         doctorInfo: {
             ...doc.doctorInfo,
-            consultationPrice: Number(doc.doctorInfo?.consultationPrice) || 0,
+            consultationPrice: Number(doc.doctorInfo?.consultationPrice || 0),
         },
         imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
       } as DoctorProfile));

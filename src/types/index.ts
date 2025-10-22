@@ -98,27 +98,31 @@ export interface UserProfile {
   nombre?: string;
   apellido?: string;
   telefono?: string;
-  role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest';
+  role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest' | 'corporate';
   crediPulse: number;
   createdAt: Timestamp;
-  referrerId?: string;
+  referrerId?: string; // ID de quien reifirió a este usuario
   progressStep?: number;
   referralCode?: string;
   imageUrl?: string | null;
   
+  // --- Campos Adicionales para Persona Natural ---
   address?: string;
   city?: string;
   country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
   
+  // --- Campos Específicos de Paciente ---
   edad?: string;
   estatura?: string;
   peso?: string;
   allergies?: string;
   
+  // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;
 
+  // --- NUEVO: Información de Vital-Express ---
   vitalExpress?: VitalExpressInfo;
 }
 
