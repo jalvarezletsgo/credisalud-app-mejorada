@@ -5,18 +5,27 @@ import { db } from '@/lib/firebase/config'; // Importa la instancia singleton
 import type { UserProfile, DoctorInfo } from '@/types';
 import { getSpecialtyBySlug, type SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
-// Ajustamos la interfaz DoctorProfile para que coincida con lo que el cliente espera.
-// El cliente buscará 'city' en la raíz, así que lo poblamos ahí.
-export interface DoctorProfileForClient extends UserProfile {
-  city: string;
+// La información del doctor que se expone al cliente es un subconjunto seguro.
+// No necesitamos toda la información del perfil del UserProfile.
+export interface DoctorProfileForClient {
+  id: string;
+  nombre: string;
+  apellido: string;
+  imageUrl: string | null;
+  city: string; // La ciudad AHORA SÍ está en la raíz para fácil acceso.
+  doctorInfo: {
+      specialty: string;
+      consultationPrice: number;
+      clinicAddress?: string;
+  };
 }
 
+
 interface DoctorsBySpecialtyResponse {
-  specialtyName: string | null; // Mantenemos para posible uso futuro en UI
+  specialtyName: string | null;
   doctors: DoctorProfileForClient[];
 }
 
-// FUNCIÓN CORREGIDA
 export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
   try {
     const specialtyName = await getSpecialtyBySlug(slug);
@@ -27,36 +36,32 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
-    // --- INICIO DE LA CORRECCIÓN ---
-    // 1. Hacemos una consulta más general que Firestore sí soporta eficientemente.
-    // Buscamos todos los perfiles que son doctores y están activos.
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
-        where('doctorInfo.isActive', '==', true)
+        where('doctorInfo.isActive', '==', true),
+        // Usamos el slug para la consulta, es más fiable que el nombre
+        where('doctorInfo.specialtySlug', '==', slug) 
     );
     
     const querySnapshot = await getDocs(q);
 
-    // 2. Filtramos los resultados manualmente en el servidor.
-    // Esto es más robusto y compatible con la estructura de datos.
-    const doctors = querySnapshot.docs
-      .map(doc => ({ id: doc.id, ...doc.data() } as UserProfile))
-      .filter(doc => 
-        doc.doctorInfo?.specialty === specialtyName || doc.doctorInfo?.specialtySlug === slug
-      )
-      .map(doc => ({
-        ...doc,
-        uid: doc.id, 
-        role: 'doctor',
-        city: doc.doctorInfo?.city || 'N/A', 
+    const doctors: DoctorProfileForClient[] = querySnapshot.docs.map(doc => {
+      const data = doc.data() as UserProfile;
+      return {
+        id: doc.id,
+        nombre: data.nombre || '',
+        apellido: data.apellido || '',
+        imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+        // Poblamos el campo de ciudad en el nivel raíz para fácil acceso del cliente.
+        city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
-            ...doc.doctorInfo,
-            consultationPrice: Number(doc.doctorInfo?.consultationPrice || 0),
+            specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',
+            consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
+            clinicAddress: data.doctorInfo?.clinicAddress || 'Consultorio no especificado',
         },
-        imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
-      } as DoctorProfileForClient));
-    // --- FIN DE LA CORRECCIÓN ---
+      };
+    });
 
     return {
       specialtyName: specialtyName,
@@ -64,7 +69,6 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
     };
   } catch (error) {
     console.error(`[Server Action] Error al obtener doctores para la especialidad '${slug}':`, error);
-    // No lanzar el error directamente para no romper el cliente, sino devolver un array vacío.
     return {
       specialtyName: null,
       doctors: [],

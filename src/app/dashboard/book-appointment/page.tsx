@@ -179,7 +179,7 @@ export default function BookAppointmentPage() {
                     </div>
                     <PaymentSelector 
                         isActive={isStep4Active} 
-                        onPaymentChange={setPaymentDetails}
+                        onPaymentChange={setPaymentDetails} 
                     />
                 </div>
             </main>
