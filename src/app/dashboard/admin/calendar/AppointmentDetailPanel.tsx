@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -6,9 +7,7 @@ import { Event as BigCalendarEvent } from 'react-big-calendar';
 import { Timestamp, getDoc, doc, updateDoc, deleteDoc, runTransaction, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
-// import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail, sendFeedbackRequestEmail } from '../user-management/actions';
-import { syncGoogleCalendarEvent, sendAppointmentConfirmationEmail } from '../user-management/actions';
-
+import { sendAppointmentConfirmationEmail } from '../user-management/actions';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
@@ -229,22 +228,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     };
     
     const handleSyncCalendar = async () => {
-        if (!resource) return;
-        setIsSyncing(true);
-        try {
-            const result = await syncGoogleCalendarEvent(resource);
-            if (result.success && result.googleEventId) {
-                setEditableResource(prev => prev ? { ...prev, googleEventId: result.googleEventId } : prev);
-                toast({ title: 'Sincronizado con Google', description: 'La cita ha sido creada/actualizada en Google Calendar.' });
-            } else {
-                throw new Error(result.error || "Unknown error during sync");
-            }
-        } catch (error: any) {
-            console.error('Error syncing with Google Calendar:', error);
-            toast({ variant: 'destructive', title: 'Error de Sincronización', description: error.message || 'No se pudo sincronizar el evento.' });
-        } finally {
-            setIsSyncing(false);
-        }
+        toast({ variant: 'destructive', title: 'Función Deshabilitada', description: 'La sincronización con Google Calendar está temporalmente desactivada.' });
     };
 
     const handleSendReminder = async () => {
@@ -268,26 +252,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
             setIsSendingReminder(false);
         }
     };
-
-    // const handleSendFeedbackEmail = async () => {
-    //     if (!resource?.id || !resource.patientUid || !patientProfile?.email) return;
-    //     setIsSendingFeedback(true);
-    //     try {
-    //         await sendFeedbackRequestEmail({
-    //             appointmentId: resource.id,
-    //             patientId: resource.patientUid,
-    //             patientEmail: patientProfile.email,
-    //             patientName: resource.patientName,
-    //             doctorName: resource.doctorName
-    //         });
-    //         toast({ title: 'Éxito', description: 'Se ha enviado la solicitud de valoración por correo.' });
-    //     } catch (error: any) {
-    //         console.error('Error sending feedback email:', error);
-    //         toast({ variant: 'destructive', title: 'Error', description: 'No se pudo enviar la solicitud de valoración.' });
-    //     } finally {
-    //         setIsSendingFeedback(false);
-    //     }
-    // };
+    
+    const handleSendFeedbackEmail = async () => {
+        toast({ variant: 'destructive', title: 'Función Deshabilitada', description: 'El envío de correos de feedback está temporalmente desactivado.' });
+    };
 
     const handleCreateProposal = () => {
         if (!resource?.id) return;
@@ -349,12 +317,10 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 </div>
 
                 <div className="flex-grow space-y-6 overflow-y-auto pr-2">
-                    {/* ... (secciones existentes sin cambios) ... */}
                     <div className="space-y-4"><div className="grid grid-cols-2 gap-x-8 gap-y-4"><div><Label>Especialidad</Label><p className="font-semibold text-muted-foreground">{resource.specialty || 'No especificada'}</p></div><div><Label>Estado</Label><p className="font-semibold text-muted-foreground capitalize">{translatedStatus}</p></div><div><Label>Fecha</Label><p className="font-semibold text-muted-foreground">{new Date(startDate).toLocaleDateString()}</p></div><div><Label>Tipo de Consulta</Label><div className="flex items-center font-semibold text-muted-foreground"><Briefcase className="h-4 w-4 mr-2" /><p className="capitalize">{resource.consultationType || 'No especificado'}</p></div></div></div><div className="space-y-1"><Label>Ubicación</Label><div className="flex items-center font-semibold text-muted-foreground"><MapPin className="h-4 w-4 mr-2" /><p>{doctorAddress || 'No especificada'}</p></div></div></div>
                     <div className="border-t pt-4 space-y-4"><h3 className="text-lg font-semibold">Información del Paciente</h3><div className="grid grid-cols-2 gap-x-8 gap-y-4"><div><Label>Nombre</Label><p className="font-semibold text-muted-foreground">{patientFullName || 'Cargando...'}</p></div><div><Label>Email</Label><div className="flex items-center font-semibold text-muted-foreground"><Mail className="h-4 w-4 mr-2" /><p>{patientProfile?.email || 'No disponible'}</p></div></div><div><Label>Teléfono</Label><div className="flex items-center font-semibold text-muted-foreground"><Phone className="h-4 w-4 mr-2" /><p>{patientProfile?.telefono || 'No disponible'}</p></div></div><div><Label>ADN Cliente (Referido)</Label><div className="flex items-center justify-between w-full p-2 rounded-md bg-secondary mt-1"><p className="font-mono text-sm font-bold text-primary tracking-widest">{patientProfile?.referralCode || 'N/A'}</p><Button variant="ghost" size="icon" onClick={() => handleCopyCode(patientProfile?.referralCode)}><Copy className="h-4 w-4" /></Button></div></div></div></div>
                     <div className="border-t pt-4 space-y-4"><h3 className="text-lg font-semibold">Información del Doctor</h3><div className="grid grid-cols-2 gap-x-8 gap-y-4"><div><Label>Nombre</Label><p className="font-semibold text-muted-foreground">{resource.doctorName}</p></div></div></div>
 
-                    {/* --- INICIO: SECCIÓN DE FEEDBACK --- */}
                     {(resource.feedbackAttended || typeof resource.feedbackRating === 'number' || resource.feedbackComment) ? (
                         <div className="border-t pt-4 space-y-4">
                             <h3 className="text-lg font-semibold">Feedback del Paciente</h3>
@@ -388,19 +354,16 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                            Aún no se ha recibido feedback para esta cita.
                         </div>
                     )}
-                    {/* --- FIN: SECCIÓN DE FEEDBACK --- */}
 
                     <div className="border-t pt-4 space-y-2"><Label>ID de Cita (Uso Interno)</Label><div className="flex items-center text-muted-foreground"><Hash className="h-4 w-4 mr-2" /><p className="font-mono text-xs">{resource.id}</p></div></div>
                 </div>
 
                 <div className="flex-shrink-0 space-y-2 mt-6 border-t pt-6">
-                    {/* ... (botones sin cambios) ... */}
                     <div className="grid grid-cols-2 gap-2">
                         <Button className="w-full bg-green-600 hover:bg-green-700" disabled={isEditing} onClick={() => setIsProcessingPayment(true)}>
                             <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
                         </Button>
-                        {/* <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}><Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />{isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}</Button> */}
-                        <Button className="w-full" variant="outline" disabled={true}><Star className="h-4 w-4 mr-2" />Enviar Valoración</Button>
+                        <Button className="w-full" variant="outline" onClick={handleSendFeedbackEmail} disabled={isEditing || isSendingFeedback}><Star className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />{isSendingFeedback ? 'Enviando...' : 'Enviar Valoración'}</Button>
                         <Button className="w-full" onClick={handleCreateProposal} disabled={isEditing}><FileText className="h-4 w-4 mr-2" /> Agregar Presupuesto</Button>
                         <Button className="w-full" variant="outline" onClick={handleSendReminder} disabled={isEditing || isSendingReminder}><Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />{isSendingReminder ? 'Enviando...' : 'Recordar Cita'}</Button>
                     </div>
