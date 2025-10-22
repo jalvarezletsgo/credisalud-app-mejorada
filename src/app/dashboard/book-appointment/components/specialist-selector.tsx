@@ -57,16 +57,19 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       // LLAMADA A LA SERVER ACTION CORRECTA
       const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
-      // LÓGICA CORREGIDA PARA EXTRAER CIUDADES
+      // --- INICIO DE LA REESCRITURA LÓGICA ---
+      // 1. Extraer las ciudades de la respuesta.
+      // El error estaba aquí: no buscaba en doctor.doctorInfo.city.
       const citySet = new Set<string>();
       doctors.forEach((doctor: DoctorProfileForClient) => {
-        // Asegurarse de que el campo `city` exista y no sea un valor placeholder
-        if (doctor.city && doctor.city !== 'N/A') {
-          citySet.add(doctor.city);
+        if (doctor.doctorInfo?.city) {
+          citySet.add(doctor.doctorInfo.city);
         }
       });
 
+      // 2. Actualizar el estado con las ciudades encontradas.
       setAvailableCities(Array.from(citySet));
+      // --- FIN DE LA REESCRITURA LÓGICA ---
 
     } catch (error) {
       console.error(`Failed to fetch doctors via Server Action for ${specialtySlug}:`, error);
