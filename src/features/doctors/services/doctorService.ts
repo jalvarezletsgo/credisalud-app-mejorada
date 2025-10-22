@@ -1,9 +1,5 @@
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
-import { 
-  getSpecialtyBySlug as getSpecialtyNameBySlug,
-  type SpecialtySlug 
-} from '@/features/specialties/services/specialtyService';
 import type { UserProfile, DoctorInfo } from '@/types';
 
 // --- Tipos de Datos (Reflejo de Firestore) ---
@@ -15,65 +11,9 @@ export interface DoctorProfile extends UserProfile {
 
 // --- Funciones del Servicio Asíncronas (Conectadas a Firestore) ---
 
-interface DoctorsBySpecialtyResponse {
-  specialtyName: string | null;
-  doctors: DoctorProfile[];
-}
-
-/**
- * Obtiene los doctores activos para una especialidad específica desde Firestore.
- * @param slug El slug de la especialidad (ej: 'cirugia-plastica').
- * @returns Una promesa que resuelve a un objeto con el nombre de la especialidad y la lista de doctores.
- */
-export async function getDoctorsBySpecialty(slug: SpecialtySlug): Promise<DoctorsBySpecialtyResponse> {
-  try {
-    const specialtyName = await getSpecialtyNameBySlug(slug);
-    if (!specialtyName) {
-      console.warn(`No se encontró una especialidad para el slug: ${slug}`);
-      return { specialtyName: null, doctors: [] };
-    }
-
-    const profilesCollection = collection(db, 'profiles');
-    
-    // Consulta más amplia y filtrado manual para compatibilidad con datos existentes.
-    const q = query(
-        profilesCollection, 
-        where('role', '==', 'doctor'),
-        where('doctorInfo.isActive', '==', true)
-    );
-    
-    const querySnapshot = await getDocs(q);
-
-    const filteredDoctors: DoctorProfile[] = querySnapshot.docs
-      .map(docSnapshot => ({ id: docSnapshot.id, ...docSnapshot.data() } as UserProfile))
-      .filter(doc => 
-        doc.doctorInfo?.specialty === specialtyName || doc.doctorInfo?.specialtySlug === slug
-      )
-      .map(doc => ({
-        ...doc,
-        id: doc.id, // Asegurar que el id esté presente
-        role: 'doctor',
-        doctorInfo: {
-            ...(doc.doctorInfo as DoctorInfo), // Hacemos un cast aquí
-            consultationPrice: Number(doc.doctorInfo?.consultationPrice || 0),
-        },
-        imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
-      } as DoctorProfile));
-
-    return {
-      specialtyName: specialtyName,
-      doctors: filteredDoctors,
-    };
-
-  } catch (error) {
-    console.error(`Error al obtener doctores de Firestore para la especialidad '${slug}':`, error);
-    throw new Error('No se pudieron obtener los doctores desde la base de datos.');
-  }
-}
-
-
 /**
  * Obtiene el perfil de un doctor específico por su ID (UID) desde Firestore.
+ * Esta función SÓLO busca en la colección 'profiles'.
  * @param id El UID del doctor.
  * @returns Una promesa que resuelve al perfil del doctor o `null` si no se encuentra.
  */
