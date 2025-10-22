@@ -7,7 +7,7 @@ import { Event as BigCalendarEvent } from 'react-big-calendar';
 import { Timestamp, getDoc, doc, updateDoc, deleteDoc, runTransaction, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
-import { sendAppointmentConfirmationEmail } from '../user-management/actions';
+import { sendAppointmentConfirmationEmail, sendFeedbackRequestEmail } from '../user-management/actions';
 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from '@/components/ui/textarea';
 
 // Componente para mostrar las estrellas de valoración
 const StarRating = ({ rating }: { rating: number }) => {
@@ -242,7 +243,7 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
                 specialty: resource.specialty,
                 appointmentDate: resource.appointmentDate instanceof Timestamp ? resource.appointmentDate.toDate() : new Date(resource.appointmentDate),
                 consultationType: resource.consultationType,
-                clinicAddress: doctorAddress || resource.clinicAddress
+                clinicAddress: doctorAddress || 'No especificada' // CORRECCIÓN
             });
             toast({ title: 'Éxito', description: 'Se ha enviado un recordatorio de la cita por correo.' });
         } catch (error: any) {
@@ -254,7 +255,23 @@ export const AppointmentDetailPanel = ({ event, onClose }: { event: CalendarEven
     };
     
     const handleSendFeedbackEmail = async () => {
-        toast({ variant: 'destructive', title: 'Función Deshabilitada', description: 'El envío de correos de feedback está temporalmente desactivado.' });
+        if (!resource || !patientProfile?.email) return;
+        setIsSendingFeedback(true);
+        try {
+            await sendFeedbackRequestEmail({
+                patientEmail: patientProfile.email,
+                patientName: resource.patientName,
+                doctorName: resource.doctorName,
+                appointmentId: resource.id,
+                patientId: resource.patientUid,
+            });
+             toast({ title: 'Éxito', description: 'Se ha enviado la solicitud de valoración al paciente.' });
+        } catch(error: any) {
+             console.error('Error sending feedback email:', error);
+             toast({ variant: 'destructive', title: 'Error', description: 'No se pudo enviar la solicitud de valoración.' });
+        } finally {
+            setIsSendingFeedback(false);
+        }
     };
 
     const handleCreateProposal = () => {
