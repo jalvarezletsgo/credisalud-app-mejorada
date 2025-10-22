@@ -35,15 +35,22 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
+    // --- LÓGICA CORREGIDA Y SIMPLIFICADA ---
+    // La consulta ahora es directa y usa el índice compuesto correctamente.
+    // No hay más filtros dobles o innecesarios.
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
         where('doctorInfo.isActive', '==', true),
-        // Usamos el slug para la consulta, es más fiable que el nombre
-        where('doctorInfo.specialtySlug', '==', slug) 
+        where('doctorInfo.specialtySlug', '==', slug) // La consulta se basa únicamente en el slug.
     );
     
     const querySnapshot = await getDocs(q);
+
+    if (querySnapshot.empty) {
+        console.warn(`[Server Action] No se encontraron doctores activos para el slug: ${slug}`);
+        return { specialtyName: specialtyName, doctors: [] };
+    }
 
     const doctors: DoctorProfileForClient[] = querySnapshot.docs.map(doc => {
       const data = doc.data() as UserProfile;
@@ -52,7 +59,6 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         nombre: data.nombre || '',
         apellido: data.apellido || '',
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
-        // CORRECCIÓN: La ciudad ahora se lee desde el único lugar correcto: doctorInfo.city
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
             specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',

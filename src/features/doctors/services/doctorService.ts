@@ -1,9 +1,8 @@
 import { db } from '@/lib/firebase/config';
-import { collection, query, where, getDocs, getDoc, doc } from 'firebase/firestore';
+import { getDoc, doc } from 'firebase/firestore';
 import type { UserProfile, DoctorInfo } from '@/types';
 
 // --- Tipos de Datos (Reflejo de Firestore) ---
-// Usamos la interfaz unificada de 'types' y la extendemos si es necesario
 export interface DoctorProfile extends UserProfile {
   role: 'doctor';
   doctorInfo: DoctorInfo;
