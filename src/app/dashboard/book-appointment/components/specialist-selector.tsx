@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -6,8 +7,7 @@ import { Loader2, MapPin, Building, Stethoscope } from 'lucide-react';
 
 // Services and Types for real data fetching
 import { getAllSpecialties, Specialty } from '@/features/specialties/services/specialtyService';
-// AHORA IMPORTAMOS LA SERVER ACTION CORRECTA
-import { getDoctorsBySpecialtyForClient, DoctorProfileForClient } from '@/features/doctors/actions';
+import { getDoctorsBySpecialtyForClient } from '@/features/doctors/actions';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 interface SpecialistSelectorProps {
@@ -26,6 +26,7 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
   const [isLoadingSpecialties, setIsLoadingSpecialties] = useState(true);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
 
+  // 1. Fetch all specialties when the component first loads
   useEffect(() => {
     const fetchSpecialties = async () => {
       try {
@@ -41,27 +42,25 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
     fetchSpecialties();
   }, []);
   
+  // 2. Notify the parent page of any selection change
   useEffect(() => {
     onSelectionChange({ specialtyId: selectedSpecialty, cityId: selectedCity, consultationType });
   }, [selectedSpecialty, selectedCity, consultationType, onSelectionChange]);
 
+  // 3. Handle specialty selection to fetch relevant cities
   const handleSpecialtyChange = async (specialtySlug: string) => {
     setSelectedSpecialty(specialtySlug);
-    setSelectedCity(null);
-    setAvailableCities([]);
+    setSelectedCity(null); // Reset city
+    setAvailableCities([]); // Clear old city list
     
     if (!specialtySlug) return;
 
     try {
       setIsLoadingCities(true);
-      // LLAMADA A LA SERVER ACTION CORRECTA
       const { doctors } = await getDoctorsBySpecialtyForClient(specialtySlug as SpecialtySlug);
       
-      // --- INICIO DE LA LÓGICA CORREGIDA Y SIMPLIFICADA ---
-      // La Server Action ahora devuelve el campo 'city' en el nivel raíz.
       const citySet = new Set(doctors.map(doctor => doctor.city));
       setAvailableCities(Array.from(citySet));
-      // --- FIN DE LA LÓGICA CORREGIDA ---
 
     } catch (error) {
       console.error(`Failed to fetch doctors via Server Action for ${specialtySlug}:`, error);

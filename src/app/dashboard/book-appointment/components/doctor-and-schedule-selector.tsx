@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -32,6 +33,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [currentDaySlots, setCurrentDaySlots] = useState<TimeSlot[]>([]);
 
+  // 1. Fetch and filter doctors based on specialty and city
   useEffect(() => {
     if (!specialtyId || !cityId) {
         setDoctors([]);
@@ -51,10 +53,13 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
       }
     };
     fetchAndFilterDoctors();
+    // Reset selections when inputs change
     setSelectedDoctor(null);
     setDoctorSchedule(null);
-  }, [specialtyId, cityId]);
+    onScheduleSelect(null);
+  }, [specialtyId, cityId, onScheduleSelect]);
 
+  // 2. Fetch schedule when a doctor is selected
   const handleDoctorSelect = async (doctor: DoctorProfile) => {
     setSelectedDoctor(doctor);
     setSelectedDay(undefined);
@@ -73,6 +78,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     }
   };
 
+  // 3. Update available slots when a day is selected
   useEffect(() => {
     if (!selectedDay || !doctorSchedule) {
       setCurrentDaySlots([]);
@@ -81,10 +87,11 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     const dayStart = startOfDay(selectedDay);
     const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
     setCurrentDaySlots(scheduleForDay?.slots || []);
-    setSelectedSlot(null);
+    setSelectedSlot(null); // Reset slot selection
     onScheduleSelect(null);
   }, [selectedDay, doctorSchedule, onScheduleSelect]);
 
+  // 4. Handle slot selection and notify parent
   const handleSlotSelect = (slot: TimeSlot) => {
     if (!slot.isAvailable) return;
     setSelectedSlot(slot);
@@ -93,8 +100,10 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     }
   };
 
+  // --- RENDER LOGIC ---
+
   const disabledDays: Matcher[] = doctorSchedule ? [
-      { before: new Date() },
+      { before: new Date() }, // Días pasados
       (day: Date) => {
           const dayStart = startOfDay(day);
           const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
@@ -110,8 +119,10 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
             <LoadingIndicator text="Buscando doctores disponibles..." />
         ) : doctors.length > 0 ? (
             <>
+                {/* Stage 1: Doctor Card List */}
                 {!selectedDoctor && <DoctorCardList doctors={doctors} onSelect={handleDoctorSelect} />}
                 
+                {/* Stage 2: Schedule for Selected Doctor */}
                 {selectedDoctor && (
                     <div>
                         <Button variant="link" onClick={() => { setSelectedDoctor(null); onScheduleSelect(null); }} className='mb-4 px-0'>
@@ -141,6 +152,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     </div>
   );
 };
+
+// --- Sub-components for cleaner structure ---
 
 const LoadingIndicator = ({ text }: { text: string }) => (
     <div className="flex items-center justify-center min-h-[150px]">
@@ -177,6 +190,7 @@ const DoctorCard = ({ doctor, onSelect }: { doctor: DoctorProfile, onSelect: () 
         </Card>
     );
 };
+
 
 const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfile[], onSelect: (doc: DoctorProfile) => void }) => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-fade-in">

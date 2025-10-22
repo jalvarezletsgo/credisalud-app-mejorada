@@ -1,7 +1,8 @@
+
 'use server';
 
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase/config'; // Importa la instancia singleton
+import { db } from '@/lib/firebase/config';
 import type { UserProfile } from '@/types';
 import { getSpecialtyBySlug, type SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
@@ -35,14 +36,11 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
-    // --- LÓGICA CORREGIDA Y SIMPLIFICADA ---
-    // La consulta ahora es directa y usa el índice compuesto correctamente.
-    // No hay más filtros dobles o innecesarios.
     const q = query(
         profilesCollection, 
         where('role', '==', 'doctor'),
         where('doctorInfo.isActive', '==', true),
-        where('doctorInfo.specialtySlug', '==', slug) // La consulta se basa únicamente en el slug.
+        where('doctorInfo.specialtySlug', '==', slug)
     );
     
     const querySnapshot = await getDocs(q);
@@ -59,6 +57,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         nombre: data.nombre || '',
         apellido: data.apellido || '',
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+        // La ciudad ahora se toma consistentemente de doctorInfo
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
             specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',
