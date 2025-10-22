@@ -27,37 +27,36 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
 
     const profilesCollection = collection(db, 'profiles');
     
-    // Unificamos las dos posibles consultas en un solo array
-    const queries = [
-      query(profilesCollection, where('role', '==', 'doctor'), where('doctorInfo.isActive', '==', true), where('doctorInfo.specialtySlug', '==', slug)),
-      query(profilesCollection, where('role', '==', 'doctor'), where('doctorInfo.isActive', '==', true), where('doctorInfo.specialty', '==', specialtyName))
-    ];
+    // --- INICIO DE LA CORRECCIÓN ---
+    // 1. Hacemos una consulta más general que Firestore sí soporta eficientemente.
+    // Buscamos todos los perfiles que son doctores y están activos.
+    const q = query(
+        profilesCollection, 
+        where('role', '==', 'doctor'),
+        where('doctorInfo.isActive', '==', true)
+    );
     
-    const querySnapshots = await Promise.all(queries.map(q => getDocs(q)));
+    const querySnapshot = await getDocs(q);
 
-    const doctorsMap = new Map<string, DoctorProfileForClient>();
-
-    querySnapshots.forEach(snapshot => {
-      snapshot.forEach(docSnapshot => {
-        if (!doctorsMap.has(docSnapshot.id)) {
-            const data = docSnapshot.data() as UserProfile;
-            doctorsMap.set(docSnapshot.id, {
-                ...data,
-                id: docSnapshot.id,
-                uid: docSnapshot.id, 
-                role: 'doctor',
-                city: data.doctorInfo?.city || 'N/A', 
-                doctorInfo: {
-                    ...data.doctorInfo,
-                    consultationPrice: Number(data.doctorInfo?.consultationPrice || 0),
-                },
-                imageUrl: data.imageUrl || `https://picsum.photos/seed/${docSnapshot.id}/100/100`,
-            } as DoctorProfileForClient);
-        }
-      });
-    });
-
-    const doctors = Array.from(doctorsMap.values());
+    // 2. Filtramos los resultados manualmente en el servidor.
+    // Esto es más robusto y compatible con la estructura de datos.
+    const doctors = querySnapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() } as UserProfile))
+      .filter(doc => 
+        doc.doctorInfo?.specialty === specialtyName || doc.doctorInfo?.specialtySlug === slug
+      )
+      .map(doc => ({
+        ...doc,
+        uid: doc.id, 
+        role: 'doctor',
+        city: doc.doctorInfo?.city || 'N/A', 
+        doctorInfo: {
+            ...doc.doctorInfo,
+            consultationPrice: Number(doc.doctorInfo?.consultationPrice || 0),
+        },
+        imageUrl: doc.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
+      } as DoctorProfileForClient));
+    // --- FIN DE LA CORRECCIÓN ---
 
     return {
       specialtyName: specialtyName,
@@ -65,6 +64,10 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
     };
   } catch (error) {
     console.error(`[Server Action] Error al obtener doctores para la especialidad '${slug}':`, error);
-    throw new Error('No se pudieron obtener los doctores desde el servidor.');
+    // No lanzar el error directamente para no romper el cliente, sino devolver un array vacío.
+    return {
+      specialtyName: null,
+      doctors: [],
+    };
   }
 }
