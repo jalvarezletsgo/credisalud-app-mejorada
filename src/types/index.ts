@@ -61,11 +61,11 @@ export interface Appointment {
  */
 export interface DoctorInfo {
   specialty: string;
-  specialtySlug?: string; // AÑADIDO: Slug para búsquedas consistentes
+  specialtySlug?: string;
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
-  city?: string;
+  city: string; // LA CIUDAD AHORA VIVE EXCLUSIVAMENTE AQUÍ.
   isActive: boolean;
   consultationDays: readonly DayOfWeek[];
   consultationStartHour: number;
@@ -108,7 +108,7 @@ export interface UserProfile {
   
   // --- Campos Adicionales para Persona Natural ---
   address?: string;
-  city?: string;
+  // ELIMINADO: 'city' ya no existe en el nivel raíz para doctores, se gestiona en 'doctorInfo'
   country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;

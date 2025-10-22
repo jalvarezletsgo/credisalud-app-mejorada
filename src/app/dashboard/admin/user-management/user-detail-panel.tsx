@@ -134,7 +134,8 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
   const initialDoctorInfo: Partial<DoctorInfo> = {
       isActive: false, consultationPrice: 0, consultationStartHour: 8,
       consultationEndHour: 17, consultationDays: [], personalEmail: '',
-      calendarEmail: '', whatsappNumber: '', instagramUrl: '', tiktokUrl: ''
+      calendarEmail: '', whatsappNumber: '', instagramUrl: '', tiktokUrl: '',
+      city: '', clinicAddress: '', medicalLicense: '', specialty: '', specialtySlug: ''
   };
 
   useEffect(() => {
@@ -179,7 +180,7 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
             ...prev, 
             doctorInfo: { 
                 ...prev.doctorInfo, 
-                [name]: selectedSpecialty?.name, // Guardar el nombre
+                [name]: selectedSpecialty?.name, // specialty
                 specialtySlug: value // Guardar el slug
             } 
         };
@@ -204,17 +205,13 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
     if (!editedUser.id) return;
     
     startTransition(() => {
-      const promise = updateDoc(doc(db, 'profiles', editedUser.id!), {
-          ...editedUser,
-          "doctorInfo.consultationPrice": Number(editedUser.doctorInfo?.consultationPrice || 0),
-          "doctorInfo.consultationStartHour": Number(editedUser.doctorInfo?.consultationStartHour || 8),
-          "doctorInfo.consultationEndHour": Number(editedUser.doctorInfo?.consultationEndHour || 17),
-          "numberOfChildren": Number(editedUser.numberOfChildren || 0),
-          "edad": editedUser.edad || '',
-          "estatura": editedUser.estatura || '',
-          "peso": editedUser.peso || '',
-          "allergies": editedUser.allergies || '',
-      });
+      // Prepara el objeto a guardar, eliminando el 'city' del nivel raíz si es doctor
+      const dataToSave: any = { ...editedUser };
+      if (dataToSave.role === 'doctor') {
+        // Ya no eliminamos `city` porque ya no existe en el nivel raíz en los tipos
+      }
+
+      const promise = updateDoc(doc(db, 'profiles', editedUser.id!), dataToSave);
 
       toast.promise(promise, {
         loading: 'Guardando cambios...',
@@ -306,8 +303,6 @@ export function UserDetailPanel({ user, isOpen, onClose }: { user: UserProfile |
                             <div className="space-y-1"><Label htmlFor="peso">Peso (kg)</Label><Input id="peso" name="peso" value={editedUser.peso || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
                             <div className="space-y-1 md:col-span-2"><Label htmlFor="allergies">Alergias</Label><Input id="allergies" name="allergies" value={editedUser.allergies || ''} placeholder="Ej: Penicilina, Mariscos..." onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
                             <div className="space-y-1 md:col-span-2"><Label htmlFor="address">Dirección de Habitación</Label><Input id="address" name="address" value={editedUser.address || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                            <div className="space-y-1"><Label htmlFor="city">Ciudad</Label><Input id="city" name="city" value={editedUser.city || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
-                            <div className="space-y-1"><Label htmlFor="country">País</Label><Input id="country" name="country" value={editedUser.country || ''} onChange={handleInputChange} disabled={!isEditing || isPending} /></div>
                             <div className="space-y-1"><Label htmlFor="maritalStatus">Estado Civil</Label>
                                 <Select value={editedUser.maritalStatus} onValueChange={(value) => handleSelectChange('maritalStatus', value)} disabled={!isEditing || isPending}>
                                     <SelectTrigger><SelectValue placeholder="Selecciona..."/></SelectTrigger>

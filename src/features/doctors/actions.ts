@@ -2,17 +2,16 @@
 
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config'; // Importa la instancia singleton
-import type { UserProfile, DoctorInfo } from '@/types';
+import type { UserProfile } from '@/types';
 import { getSpecialtyBySlug, type SpecialtySlug } from '@/features/specialties/services/specialtyService';
 
 // La información del doctor que se expone al cliente es un subconjunto seguro.
-// No necesitamos toda la información del perfil del UserProfile.
 export interface DoctorProfileForClient {
   id: string;
   nombre: string;
   apellido: string;
   imageUrl: string | null;
-  city: string; // La ciudad AHORA SÍ está en la raíz para fácil acceso.
+  city: string; 
   doctorInfo: {
       specialty: string;
       consultationPrice: number;
@@ -53,7 +52,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
         nombre: data.nombre || '',
         apellido: data.apellido || '',
         imageUrl: data.imageUrl || `https://picsum.photos/seed/${doc.id}/100/100`,
-        // Poblamos el campo de ciudad en el nivel raíz para fácil acceso del cliente.
+        // CORRECCIÓN: La ciudad ahora se lee desde el único lugar correcto: doctorInfo.city
         city: data.doctorInfo?.city || 'Ciudad no especificada',
         doctorInfo: {
             specialty: data.doctorInfo?.specialty || 'Especialidad no especificada',
@@ -69,6 +68,7 @@ export async function getDoctorsBySpecialtyForClient(slug: SpecialtySlug): Promi
     };
   } catch (error) {
     console.error(`[Server Action] Error al obtener doctores para la especialidad '${slug}':`, error);
+    // Devuelve un array vacío en caso de error para no romper el cliente.
     return {
       specialtyName: null,
       doctors: [],
