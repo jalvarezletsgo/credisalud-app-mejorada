@@ -39,28 +39,33 @@ const DetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, lab
     </div>
 );
 
+type PaymentMethod = 'cash_usd' | 'cash_ves' | 'pago_movil' | 'zelle' | 'usdt' | 'international_transfer';
+
 const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: Appointment, onConfirm: (details: any) => void, onClose: () => void }) => {
-    const [paymentMethod, setPaymentMethod] = useState<'cash_usd' | 'cash_ves'>('cash_usd');
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_usd');
     const [exchangeRate, setExchangeRate] = useState<string>('');
     const [notes, setNotes] = useState<string>('');
 
     const handleSubmit = () => {
-        if (paymentMethod === 'cash_ves' && (!exchangeRate || parseFloat(exchangeRate) <= 0)) {
-            alert('Por favor, introduce una tasa de cambio válida.');
+        const requiresRate = ['cash_ves', 'pago_movil'].includes(paymentMethod);
+        if (requiresRate && (!exchangeRate || parseFloat(exchangeRate) <= 0)) {
+            alert('Por favor, introduce una tasa de cambio válida para este método de pago.');
             return;
         }
         onConfirm({
             paymentMethod,
-            exchangeRate: paymentMethod === 'cash_ves' ? parseFloat(exchangeRate) : null,
+            exchangeRate: requiresRate ? parseFloat(exchangeRate) : null,
             notes,
         });
     };
+    
+    const requiresExchangeRate = ['cash_ves', 'pago_movil'].includes(paymentMethod);
 
     return (
         <Dialog open={true} onOpenChange={onClose}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Procesar Pago en Clínica</DialogTitle>
+                    <DialogTitle>Procesar Pago</DialogTitle>
                     <DialogDescription>
                         Confirma los detalles del pago recibido para la cita de <strong>{appointment.patientName}</strong>.
                     </DialogDescription>
@@ -72,17 +77,21 @@ const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: 
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="payment-method">Método de Pago</Label>
-                        <Select value={paymentMethod} onValueChange={(value: 'cash_usd' | 'cash_ves') => setPaymentMethod(value)}>
+                        <Select value={paymentMethod} onValueChange={(value: PaymentMethod) => setPaymentMethod(value)}>
                             <SelectTrigger id="payment-method">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="cash_usd">Efectivo (USD)</SelectItem>
                                 <SelectItem value="cash_ves">Efectivo (Bolívares)</SelectItem>
+                                <SelectItem value="pago_movil">Pago Móvil (Bolívares)</SelectItem>
+                                <SelectItem value="zelle">Zelle</SelectItem>
+                                <SelectItem value="usdt">USDT</SelectItem>
+                                <SelectItem value="international_transfer">Transferencia Internacional</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
-                    {paymentMethod === 'cash_ves' && (
+                    {requiresExchangeRate && (
                         <div className="space-y-2">
                             <Label htmlFor="exchange-rate">Tasa de Cambio (Bs. por USD)</Label>
                             <Input 
@@ -98,7 +107,7 @@ const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: 
                         <Label htmlFor="payment-notes">Notas o Referencia (Opcional)</Label>
                         <Input 
                             id="payment-notes" 
-                            placeholder="Ej: Pago parcial, billete de..."
+                            placeholder="Ej: Pago parcial, Zelle de Juan Pérez..."
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                         />
@@ -318,7 +327,7 @@ export default function AppointmentRecordPage() {
 
     const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email;
     const appointmentDate = appointment.appointmentDate.toDate();
-    const canProcessPayment = appointment.status === 'clinic_payment_pending' || appointment.status === 'confirmada' || appointment.status === 'pre_completada';
+    const canProcessPayment = ['clinic_payment_pending', 'confirmada', 'pre_completada'].includes(appointment.status);
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
@@ -406,7 +415,7 @@ export default function AppointmentRecordPage() {
                         <CardContent className="flex flex-col space-y-2">
                              {canProcessPayment && (
                                 <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsProcessingPayment(true)}>
-                                    <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago en Clínica
+                                    <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago
                                 </Button>
                              )}
                             <Button className="w-full" onClick={handleCreateProposal}>
