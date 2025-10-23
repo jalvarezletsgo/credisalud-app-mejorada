@@ -82,7 +82,7 @@ export default function OperationsCenterPage() {
         console.error("Error en la suscripción de propuestas:", error);
     });
 
-    const qPayments = query(collectionGroup(db, 'payments'), where('status', '==', 'pending'));
+    const qPayments = query(collectionGroup(db, 'payments'), where('status', '==', 'pending'), orderBy('createdAt', 'desc'));
     const unsubscribePayments = onSnapshot(qPayments, async (snapshot) => {
         const paymentsData: PaymentWithContext[] = [];
         for (const paymentDoc of snapshot.docs) {
