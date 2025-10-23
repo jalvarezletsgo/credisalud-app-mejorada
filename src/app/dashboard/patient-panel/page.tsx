@@ -6,16 +6,17 @@ import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Walle
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
+import { getVitalExpressCreditLine } from '@/features/finance/services/financialService';
 
 // --- Tarjeta de Estadística Reutilizable (para la parte superior) ---
-const StatCard = ({ title, value, icon }: { title: string, value: string, icon: React.ReactNode }) => (
+const StatCard = ({ title, value, icon, action }: { title: string, value: string, icon: React.ReactNode, action?: React.ReactNode }) => (
     <Card className="h-full">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{title}</CardTitle>
             {icon}
         </CardHeader>
         <CardContent>
-            <div className="text-2xl font-bold">{value}</div>
+            {action ? action : <div className="text-2xl font-bold">{value}</div>}
         </CardContent>
     </Card>
 );
@@ -52,6 +53,7 @@ const capitalize = (s: string | undefined) => {
 export default function PatientPanelPage() {
     const { userProfile } = useAuth();
     const crediPulse = userProfile?.crediPulse ?? 0;
+    const vitalExpressLimit = getVitalExpressCreditLine(crediPulse);
 
     const actionButtons = [
         {
@@ -88,18 +90,22 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-             <div className="grid gap-6 md:grid-cols-3">
-                 <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
+             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
+                <StatCard title="Vital-Express" value={`$${vitalExpressLimit.toFixed(2)}`} icon={<Zap className="h-4 w-4 text-muted-foreground" />} />
                 <StatCard title="Tu Wallet" value="$0.00" icon={<Wallet className="h-4 w-4 text-muted-foreground" />} />
-                 <Card className="flex flex-col justify-center">
-                    <CardContent className="pt-6">
+                <StatCard 
+                    title="Asistencia 24/7"
+                    value=""
+                    icon={<MessageSquare className="h-4 w-4 text-muted-foreground" />}
+                    action={
                          <Button asChild className="w-full" variant="outline">
                              <a href="https://wa.me/584125345610" target="_blank" rel="noopener noreferrer">
-                                <MessageSquare className="mr-2 h-4 w-4"/> Asistencia 24/7
+                                Contactar ahora
                             </a>
                         </Button>
-                    </CardContent>
-                </Card>
+                    }
+                />
             </div>
 
             {/* --- NUEVO LAYOUT GRID --- */}
