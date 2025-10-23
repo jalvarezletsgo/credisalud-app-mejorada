@@ -1,7 +1,7 @@
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
-import type { AppointmentWithPatient } from '@/types'
+import type { AppointmentWithPatient, Proposal } from '@/types'
 import { Timestamp, doc, runTransaction, collection, addDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/config'
 import { format } from 'date-fns'
@@ -20,11 +20,20 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/components/ui/use-toast';
 import { useRouter } from 'next/navigation'
+import { calculateFinancials, calculateConsultationFees } from '@/features/finance/services/financialService'
 
 const capitalizeWords = (str: string | undefined): string => {
   if (!str) return 'N/A';
   return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
+
+const formatCurrency = (amount: number | undefined) => {
+    if (typeof amount !== 'number' || isNaN(amount)) {
+        return '$0.00';
+    }
+    return `$${amount.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 
 // Lógica de actualización de estado de cita y Credi-Pulso
 const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada' | 'paid_at_clinic', toast: (options: any) => void) => {
@@ -102,53 +111,23 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
   }
 };
 
-// La función para crear propuesta ahora recibe el router
 const handleCreateProposal = async (appointment: AppointmentWithPatient, toast: (options: any) => void, router: any) => {
     if (!appointment.id) {
          toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
          return;
     }
-    // Navegar directamente a la página de creación/edición, pasando el ID de la cita
     router.push(`/dashboard/admin/proposals/${appointment.id}`);
 };
 
-// Convertir 'columns' en una función que recibe props.
 export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
   const { toast } = useToast();
   const router = useRouter();
 
   return [
     {
-      id: 'select',
-      header: ({ table }) => (
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && 'indeterminate')
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
-    {
       accessorKey: 'patientName',
       header: 'Paciente',
       cell: ({ row }) => capitalizeWords(row.getValue('patientName')),
-    },
-    {
-      accessorKey: 'specialty',
-      header: 'Especialidad',
-      cell: ({ row }) => capitalizeWords(row.getValue('specialty')),
     },
     {
       accessorKey: 'doctorName',
@@ -163,7 +142,7 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
             variant="ghost"
             onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
           >
-            Fecha y Hora
+            Fecha Cita
             <ArrowUpDown className="ml-2 h-4 w-4" />
           </Button>
         )
@@ -172,22 +151,81 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
         const timestamp = row.getValue('appointmentDate') as Timestamp
         if (!timestamp || typeof timestamp.toDate !== 'function') return <div className="text-left text-muted-foreground">Fecha inválida</div>;
         const date = timestamp.toDate()
-        return <div className="text-left">{format(date, "d MMM yyyy, h:mm a", { locale: es })}</div>
+        return <div className="text-left">{format(date, "d MMM yyyy", { locale: es })}</div>
       },
     },
     {
+        accessorKey: 'consultationPrice',
+        header: 'Costo Consulta',
+        cell: ({ row }) => formatCurrency(row.original.consultationPrice),
+    },
+    {
+        id: 'doctorConsultationFee',
+        header: 'Pagar a Dr. (Consulta)',
+        cell: ({ row }) => {
+            const fees = calculateConsultationFees({ consultationPrice: row.original.consultationPrice || 0, referralType: 'direct' });
+            return formatCurrency(fees.doctorShare);
+        }
+    },
+    {
+        id: 'proposalBudget',
+        header: 'Presupuesto Tratamiento',
+        cell: ({ row }) => {
+            const proposal = row.original.proposal;
+            return formatCurrency(proposal?.appointmentBudgetAmount);
+        }
+    },
+    {
+        id: 'adminFee',
+        header: 'G. Admin (4%)',
+        cell: ({ row }) => {
+            const proposal = row.original.proposal;
+            if (!proposal) return '$0.00';
+            const financials = calculateFinancials({ doctorBudget: proposal.appointmentBudgetAmount });
+            return formatCurrency(financials.adminFee);
+        }
+    },
+    {
+        id: 'initialPayment',
+        header: 'Inicial Requerida',
+        cell: ({ row }) => {
+            const proposal = row.original.proposal;
+            if (!proposal) return '$0.00';
+            const financials = calculateFinancials({ 
+                doctorBudget: proposal.appointmentBudgetAmount, 
+                initialPercent: proposal.doctorMinimumUpfrontPercent,
+                crediPulse: 0, // Necesitaríamos el credipulso del paciente aquí
+            });
+            return formatCurrency(financials.initialPayment.finalAmount);
+        }
+    },
+    {
+        id: 'amountToFinance',
+        header: 'Monto a Financiar',
+        cell: ({ row }) => {
+            const proposal = row.original.proposal;
+            if (!proposal) return '$0.00';
+            const financials = calculateFinancials({ 
+                doctorBudget: proposal.appointmentBudgetAmount, 
+                initialPercent: proposal.doctorMinimumUpfrontPercent,
+                crediPulse: 0,
+            });
+            return formatCurrency(financials.amountToFinance);
+        }
+    },
+    {
       accessorKey: 'status',
-      header: 'Estado',
+      header: 'Estado Cita',
       cell: ({ row }) => {
         const status = row.getValue('status') as string;
         
         const statusConfig: { [key: string]: { text: string; classes: string; icon: React.FC<{className: string}> } } = {
           programada: { text: 'Programada', classes: 'bg-blue-100 text-blue-800', icon: CalendarClock },
           confirmada: { text: 'Confirmada', classes: 'bg-green-100 text-green-800', icon: CheckCircle },
-          pre_completada: { text: 'Pre-Completada', classes: 'bg-yellow-100 text-yellow-800', icon: Eye }, // NUEVO ESTADO
+          pre_completada: { text: 'Pre-Completada', classes: 'bg-yellow-100 text-yellow-800', icon: Eye },
           completada: { text: 'Completada', classes: 'bg-purple-100 text-purple-800', icon: CheckSquare },
           cancelada: { text: 'Cancelada', classes: 'bg-red-100 text-red-800', icon: XCircle },
-          inasistencia_confirmada: { text: 'Inasistencia', classes: 'bg-red-200 text-red-900', icon: XCircle }, // NUEVO ESTADO
+          inasistencia_confirmada: { text: 'Inasistencia', classes: 'bg-red-200 text-red-900', icon: XCircle },
           clinic_payment_pending: { text: 'Pend. Pago', classes: 'bg-orange-100 text-orange-800', icon: DollarSign },
         };
         
@@ -224,35 +262,6 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
               <DropdownMenuItem onClick={() => handleCreateProposal(appointment, toast, router)}>
                 <FileText className="mr-2 h-4 w-4" />
                 Crear/Ver Presupuesto
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => handleUpdateStatus(appointment, 'confirmada', toast)}
-                disabled={appointment.status === 'confirmada' || appointment.status === 'completada'}
-              >
-                <RotateCcw className="mr-2 h-4 w-4" />
-                {appointment.status === 'cancelada' ? 'Re-Activar Cita' : 'Confirmar Cita'}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleUpdateStatus(appointment, 'completada', toast)}
-                disabled={appointment.status !== 'confirmada'}
-              >
-                <CheckSquare className="mr-2 h-4 w-4" />
-                Marcar como Completada
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleUpdateStatus(appointment, 'cancelada', toast)}
-                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                disabled={['cancelada', 'completada', 'inasistencia_confirmada'].includes(appointment.status)}
-              >
-                <XCircle className="mr-2 h-4 w-4" />
-                Cancelar Cita
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(appointment.patientEmail)}
-              >
-                Copiar Email Paciente
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

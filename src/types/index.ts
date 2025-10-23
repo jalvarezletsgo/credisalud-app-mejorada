@@ -154,12 +154,13 @@ export interface Proposal {
 
 
 /**
- * Extiende la interfaz de Cita para incluir datos del paciente.
+ * Extiende la interfaz de Cita para incluir datos del paciente y su propuesta.
  */
 export interface AppointmentWithPatient extends Appointment {
   patientName: string;
   patientEmail: string;
   patientId: string;
+  proposal?: Proposal; // Propuesta puede ser opcional
 }
 
 /**
