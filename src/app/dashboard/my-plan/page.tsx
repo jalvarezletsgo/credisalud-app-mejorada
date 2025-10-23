@@ -4,8 +4,8 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, FileText, Scroll, MessageSquareQuote } from 'lucide-react';
-import { useEffect, useState, UIEvent, ChangeEvent } from 'react';
+import { Loader2, FileText, Scroll, MessageSquareQuote, Download, Mail } from 'lucide-react';
+import { useEffect, useState, UIEvent } from 'react';
 import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Proposal, Payment } from '@/types';
@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { calculateFinancials } from '@/features/finance/services/financialService';
 import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
-
+import html2pdf from 'html2pdf.js';
 
 const getStepFromProposal = (proposal: Proposal | null): number => {
     if (!proposal) return 1;
@@ -37,10 +37,10 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
     });
 
     return (
-        <div id="contract-to-print" className="prose prose-sm max-w-none text-gray-700">
-            <header className="flex justify-between items-center mb-8 not-prose"> 
+        <div id="contract-to-print" className="prose prose-sm max-w-none text-gray-700 bg-white p-8">
+            <header className="not-prose mb-8 flex items-center justify-between">
                 <div className="w-1/4">
-                     <Image src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="Logo CrediSalud" width={140} height={45} />
+                    <Image src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="Logo CrediSalud" width={140} height={45} />
                 </div>
                 <div className="w-1/2 text-center">
                     <p className="font-bold italic text-sm">Salud a tu alcance</p>
@@ -171,6 +171,29 @@ export default function MyPlanPage() {
     const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
     if (scrollTop + clientHeight >= scrollHeight - 20) setScrolledToEnd(true);
   };
+  
+  const handleDownloadPdf = () => {
+      const element = document.getElementById('contract-to-print');
+      if (!element) return;
+      
+      const opt = {
+        margin:       0.5,
+        filename:     `contrato-credisalud-${proposal?.patientName.replace(/\s+/g, '-')}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true },
+        jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+      };
+      
+      html2pdf().from(element).set(opt).save();
+  };
+
+  const handleSendEmail = () => {
+      if (!userProfile?.email) return;
+      const subject = "Copia de tu Contrato de Adhesión - CrediSalud";
+      const body = "Hola,\n\nAdjunto una copia de tu contrato de adhesión con CrediSalud.\n\n(Próximamente el PDF se adjuntará aquí automáticamente).";
+      window.location.href = `mailto:${userProfile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
 
   if (loading || authLoading) return <div className="flex justify-center items-center h-full p-10"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
@@ -230,10 +253,14 @@ export default function MyPlanPage() {
         <Card>
             <CardHeader>
                 <CardTitle>Paso 1 de 2: Formalización del Contrato</CardTitle>
-                <CardDescription>Lee los términos y condiciones de tu plan.</CardDescription>
+                <CardDescription>Lee los términos y condiciones de tu plan. Puedes descargarlo o enviarlo a tu correo.</CardDescription>
             </CardHeader>
             <CardContent>
-                <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md p-6 bg-gray-50">
+                <div className="flex gap-2 mb-4">
+                    <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4" /> Descargar PDF</Button>
+                    <Button variant="outline" onClick={handleSendEmail}><Mail className="mr-2 h-4 w-4" /> Enviar a mi Correo</Button>
+                </div>
+                <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md bg-gray-50">
                     {userProfile && <ContractContent proposal={proposal} patientName={`${userProfile.nombre} ${userProfile.apellido}`} />}
                 </div>
                 {!scrolledToEnd && (
