@@ -42,12 +42,9 @@ function generateScheduleForDoctor(doctor: DoctorProfile): DailySchedule[] {
   const today = startOfDay(new Date());
   const schedule: DailySchedule[] = [];
 
-  // *** LA CORRECCIÓN CRÍTICA ESTÁ AQUÍ ***
-  // Leemos los datos directamente desde `doctor.doctorInfo`, que es la estructura correcta
-  // que nos llega desde la base de datos.
-  const consultationDays: readonly DayOfWeek[] = (doctor as any).doctorInfo?.consultationDays || [];
-  const startHour = (doctor as any).doctorInfo?.consultationStartHour || 8;
-  const endHour = (doctor as any).doctorInfo?.consultationEndHour || 17;
+  const consultationDays: readonly DayOfWeek[] = doctor.doctorInfo?.consultationDays || [];
+  const startHour = doctor.doctorInfo?.consultationStartHour || 8;
+  const endHour = doctor.doctorInfo?.consultationEndHour || 17;
 
   const availableDayIndexes = consultationDays.map(day => dayNameToIndex[day]);
   
@@ -59,7 +56,6 @@ function generateScheduleForDoctor(doctor: DoctorProfile): DailySchedule[] {
 
     if (availableDayIndexes.includes(dayIndex)) {
       for (let hour = startHour; hour < endHour; hour++) {
-        // En un futuro, aquí se consultaría la colección de citas para marcar horarios como no disponibles.
         const isAvailable = true; 
         dailySchedule.slots.push({
           time: add(date, { hours: hour }),
@@ -81,7 +77,9 @@ function generateScheduleForDoctor(doctor: DoctorProfile): DailySchedule[] {
  * @param doctor El objeto del perfil del doctor.
  * @returns Una promesa que resuelve a la agenda completa del doctor.
  */
-export async function getScheduleForDoctor(doctor: DoctorProfile): Promise<DoctorSchedule> {
+export async function getScheduleForDoctor(doctor: DoctorProfile): Promise<DoctorSchedule | null> {
+  if (!doctor) return null;
+
   const schedule = generateScheduleForDoctor(doctor);
   return { doctor, schedule };
 }

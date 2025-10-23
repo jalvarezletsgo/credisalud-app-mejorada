@@ -8,7 +8,7 @@ import { db } from '@/lib/firebase/config';
 
 // Services and Types for real data fetching
 import { getAllSpecialties, Specialty, SpecialtySlug } from '@/features/specialties/services/specialtyService';
-import type { UserProfile } from '@/types';
+import type { UserProfile, DayOfWeek } from '@/types';
 
 // La información del doctor que se expone al cliente es un subconjunto seguro.
 export interface DoctorProfileForClient {
@@ -21,8 +21,12 @@ export interface DoctorProfileForClient {
       specialty: string;
       consultationPrice: number;
       clinicAddress?: string;
+      consultationDays: readonly DayOfWeek[];
+      consultationStartHour: number; // AÑADIDO
+      consultationEndHour: number;   // AÑADIDO
   };
 }
+
 
 interface SpecialistSelectorProps {
   onSelectionChange: (selection: { specialtyId: string | null; cityId: string | null; consultationType: string | null }) => void;
@@ -73,7 +77,6 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
         return;
     }
     
-    // CONSTRUIR LA CONSULTA DIRECTA A FIRESTORE
     const q = query(
       collection(db, 'profiles'),
       where('role', '==', 'doctor'),
@@ -81,10 +84,8 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       where('doctorInfo.specialtySlug', '==', specialtySlug)
     );
 
-    // USAR onSnapshot para escuchar los cambios
     const unsubscribe = onSnapshot(q, (snapshot) => {
       if (snapshot.empty) {
-        console.warn(`[CLIENT] No doctors found for specialty slug: ${specialtySlug}`);
         setAvailableCities([]);
       } else {
         const citySet = new Set<string>();
@@ -102,7 +103,6 @@ export const SpecialistSelector = ({ onSelectionChange }: SpecialistSelectorProp
       setIsLoadingCities(false);
     });
 
-    // Limpiar el listener cuando el componente se desmonte o la especialidad cambie
     return () => unsubscribe();
   }, []);
 

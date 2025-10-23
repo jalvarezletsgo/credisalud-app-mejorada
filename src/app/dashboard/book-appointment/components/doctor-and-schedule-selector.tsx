@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DayPicker, type Matcher } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { es } from 'date-fns/locale';
@@ -29,7 +29,9 @@ export interface DoctorProfileForClient {
       specialty: string;
       consultationPrice: number;
       clinicAddress?: string;
-      consultationDays?: readonly DayOfWeek[];
+      consultationDays: readonly DayOfWeek[];
+      consultationStartHour: number;
+      consultationEndHour: number;
   };
 }
 
@@ -84,6 +86,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
                     consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
                     clinicAddress: data.doctorInfo?.clinicAddress || 'N/A',
                     consultationDays: data.doctorInfo?.consultationDays || [],
+                    consultationStartHour: Number(data.doctorInfo?.consultationStartHour) || 8,
+                    consultationEndHour: Number(data.doctorInfo?.consultationEndHour) || 17,
                 },
             };
         });
@@ -114,7 +118,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     onScheduleSelect(null);
     try {
       setIsLoadingSchedule(true);
-      const scheduleData = await getScheduleForDoctor(doctor as any);
+      const scheduleData = await getScheduleForDoctor(doctor);
       setDoctorSchedule(scheduleData?.schedule || []);
     } catch (error) {
       console.error("Failed to fetch schedule:", error);
@@ -155,8 +159,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
   const workingDaysIndexes = selectedDoctor?.doctorInfo.consultationDays?.map(day => dayNameToIndex[day]) || [];
 
   const disabledDays: Matcher[] = [
-    { before: new Date() }, // Días pasados
-    { dayOfWeek: [0, 1, 2, 3, 4, 5, 6].filter(dayIndex => !workingDaysIndexes.includes(dayIndex)) } // Días no laborables
+    { before: new Date() },
+    { dayOfWeek: [0, 1, 2, 3, 4, 5, 6].filter(dayIndex => !workingDaysIndexes.includes(dayIndex)) }
   ];
 
 
