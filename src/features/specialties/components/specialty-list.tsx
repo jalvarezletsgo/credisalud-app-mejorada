@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -33,8 +34,6 @@ export function SpecialtyList() {
     fetchSpecialties();
   }, []); // El array vacío asegura que se ejecute solo una vez al montar el componente
 
-  // --- Renderizado Condicional ---
-
   if (isLoading) {
     return <SpecialtyListSkeleton />;
   }
@@ -50,19 +49,23 @@ export function SpecialtyList() {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
       {specialties.map((specialty) => {
+        // Lógica de imagen actualizada
         const imageSlug = specialty.slug === 'cirugia-plastica' ? 'cirugias-plasticas' : specialty.slug;
+        const imageUrl = specialty.imageUrl || `/img/services/${imageSlug}.jpg`;
 
         return (
           <Link href={`/dashboard/book-appointment`} key={specialty.slug}>
             <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
               <div className="relative h-40 w-full">
                 <Image
-                  src={`/img/services/${imageSlug}.jpg`}
+                  src={imageUrl}
                   alt={specialty.name}
                   fill
                   sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
                   style={{ objectFit: 'cover' }}
                   className="transition-transform duration-300 group-hover:scale-110"
+                  // Añadimos onError como fallback por si una URL falla
+                  onError={(e) => { (e.target as HTMLImageElement).src = '/img/services/fallback.jpg'; }}
                 />
                 <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-10 transition-all duration-300"></div>
               </div>

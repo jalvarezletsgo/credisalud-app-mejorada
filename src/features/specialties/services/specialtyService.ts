@@ -12,31 +12,44 @@ export type SpecialtySlug = string;
 export interface Specialty {
   slug: SpecialtySlug;
   name: string;
+  imageUrl?: string; // NUEVO: Campo opcional para la URL de la imagen
 }
 
 // --- FUENTE ÚNICA DE VERDAD ---
 // Esta es nuestra lista maestra. El sistema se asegurará de que Firestore refleje esto.
-const masterSpecialtiesList: Record<SpecialtySlug, string> = {
-  'cirugia-plastica': 'Cirugía Plástica',
-  'tratamientos-esteticos': 'Tratamientos Estéticos',
-  'odontologia': 'Odontología',
-  'oftalmologia': 'Oftalmología',
-  'otorrinolaringologia': 'Otorrinolaringología',
-  'quirofanos': 'Quirófanos',
-  'urologia': 'Urología',
-  'traumatologia': 'Traumatología',
-  'ginecologia': 'Ginecología',
-  'cardiologia': 'Cardiología',
-  'pediatria': 'Pediatría',
-  'farmacia': 'Farmacia',
-  'laboratorio': 'Laboratorio',
-  'prueba-de-esfuerzo': 'Prueba de Esfuerzo',
-  'medicina-general': 'Medicina General',
-  'neurologia': 'Neurología',
+const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
+  { name: 'Cirugía Plástica' },
+  { name: 'Tratamientos Estéticos' },
+  { name: 'Odontología' },
+  { name: 'Oftalmología' },
+  { name: 'Otorrinolaringología' },
+  { name: 'Quirófanos' },
+  { name: 'Urología' },
+  { name: 'Traumatología' },
+  { name: 'Ginecología' },
+  { name: 'Cardiología' },
+  { name: 'Pediatría' },
+  { name: 'Farmacia' },
+  { name: 'Laboratorio' },
+  { name: 'Prueba de Esfuerzo' },
+  { 
+    name: 'Medicina General', 
+    imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGmg.PNG?alt=media&token=4102b292-0374-4f4f-b16f-1594d99db225' 
+  },
+  { name: 'Neurología' },
+];
+
+const generateSlug = (name: string): string => {
+    return name.toLowerCase()
+        .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i').replace(/ó/g, 'o').replace(/ú/g, 'u')
+        .replace(/ñ/g, 'n')
+        .replace(/\s+/g, '-')
+        .replace(/[^\w\-]+/g, '');
 };
 
+
 /**
- * Obtiene una lista de todas las especialidades médicas disponibles desde Firestore.
+ * Obtiene una lista de todas las especialidades médicas disponibles desde la "base de datos".
  * Si la colección en Firestore está incompleta, la puebla con los datos de `masterSpecialtiesList`.
  * @returns Una promesa que resuelve a un array de objetos Specialty.
  */
@@ -46,33 +59,35 @@ export async function getAllSpecialties(): Promise<Specialty[]> {
     const snapshot = await getDocs(specialtiesCollection);
 
     const existingSlugs = new Set(snapshot.docs.map(doc => doc.id));
-    const missingSpecialties = Object.keys(masterSpecialtiesList).filter(slug => !existingSlugs.has(slug));
+    
+    // Convertir lista maestra a un formato con slugs para comparación
+    const masterWithSlugs = masterSpecialtiesList.map(s => ({ ...s, slug: generateSlug(s.name) }));
+
+    const missingSpecialties = masterWithSlugs.filter(s => !existingSlugs.has(s.slug));
 
     // Si faltan especialidades, las creamos en un batch.
     if (missingSpecialties.length > 0) {
       console.warn(`Detectadas ${missingSpecialties.length} especialidades faltantes. Poblando Firestore...`);
       const batch = writeBatch(db);
-      missingSpecialties.forEach(slug => {
-        const specialtyRef = doc(db, "specialties", slug);
-        batch.set(specialtyRef, { name: masterSpecialtiesList[slug] });
+      missingSpecialties.forEach(specialty => {
+        const specialtyRef = doc(db, "specialties", specialty.slug);
+        batch.set(specialtyRef, { name: specialty.name, imageUrl: specialty.imageUrl || null });
       });
       await batch.commit();
       console.log("¡Especialidades pobladas con éxito!");
     }
-
+    
     // Leemos la lista completa y actualizada desde la fuente maestra.
-    return (Object.keys(masterSpecialtiesList) as SpecialtySlug[]).map(slug => ({
-      slug,
-      name: masterSpecialtiesList[slug],
-    })).sort((a, b) => a.name.localeCompare(b.name)); // Devolver ordenado alfabéticamente
+    return masterWithSlugs
+        .map(s => ({ slug: s.slug, name: s.name, imageUrl: s.imageUrl }))
+        .sort((a, b) => a.name.localeCompare(b.name)); // Devolver ordenado alfabéticamente
 
   } catch (error) {
     console.error("Error crítico al obtener/poblar las especialidades de Firestore:", error);
     // Como fallback, usamos la lista maestra para no romper la UI.
-    return (Object.keys(masterSpecialtiesList) as SpecialtySlug[]).map(slug => ({
-      slug,
-      name: masterSpecialtiesList[slug],
-    })).sort((a, b) => a.name.localeCompare(b.name));
+    return masterSpecialtiesList
+        .map(s => ({ slug: generateSlug(s.name), name: s.name, imageUrl: s.imageUrl }))
+        .sort((a, b) => a.name.localeCompare(b.name));
   }
 }
 
@@ -83,6 +98,6 @@ export async function getAllSpecialties(): Promise<Specialty[]> {
  * @returns El nombre de la especialidad o `null` si no se encuentra.
  */
 export function getSpecialtyBySlug(slug: SpecialtySlug): string | null {
-  // Búsqueda directa en el objeto local. Es instantánea y no puede fallar.
-  return masterSpecialtiesList[slug] || null;
+  const specialty = masterSpecialtiesList.find(s => generateSlug(s.name) === slug);
+  return specialty ? specialty.name : null;
 }
