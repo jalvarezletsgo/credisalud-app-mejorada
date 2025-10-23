@@ -8,7 +8,7 @@ import type { Appointment, UserProfile } from '@/types';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { sendFeedbackRequestEmail, sendAppointmentConfirmationEmail } from '@/app/dashboard/admin/user-management/actions';
+import { sendFeedbackRequestEmail, sendAppointmentConfirmationEmail, syncGoogleCalendarEvent } from '@/app/dashboard/admin/user-management/actions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -170,10 +170,7 @@ export default function AppointmentRecordPage() {
                 let pulseChange = 0;
 
                 if (newStatus === 'cancelada' && appointment.status === 'pre_completada') {
-                    pulseChange = -30; // Revierte los puntos ganados por "asistir"
-                } else if (newStatus === 'completada' && appointment.status === 'pre_completada') {
-                    // Si ya se dieron +30 por "pre_completada", no se dan más.
-                    // Podríamos añadir puntos por valoración aquí si fuera el caso.
+                    pulseChange = -30;
                 }
                 
                 transaction.update(appointmentRef, { status: newStatus, finalizedBy: 'credisalud', finalizedAt: Timestamp.now() });
@@ -196,22 +193,30 @@ export default function AppointmentRecordPage() {
 
     const handleSyncCalendar = async () => {
         if (!appointment?.id || !appointment?.appointmentDate) {
-            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede sincronizar sin un ID de cita y una fecha." });
+            toast({ variant: 'destructive', title: "Datos incompletos" });
             return;
         }
         setIsSyncing(true);
-        // La acción de servidor para Google Calendar no existe, así que simularemos éxito por ahora.
-        await new Promise(res => setTimeout(res, 1000));
-        toast({ title: "Sincronización Exitosa (Simulada)" });
-        // fetchData(); // No es necesario si no hay cambios reales
+        const result = await syncGoogleCalendarEvent({
+            id: appointment.id,
+            patientName: appointment.patientName,
+            doctorName: appointment.doctorName,
+            specialty: appointment.specialty,
+            appointmentDate: appointment.appointmentDate,
+            googleEventId: appointment.googleEventId,
+        });
+
+        if (result.success) {
+            toast({ title: "Sincronización Exitosa", description: "La cita se actualizó en Google Calendar." });
+            await fetchData();
+        } else {
+            toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error });
+        }
         setIsSyncing(false);
     };
 
      const handleSendFeedback = async () => {
-        if (!appointment || !patient) {
-             toast({ variant: 'destructive', title: 'Error', description: 'No hay datos de cita o paciente.' });
-             return;
-        }
+        if (!appointment || !patient) return;
         setIsSendingFeedback(true);
         try {
             const result = await sendFeedbackRequestEmail({
@@ -222,7 +227,7 @@ export default function AppointmentRecordPage() {
                 patientId: patient.uid,
             });
             if (result.success) {
-                toast({ title: 'Correo de Feedback Enviado', description: `Se ha enviado la solicitud de valoración a ${patient.email}.` });
+                toast({ title: 'Correo de Feedback Enviado', description: `Se ha enviado la solicitud a ${patient.email}.` });
             } else {
                 throw new Error(result.error || 'Error desconocido');
             }
@@ -234,10 +239,7 @@ export default function AppointmentRecordPage() {
     };
     
     const handleSendReminder = async () => {
-        if (!appointment || !patient) {
-             toast({ variant: 'destructive', title: 'Error', description: 'No hay datos de cita o paciente para enviar el recordatorio.' });
-             return;
-        }
+        if (!appointment || !patient) return;
         setIsSendingReminder(true);
         try {
             const result = await sendAppointmentConfirmationEmail({
@@ -246,13 +248,12 @@ export default function AppointmentRecordPage() {
                 doctorName: appointment.doctorName,
                 specialty: appointment.specialty,
                 appointmentDate: appointment.appointmentDate.toDate(),
-                consultationType: appointment.consultationType,
                 clinicAddress: appointment.clinicAddress,
             });
             if (result.success) {
-                toast({ title: 'Recordatorio Enviado', description: `Se ha reenviado la confirmación de la cita a ${patient.email}.` });
+                toast({ title: 'Recordatorio Enviado', description: `Se ha reenviado la confirmación a ${patient.email}.` });
             } else {
-                throw new Error(result.error || 'Error desconocido al enviar correo.');
+                throw new Error(result.error || 'Error desconocido.');
             }
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error al Enviar Recordatorio', description: error.message });
@@ -260,7 +261,6 @@ export default function AppointmentRecordPage() {
             setIsSendingReminder(false);
         }
     };
-
 
     const handleDeleteAppointment = async () => {
         if (!appointment) return;
@@ -330,7 +330,6 @@ export default function AppointmentRecordPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Columna principal de información */}
                 <div className="lg:col-span-2 space-y-6">
                     <Card>
                         <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
@@ -365,9 +364,7 @@ export default function AppointmentRecordPage() {
                     )}
 
                     <Card>
-                        <CardHeader>
-                            <CardTitle>Feedback del Paciente</CardTitle>
-                        </CardHeader>
+                        <CardHeader><CardTitle>Feedback del Paciente</CardTitle></CardHeader>
                         <CardContent>
                             {appointment.feedbackAttended || typeof appointment.feedbackRating === 'number' || appointment.feedbackComment ? (
                                 <div className="space-y-4">
@@ -400,7 +397,6 @@ export default function AppointmentRecordPage() {
                     </Card>
                 </div>
                 
-                {/* Columna de Acciones */}
                 <div className="lg:col-span-1 space-y-4">
                     <Card>
                         <CardHeader><CardTitle>Acciones</CardTitle></CardHeader>
@@ -419,7 +415,11 @@ export default function AppointmentRecordPage() {
                             </Button>
                             <Button variant="outline" className="w-full" onClick={handleSendFeedback} disabled={isSendingFeedback}>
                                 <Send className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />
-                                {isSendingFeedback ? 'Enviando...' : 'Enviar Solicitud de Feedback'}
+                                {isSendingFeedback ? 'Enviando...' : 'Solicitar Feedback'}
+                            </Button>
+                            <Button variant="outline" className="w-full" onClick={handleSyncCalendar} disabled={isSyncing}>
+                                <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                                {isSyncing ? 'Sincronizando...' : (appointment.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
                             </Button>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
