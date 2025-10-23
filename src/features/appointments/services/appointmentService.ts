@@ -45,14 +45,14 @@ export async function createAppointment(data: NewAppointmentData): Promise<strin
     createdAt: serverTimestamp(),
     doctorName: `${doctor.nombre} ${doctor.apellido}`,
     doctorId: doctor.id,
-    clinicAddress: doctor.doctorInfo?.clinicAddress || 'Dirección no especificada', // <<--- CORRECCIÓN AQUÍ
+    clinicAddress: doctor.doctorInfo?.clinicAddress || 'Dirección no especificada',
     patientEmail: patient.email,
     patientName: patientFullName,
     patientUid: patient.uid,
     patientPhone: patient.telefono || '',
     selectedCity: cityId,
     specialty: doctor.doctorInfo.specialty,
-    specialtySlug: specialtyId,
+    specialtySlug: specialtyId, // <-- CORRECCIÓN: Aseguramos que el slug siempre se guarde.
     status: status,
     paymentConfirmationNumber: paymentReference || null,
     paymentImageUrl: null,

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -129,7 +130,7 @@ export default function ProposalEditPage() {
     try {
       const proposalRef = doc(db, 'proposals', proposal.id);
       
-      const dataToSave: Omit<Proposal, 'id'> = {
+      const dataToSave: Partial<Proposal> = {
         ...proposal,
         status: andSend ? 'sent' : proposal.status,
         appointmentBudgetAmount: proposal.appointmentBudgetAmount || 0,
@@ -137,9 +138,11 @@ export default function ProposalEditPage() {
         doctorSuggestedMonths: proposal.doctorSuggestedMonths || 0,
         treatmentDescription: proposal.treatmentDescription || '',
         ccEmail: proposal.ccEmail || '',
+        specialty: proposal.specialty || '', // <-- CORRECCIÓN: Valor por defecto
+        doctorName: proposal.doctorName || '', // <-- CORRECCIÓN: Valor por defecto
       };
-      // Excluimos `id` porque ya está en la referencia del doc
-      delete (dataToSave as any).id;
+      
+      delete dataToSave.id;
 
       await setDoc(proposalRef, dataToSave, { merge: true });
 
@@ -178,7 +181,9 @@ export default function ProposalEditPage() {
 
       toast({ title: toastTitle, description: toastDescription });
       setIsNewProposal(false); // Después de guardar, ya no es "nueva"
-      router.push(`/dashboard/admin/proposals/${proposal.id}`); // Opcional: asegurarse que la URL refleje el ID de la propuesta
+      if (isNewProposal) {
+          router.replace(`/dashboard/admin/proposals/${proposal.id}`); // Reemplaza la URL si era una nueva propuesta
+      }
 
     } catch (err) {
       console.error("Error en la operación:", err);
