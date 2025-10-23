@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet, Gift } from "lucide-react";
+import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet, Gift, Zap } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
@@ -77,13 +77,19 @@ export default function PatientPanelPage() {
             description: "Obtén recompensas.",
             icon: <Gift className="h-5 w-5" />,
             href: "/dashboard/refer"
+        },
+        {
+            title: "Vital-Express",
+            description: "Crédito para emergencias.",
+            icon: <Zap className="h-5 w-5" />,
+            href: "/dashboard/vital-express"
         }
     ];
 
     return (
         <div className="space-y-8">
              <div className="grid gap-6 md:grid-cols-3">
-                <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
+                 <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
                 <StatCard title="Tu Wallet" value="$0.00" icon={<Wallet className="h-4 w-4 text-muted-foreground" />} />
                  <Card className="flex flex-col justify-center">
                     <CardContent className="pt-6">
