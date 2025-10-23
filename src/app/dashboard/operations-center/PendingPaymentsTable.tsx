@@ -12,7 +12,7 @@ import { doc, writeBatch, getDoc, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/components/ui/use-toast';
 import type { PaymentWithContext, Proposal, UserProfile } from '@/types';
-import { sendPaymentVerifiedEmail } from '../../admin/user-management/actions';
+import { sendPaymentVerifiedEmail } from '@/app/dashboard/admin/user-management/actions';
 
 interface PendingPaymentsTableProps {
     payments: PaymentWithContext[];
