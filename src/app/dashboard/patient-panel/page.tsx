@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, MessageSquare, HeartPulse, Wallet } from "lucide-react";
+import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
@@ -40,9 +40,14 @@ const ActionCard = ({ title, description, icon, href, external = false }: { titl
     </Card>
 );
 
-// --- Cintillo de CrediPulso ---
-const CrediPulseBanner = () => {
+const capitalize = (s: string | undefined) => {
+  if (!s) return "";
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+};
+
+export default function PatientPanelPage() {
     const { userProfile } = useAuth();
+    const userName = capitalize(userProfile?.nombre) || 'Usuario';
     const crediPulse = userProfile?.crediPulse ?? 0;
 
     let level = { name: "Nuevo Amigo", emoji: "" };
@@ -54,33 +59,6 @@ const CrediPulseBanner = () => {
         level = { name: "Miembro Confiable", emoji: "" };
     }
 
-    return (
-        <Card className="bg-gradient-to-r from-primary/90 to-primary text-primary-foreground">
-            <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-center text-center sm:text-left">
-                <div className="flex items-center gap-3">
-                    <HeartPulse className="h-8 w-8" />
-                    <div>
-                        <p className="text-sm opacity-90">Tu Credi-Pulso</p>
-                        <p className="text-2xl font-bold">{crediPulse} pts</p>
-                    </div>
-                </div>
-                <div className="mt-2 sm:mt-0">
-                    <p className="text-sm opacity-90">Nivel Actual</p>
-                    <p className="text-lg font-semibold">{level.name}</p>
-                </div>
-            </CardContent>
-        </Card>
-    );
-};
-
-const capitalize = (s: string | undefined) => {
-  if (!s) return "";
-  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-};
-
-export default function PatientPanelPage() {
-    const { userProfile } = useAuth();
-    const userName = capitalize(userProfile?.nombre) || 'Usuario';
 
     // TODO: La lógica para determinar el 'currentStep' será más compleja
     // y se basará en el estado de las citas y propuestas del usuario.
@@ -104,12 +82,25 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
                 <div className="flex-grow">
                     <h1 className="text-2xl md:text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
                     <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
                 </div>
-                <Card className="w-full sm:w-auto">
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Mi Credi-Pulso</CardTitle>
+                        <HeartPulse className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{crediPulse} pts</div>
+                        <p className="text-xs text-muted-foreground">Nivel: {level.name}</p>
+                    </CardContent>
+                </Card>
+                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Tu Wallet</CardTitle>
                         <Wallet className="h-4 w-4 text-muted-foreground" />
@@ -120,8 +111,6 @@ export default function PatientPanelPage() {
                     </CardContent>
                 </Card>
             </div>
-
-            <CrediPulseBanner />
 
             {/* PANEL DE PROGRESO CENTRAL */}
             <JourneyStepper currentStep={currentStep} />
