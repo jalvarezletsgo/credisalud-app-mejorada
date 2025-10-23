@@ -19,7 +19,7 @@ export interface Specialty {
 // Esta es nuestra lista maestra. El sistema se asegurará de que Firestore refleje esto.
 const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
   { name: 'Cirugía Plástica' },
-  { name: 'Tratamientos Estéticos' },
+  { name: 'Farmacia' },
   { name: 'Odontología' },
   { name: 'Oftalmología' },
   { 
@@ -32,7 +32,7 @@ const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
   { name: 'Ginecología' },
   { name: 'Cardiología' },
   { name: 'Pediatría' },
-  { name: 'Farmacia' },
+  { name: 'Tratamientos Estéticos' },
   { name: 'Laboratorio' },
   { name: 'Prueba de Esfuerzo' },
   { 
