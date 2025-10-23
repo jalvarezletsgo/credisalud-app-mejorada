@@ -1,4 +1,3 @@
-
 'use server';
 
 import { Timestamp, doc, updateDoc, getDoc, setDoc } from 'firebase/firestore';
@@ -263,5 +262,3 @@ export async function ensureAdminRole(userId: string) {
         return { success: false, error: `Fallo al asegurar el rol de admin. Detalle: ${error.message}` };
     }
 }
-
-    

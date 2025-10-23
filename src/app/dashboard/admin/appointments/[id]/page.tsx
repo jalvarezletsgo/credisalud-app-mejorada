@@ -8,11 +8,11 @@ import type { Appointment, UserProfile } from '@/types';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { syncGoogleCalendarEvent } from '@/app/dashboard/admin/user-management/actions';
+import { syncGoogleCalendarEvent, sendFeedbackRequestEmail } from '@/app/dashboard/admin/user-management/actions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, User, Mail, Phone, Briefcase, Hash, MapPin, Calendar, Clock, DollarSign, Star, MessageSquareQuote, CheckSquare, XCircle, RotateCcw, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Loader2, User, Mail, Phone, Briefcase, Hash, MapPin, Calendar, Clock, DollarSign, Star, MessageSquareQuote, CheckSquare, XCircle, RotateCcw, FileText, RefreshCw, Trash2, Send } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -121,6 +121,7 @@ export default function AppointmentRecordPage() {
     const [patient, setPatient] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isSendingFeedback, setIsSendingFeedback] = useState(false);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     const fetchData = useMemo(() => async () => {
@@ -204,6 +205,33 @@ export default function AppointmentRecordPage() {
         }
         setIsSyncing(false);
     };
+
+     const handleSendFeedback = async () => {
+        if (!appointment || !patient) {
+             toast({ variant: 'destructive', title: 'Error', description: 'No hay datos de cita o paciente.' });
+             return;
+        }
+        setIsSendingFeedback(true);
+        try {
+            const result = await sendFeedbackRequestEmail({
+                patientEmail: patient.email,
+                patientName: `${patient.nombre} ${patient.apellido}`,
+                doctorName: appointment.doctorName,
+                appointmentId: appointment.id,
+                patientId: patient.uid,
+            });
+            if (result.success) {
+                toast({ title: 'Correo de Feedback Enviado', description: `Se ha enviado la solicitud de valoración a ${patient.email}.` });
+            } else {
+                throw new Error(result.error || 'Error desconocido');
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error al Enviar Correo', description: error.message });
+        } finally {
+            setIsSendingFeedback(false);
+        }
+    };
+
 
     const handleDeleteAppointment = async () => {
         if (!appointment) return;
@@ -351,6 +379,10 @@ export default function AppointmentRecordPage() {
                                 <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
                                 {isSyncing ? 'Sincronizando...' : (appointment.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
                             </Button>
+                            <Button variant="outline" className="w-full" onClick={handleSendFeedback} disabled={isSendingFeedback}>
+                                <Send className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />
+                                {isSendingFeedback ? 'Enviando...' : 'Enviar Solicitud de Feedback'}
+                            </Button>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                      <Button variant="destructive" className="w-full">
@@ -383,5 +415,3 @@ const Label = ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElemen
     {children}
   </label>
 );
-
-    

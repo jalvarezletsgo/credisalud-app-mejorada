@@ -1,4 +1,3 @@
-
 import { NextResponse } from 'next/server';
 import * as jwt from 'jsonwebtoken';
 import { doc, updateDoc, getDoc, increment } from 'firebase/firestore';
@@ -38,25 +37,33 @@ export async function GET(request: Request) {
       return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=not_found');
     }
 
+    const currentStatus = appointmentSnap.data().status;
+
+    // Solo actuar si la cita está en un estado válido para recibir feedback
+    if (currentStatus !== 'programada' && currentStatus !== 'confirmada') {
+        console.log(`Feedback ignorado para cita ${appointmentId} con estado ${currentStatus}`);
+        return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=already_processed');
+    }
+
     switch (action) {
       case 'attended_yes':
-        await updateDoc(appointmentRef, { feedbackAttended: 'yes' });
-        // Opcional: Otorgar CrediPulsos por confirmar asistencia
-        await updateDoc(profileRef, { crediPulse: increment(5) }); 
+        await updateDoc(appointmentRef, { status: 'pre_completada', feedbackAttended: 'yes' });
+        await updateDoc(profileRef, { crediPulse: increment(30) }); 
         break;
 
       case 'attended_no':
-        await updateDoc(appointmentRef, { feedbackAttended: 'no' });
+        await updateDoc(appointmentRef, { status: 'inasistencia_confirmada', feedbackAttended: 'no' });
+        await updateDoc(profileRef, { crediPulse: increment(-50) });
         break;
 
       case 'rate':
         if (typeof value === 'number' && value >= 1 && value <= 5) {
           await updateDoc(appointmentRef, { 
+            status: 'pre_completada', // Asumimos que si valora, es porque asistió
             feedbackRating: value,
-            feedbackAttended: 'yes' // Asumimos que si valora, es porque asistió
+            feedbackAttended: 'yes'
           });
-          // Opcional: Otorgar más CrediPulsos por dejar una valoración
-          await updateDoc(profileRef, { crediPulse: increment(10) }); 
+          await updateDoc(profileRef, { crediPulse: increment(40) }); // +30 por asistir, +10 por valorar
         }
         break;
 

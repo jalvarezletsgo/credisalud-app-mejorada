@@ -23,6 +23,9 @@ const ThankYouContent = () => {
             case 'not_found':
                 message = "No pudimos encontrar la cita asociada a este enlace. Es posible que haya sido modificada.";
                 break;
+            case 'already_processed':
+                message = "¡Gracias! Ya habíamos registrado una respuesta para esta cita. No es necesario que hagas nada más.";
+                break;
             default:
                 message = "Ocurrió un error inesperado al procesar tu solicitud. Por favor, intenta de nuevo más tarde.";
                 break;
