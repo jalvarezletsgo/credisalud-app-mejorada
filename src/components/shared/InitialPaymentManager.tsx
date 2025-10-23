@@ -4,9 +4,9 @@ import React, { useState, ChangeEvent } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, DollarSign, Upload, AlertTriangle } from "lucide-react";
+import { Loader2, DollarSign, Upload } from "lucide-react";
 import { useToast } from '@/components/ui/use-toast';
-import { addDoc, collection, Timestamp, doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, Timestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, app } from '@/lib/firebase/config';
 import type { Proposal } from '@/types';
@@ -32,6 +32,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         months: proposal.doctorSuggestedMonths,
     });
     
+    // CORRECCIÓN: El total a pagar para activar es el aporte más los gastos.
     const totalRequiredToActivate = (financials.initialPayment.finalAmount + financials.adminFee);
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -54,6 +55,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         setIsProcessing(true);
         try {
             const storage = getStorage(app);
+            // La ruta correcta a la subcolección de pagos
             const paymentsCollection = collection(db, 'proposals', proposal.id, 'payments');
             const newPaymentRef = doc(paymentsCollection);
 
@@ -65,17 +67,19 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 receiptUrl = await getDownloadURL(uploadResult.ref);
             }
             
+            // Guardar el nuevo documento de pago
             await setDoc(newPaymentRef, {
                 amount: paymentAmount,
                 createdAt: Timestamp.now(),
-                method: 'transfer', 
-                status: 'pending', 
-                paidTo: 'credisalud',
-                notes: 'Aporte inicial reportado por el paciente.',
+                method: 'transfer', // Método por defecto, podría ser dinámico
+                status: 'pending', // Siempre pendiente de verificación
+                paidTo: 'credisalud', // Los aportes iniciales siempre a CrediSalud
+                notes: 'Aporte para activación de plan reportado por el paciente.',
                 receiptUrl: receiptUrl,
             });
 
             toast({ title: 'Aporte Registrado para Verificación', description: 'Tu pago ha sido enviado y será verificado por un administrador.' });
+            // Limpiar el formulario
             setAmount('');
             setReceipt(null);
             const receiptInput = document.getElementById('receipt-input');
@@ -85,20 +89,11 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
         } catch (error) {
             console.error("Error al registrar el pago:", error);
-            const errorMessage = error instanceof Error ? error.message : 'No se pudo registrar el aporte.';
+            const errorMessage = error instanceof Error ? error.message : 'No se pudo registrar el aporte. Revisa los permisos de CORS.';
             toast({ variant: 'destructive', title: 'Error al registrar el pago', description: errorMessage });
         } finally {
             setIsProcessing(false);
         }
-    };
-    
-    const handleCopyCorsCommand = () => {
-        const command = 'gsutil cors set cors.json gs://credisalud-agenda.appspot.com';
-        navigator.clipboard.writeText(command);
-        toast({
-            title: 'Comando Copiado',
-            description: 'Pega este comando en la terminal para configurar los permisos de Storage (CORS).',
-        });
     };
 
     return (
@@ -110,17 +105,8 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                {/* Botón de configuración de CORS */}
-                <div className="mb-6 p-4 border border-dashed border-yellow-500 bg-yellow-50 rounded-lg">
-                    <h4 className="font-bold flex items-center text-yellow-800"><AlertTriangle className="h-5 w-5 mr-2"/>Acción Requerida</h4>
-                    <p className="text-sm text-yellow-700 mt-2">Si la subida de archivos falla por un error de CORS, haz clic en este botón y pega el comando copiado en la terminal para configurar los permisos del servidor.</p>
-                    <Button onClick={handleCopyCorsCommand} variant="destructive" className="mt-3">
-                        Configurar Permisos de Storage (CORS)
-                    </Button>
-                </div>
-            
                 <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
-                    <p className="text-sm text-muted-foreground">Aporte Inicial Requerido</p>
+                    <p className="text-sm text-muted-foreground">Aporte Mínimo para Activar</p>
                     <p className="text-3xl font-bold text-green-600">${financials.initialPayment.finalAmount.toFixed(2)}</p>
                     <p className="text-sm text-muted-foreground font-semibold">
                         + Gastos Administrativos: ${financials.adminFee.toFixed(2)}
