@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Loader2, Send, AlertTriangle } from 'lucide-react';
-import { api } from '@/lib/api';
 
 const CommentFormComponent = () => {
     const router = useRouter();

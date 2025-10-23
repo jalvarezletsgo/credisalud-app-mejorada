@@ -42,8 +42,7 @@ interface ProposalEmailData {
     ccEmail?: string;
 }
 
-// --- CORRECCIÓN: CENTRALIZAR CREDENCIALES ---
-// Todas las funciones de correo usarán la misma configuración de transporte válida.
+// --- CREDENCIALES UNIFICADAS ---
 const emailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
@@ -160,7 +159,7 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
 
 
     const mailOptions = {
-        from: { name: 'Feedback CrediSalud', address: 'citas@credisaludve.com' }, // Usar la cuenta unificada
+        from: { name: 'Feedback CrediSalud', address: 'citas@credisaludve.com' },
         to: patientEmail,
         subject: `Cuéntanos sobre tu cita con ${doctorName}`,
         html: `
@@ -205,7 +204,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
     const mailOptions: nodemailer.SendMailOptions = {
-        from: { name: 'Planes CrediSalud', address: 'citas@credisaludve.com' }, // Usar la cuenta unificada
+        from: { name: 'Planes CrediSalud', address: 'citas@credisaludve.com' },
         to: patientEmail,
         subject: `¡Hola ${capitalizedPatientName}! Tu presupuesto de CrediSalud está listo`,
         html: `
