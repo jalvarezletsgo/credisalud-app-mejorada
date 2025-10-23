@@ -171,6 +171,9 @@ export default function AppointmentRecordPage() {
 
                 if (newStatus === 'cancelada' && appointment.status === 'pre_completada') {
                     pulseChange = -30; // Revierte los puntos ganados por "asistir"
+                } else if (newStatus === 'completada' && appointment.status === 'pre_completada') {
+                    // Si ya se dieron +30 por "pre_completada", no se dan más.
+                    // Podríamos añadir puntos por valoración aquí si fuera el caso.
                 }
                 
                 transaction.update(appointmentRef, { status: newStatus, finalizedBy: 'credisalud', finalizedAt: Timestamp.now() });
@@ -413,10 +416,6 @@ export default function AppointmentRecordPage() {
                              <Button className="w-full" onClick={handleSendReminder} disabled={isSendingReminder}>
                                 <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
                                 {isSendingReminder ? 'Enviando...' : 'Recordar Cita por Correo'}
-                            </Button>
-                            <Button className="w-full" onClick={handleSyncCalendar} disabled={true}>
-                                <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
-                                {isSyncing ? 'Sincronizando...' : (appointment.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
                             </Button>
                             <Button variant="outline" className="w-full" onClick={handleSendFeedback} disabled={isSendingFeedback}>
                                 <Send className={`h-4 w-4 mr-2 ${isSendingFeedback ? 'animate-spin' : ''}`} />

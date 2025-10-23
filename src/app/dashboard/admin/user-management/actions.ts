@@ -7,7 +7,8 @@ import * as jwt from 'jsonwebtoken';
 
 // --- CONFIGURACIÓN DE SECRETOS Y URLS (Usar variables de entorno en producción) ---
 const JWT_SECRET = process.env.JWT_SECRET || 'este-es-un-secreto-muy-largo-y-seguro-para-el-desarrollo';
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+// CORRECCIÓN: Usar directamente la URL de producción para evitar problemas con variables de entorno.
+const BASE_URL = 'https://www.credisaludve.com';
 
 
 // Interfaces
