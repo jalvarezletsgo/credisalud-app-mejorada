@@ -72,7 +72,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     const mailOptions = {
         from: { name: 'CrediSalud', address: 'citas@credisaludve.com' },
         to: patientEmail,
-        subject: `¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
+        subject: `✅ ¡Tu Cita con ${doctorName || 'tu especialista'} está Confirmada!`,
         html: `
             <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 680px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 12px; background-color: #f9f9f9; color: #333;">
                 <div style="text-align: center; margin-bottom: 25px; border-bottom: 1px solid #eee; padding-bottom: 20px;">

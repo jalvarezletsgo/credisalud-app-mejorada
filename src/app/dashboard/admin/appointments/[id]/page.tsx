@@ -8,7 +8,7 @@ import type { Appointment, UserProfile } from '@/types';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { syncGoogleCalendarEvent, sendFeedbackRequestEmail } from '@/app/dashboard/admin/user-management/actions';
+import { syncGoogleCalendarEvent, sendFeedbackRequestEmail, sendAppointmentConfirmationEmail } from '@/app/dashboard/admin/user-management/actions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -122,6 +122,7 @@ export default function AppointmentRecordPage() {
     const [loading, setLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
     const [isSendingFeedback, setIsSendingFeedback] = useState(false);
+    const [isSendingReminder, setIsSendingReminder] = useState(false);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     const fetchData = useMemo(() => async () => {
@@ -199,7 +200,7 @@ export default function AppointmentRecordPage() {
         const result = await syncGoogleCalendarEvent(appointment as any);
         if (result.success && result.googleEventId) {
             toast({ title: "Sincronización Exitosa" });
-            fetchData(); // Actualizar datos para mostrar nuevo googleEventId si existe
+            fetchData();
         } else {
             toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error || "Ocurrió un error." });
         }
@@ -229,6 +230,34 @@ export default function AppointmentRecordPage() {
             toast({ variant: 'destructive', title: 'Error al Enviar Correo', description: error.message });
         } finally {
             setIsSendingFeedback(false);
+        }
+    };
+    
+    const handleSendReminder = async () => {
+        if (!appointment || !patient) {
+             toast({ variant: 'destructive', title: 'Error', description: 'No hay datos de cita o paciente para enviar el recordatorio.' });
+             return;
+        }
+        setIsSendingReminder(true);
+        try {
+            const result = await sendAppointmentConfirmationEmail({
+                patientEmail: patient.email,
+                patientName: `${patient.nombre} ${patient.apellido}`,
+                doctorName: appointment.doctorName,
+                specialty: appointment.specialty,
+                appointmentDate: appointment.appointmentDate.toDate(),
+                consultationType: appointment.consultationType,
+                clinicAddress: appointment.clinicAddress,
+            });
+            if (result.success) {
+                toast({ title: 'Recordatorio Enviado', description: `Se ha reenviado la confirmación de la cita a ${patient.email}.` });
+            } else {
+                throw new Error(result.error || 'Error desconocido al enviar correo.');
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error al Enviar Recordatorio', description: error.message });
+        } finally {
+            setIsSendingReminder(false);
         }
     };
 
@@ -374,6 +403,10 @@ export default function AppointmentRecordPage() {
                              )}
                             <Button className="w-full" onClick={handleCreateProposal}>
                                 <FileText className="h-4 w-4 mr-2" /> Crear/Ver Presupuesto
+                            </Button>
+                             <Button className="w-full" onClick={handleSendReminder} disabled={isSendingReminder}>
+                                <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
+                                {isSendingReminder ? 'Enviando...' : 'Recordar Cita por Correo'}
                             </Button>
                              <Button className="w-full" onClick={handleSyncCalendar} disabled={isSyncing}>
                                 <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
