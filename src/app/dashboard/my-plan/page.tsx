@@ -50,12 +50,31 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
                     <p>{formalizationDate}</p>
                 </div>
             </header>
-            <h2 className="text-xl font-bold text-center">Contrato de Adhesión</h2>
-            <p>Entre <strong>LA ADMINISTRADORA</strong> (CREDISALUD C.A.) y <strong>EL AFILIADO</strong> ({patientName}).</p>
-            <p><strong>Primera: ...</strong></p>
-            <p><strong>TERCERA: Del Plan de Financiamiento Aprobado.</strong> Se aprueba un plan por <strong>${financials.finalTotal.toFixed(2)} USD</strong> para <strong>{proposal.specialty}</strong>, a pagar en <strong>{proposal.doctorSuggestedMonths}</strong> cuotas de aprox. <strong>${financials.monthlyPayment.toFixed(2)} USD</strong> tras un pago inicial.</p>
-            <p><strong>OCTAVA: De la Adjudicación.</strong> ...requiere un pago inicial del {proposal.doctorMinimumUpfrontPercent}% del P.V.P., equivalente a <strong>${financials.initialPayment.finalAmount.toFixed(2)}</strong>.</p>
-            {/* Resto de las cláusulas... */}
+            <h2 className="text-xl font-bold text-center">Contrato de Adhesión para Plan de Financiamiento</h2>
+            
+            <h4>Partes Involucradas:</h4>
+            <p>El presente contrato se celebra entre <strong>CREDISALUD C.A.</strong>, en adelante "LA ADMINISTRADORA", y <strong>{patientName}</strong>, en adelante "EL AFILIADO".</p>
+            
+            <h4>Cláusulas:</h4>
+            <ol>
+                <li><strong>Objeto del Contrato:</strong> LA ADMINISTRADORA se compromete a actuar como intermediario para facilitar el acceso de EL AFILIADO a servicios médicos y de bienestar, mediante un sistema de financiamiento colectivo y progresivo.</li>
+                <li><strong>Condiciones de Adhesión:</strong> EL AFILIADO declara ser mayor de edad y poseer la capacidad legal para obligarse según los términos de este contrato. La adhesión se formaliza con la aceptación digital del presente documento.</li>
+                <li><strong>Del Plan de Financiamiento:</strong> Tras una cita de valoración, LA ADMINISTRADORA presentará a EL AFILIADO una propuesta de financiamiento basada en el presupuesto del especialista. El monto final del plan incluirá el costo del tratamiento más una comisión de servicio para LA ADMINISTRADORA.</li>
+                <li><strong>Aprobación y Formalización:</strong> EL AFILIADO podrá aceptar, rechazar o negociar la propuesta. Una vez aceptada, deberá cubrir los Gastos Administrativos, equivalentes al {financials.adminFee / financials.finalTotal * 100}% del monto total del plan, para iniciar la formalización.</li>
+                <li><strong>De la Adjudicación del Procedimiento:</strong> La programación del procedimiento médico o estético se autorizará una vez que EL AFILIADO haya cubierto un aporte de capital mínimo equivalente al {proposal.doctorMinimumUpfrontPercent}% del valor total del plan, lo que corresponde a un monto de <strong>${financials.initialPayment.finalAmount.toFixed(2)} USD</strong>.</li>
+                <li><strong>Sistema de Aportes y Pagos:</strong> EL AFILIADO se compromete a realizar aportes mensuales o periódicos. El monto total a financiar es de <strong>${financials.amountToFinance.toFixed(2)} USD</strong>, con cuotas sugeridas de <strong>${financials.monthlyPayment.toFixed(2)} USD</strong> por un período de <strong>{proposal.doctorSuggestedMonths} meses</strong>.</li>
+                <li><strong>Moneda de Pago:</strong> Todos los montos y pagos se expresan y deben realizarse en Dólares de los Estados Unidos de América (USD) o su equivalente en Bolívares (Bs.) a la tasa de cambio vigente al momento del pago, según lo determine LA ADMINISTRADORA.</li>
+                <li><strong>Mora y Consecuencias:</strong> El retraso en los aportes generará una penalización sobre el Credi-Pulso de EL AFILIADO. La mora superior a 60 días podría resultar en la suspensión temporal del plan y la necesidad de una renegociación.</li>
+                <li><strong>Credi-Pulso:</strong> EL AFILIADO reconoce y acepta el sistema de gamificación "Credi-Pulso" como el mecanismo para medir su comportamiento y confiabilidad dentro de la plataforma. Un Credi-Pulso elevado puede desbloquear beneficios como reducciones en el aporte de activación.</li>
+                <li><strong>Confidencialidad:</strong> LA ADMINISTRADORA se compromete a resguardar la confidencialidad de la información médica y personal de EL AFILIADO de acuerdo con las leyes vigentes.</li>
+                <li><strong>Aceptación:</strong> La aceptación digital de este contrato por parte de EL AFILIADO implica la comprensión y el acuerdo total con todas las cláusulas aquí expuestas.</li>
+            </ol>
+
+            <div className="not-prose mt-12 pt-8 border-t-2 text-center text-xs text-gray-600">
+                <p>En fe de lo cual, las partes aceptan el presente contrato de forma digital.</p>
+                <p className="mt-8">_________________________<br/><strong>{patientName}</strong><br/>(EL AFILIADO)</p>
+                <p className="mt-8">_________________________<br/><strong>CREDISALUD C.A.</strong><br/>(LA ADMINISTRADORA)</p>
+            </div>
         </div>
     );
 };
