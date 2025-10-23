@@ -18,14 +18,15 @@ import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
 import html2pdf from 'html2pdf.js';
 
-const getStepFromProposal = (proposal: Proposal | null, totalPaid: number, adminFee: number): number => {
-    if (!proposal) return 1; // Cita Médica
+const getStepFromProposal = (proposal: Proposal | null, totalPaid: number, adminFee: number, firstInstallment: number): number => {
+    if (!proposal) return 1;
 
     const isContractAccepted = !!proposal.contractAcceptedDate;
     const isAdminFeePaid = totalPaid >= adminFee;
-    
-    if (proposal.status === 'active' || proposal.status === 'completed') return 5; // Plan Activo
-    if (isContractAccepted && isAdminFeePaid) return 4; // Listo para activar (pagar 1ra cuota)
+    const isFirstInstallmentPaid = totalPaid >= adminFee + firstInstallment;
+
+    if (isFirstInstallmentPaid && proposal.status === 'active') return 5;
+    if (isAdminFeePaid) return 4; // Listo para pagar 1ra cuota
     if (isContractAccepted) return 3; // Contrato aceptado, listo para pagar G.A.
     if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'approved') return 2; // Presupuesto
     
@@ -53,7 +54,7 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
             <p>CREDISALUD C.A., UN BIENESTAR A TU ALCANCE, bajo este lema la Sociedad Mercantil CREDISALUD C.A. ofrece al pueblo venezolano una posibilidad adquisitiva mediante el sistema de compra programada. Dicho sistema consiste en incorporar personas, donde cada una puede adquirir derechos y obligaciones diferentes, según su voluntad y presupuesto, y beneficiarse de acuerdo a su libre elección. A continuación se enuncian las Condiciones Generales y Operativas que rigen UN BIENESTAR A TU ALCANCE, las cuales han sido escritas en términos comprensibles para evitar interpretaciones ajenas a lo aquí expresado, de ahí que la lectura y comprensión de las mismas sean una condición básica para que el solicitante tenga total conocimiento de sus derechos y responsabilidades de la administradora del plan. Forman parte de este acuerdo, por un lado CREDISALUD C.A. identificada como <strong>LA ADMINISTRADORA</strong>: y por el otro el solicitante identificado como <strong>EL AFILIADO</strong> ({patientName}).</p>
 
             <ol className="list-decimal space-y-4">
-                <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin. Dicha inscripción tendrá un costo que será utilizado para sufragar exclusivamente honorarios de representación y gastos de divulgación. Por esta razón, el pago bajo este concepto no podrá ser reintegrado, luego de transcurrido el plazo establecido en la legislación vigente para la Defensa de las Personas en el Acceso a los Bienes y Servicios, contado a partir de la firma de la solicitud de inscripción y la aceptación de estas condiciones generales.</li>
+                 <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin. Dicha inscripción tendrá un costo que será utilizado para sufragar exclusivamente honorarios de representación y gastos de divulgación. Por esta razón, el pago bajo este concepto no podrá ser reintegrado, luego de transcurrido el plazo establecido en la legislación vigente para la Defensa de las Personas en el Acceso a los Bienes y Servicios, contado a partir de la firma de la solicitud de inscripción y la aceptación de estas condiciones generales.</li>
                 <li><strong>SEGUNDA: De la CIRUGÍA elegida son mencionadas en la solicitud de inscripción.</strong> El precio de dicha CIRUGÍA durante toda la vigencia del programa será el "Precio Indicado Por El Doctor Tratante" determinado o sugerido por el cliente o autorizado por la administradora, en adelante denominado por sus siglas P.V.P. Cada vez que estos modifiquen el P.V.P., LA ADMINISTRADORA automáticamente modificará el precio de referencia. Esta variación del P.V.P. será válida para EL AFILIADO sea o no "intervenido", durante todo el plan, hasta que adquiera la totalidad de los ( ) Factores Mínimos de Adquisición (FM.A.) establecidos en el mismo.</li>
                 <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo.</strong> El Factor Mínimo de Adquisición, en adelante denominado por sus siglas F.M.A., será la unidad de pago ordinaria que el programa prevé. El valor de cada F.M.A. equivale al 3,4113% del P.V.P., calculado al día de su efectivo pago; y está conformado por los siguientes conceptos: Aporte puro (2,8571%), Costo administrativo (0,40%), Fondo de reserva (0,14%), y Garantía de pago (0,0142%). EL AFILIADO se compromete a adquirir cada uno de los ( ) F.M.A. establecidos en el plan por adelantado, mensual e ininterrumpidamente, el día que LA ADMINISTRADORA establezca como fecha de vencimiento.</li>
                 <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°), duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses. Se considerará honrado el compromiso asumido por EL AFILIADO cuando éste demuestre haber cancelado a LA ADMINISTRADORA, la totalidad de los ( ) F.M.A. previstos en el Plan.</li>
@@ -224,7 +225,7 @@ export default function MyPlanPage() {
     months: proposal?.doctorSuggestedMonths,
   });
 
-  const currentStep = getStepFromProposal(proposal, totalPaid, financials.adminFee);
+  const currentStep = getStepFromProposal(proposal, totalPaid, financials.adminFee, financials.monthlyPayment);
 
   if (!proposal) return <div className="space-y-8 max-w-4xl mx-auto"><JourneyStepper currentStep={1} /><Card className="text-center"><CardHeader><CardTitle>Sin presupuesto</CardTitle></CardHeader></Card></div>;
 
@@ -279,7 +280,7 @@ export default function MyPlanPage() {
             <FinancingProgressBar proposal={proposal} payments={payments} />
 
             {/* --- PASO 3: FORMALIZACIÓN (ACEPTAR CONTRATO) --- */}
-            {!proposal.contractAcceptedDate && (
+            {currentStep === 3 && !proposal.contractAcceptedDate && (
                 <Card>
                     <CardHeader>
                         <CardTitle>Paso 3 de 5: Formalización del Contrato</CardTitle>
@@ -309,8 +310,8 @@ export default function MyPlanPage() {
             )}
 
             {/* --- PASO 4: ACTIVACIÓN (PAGAR G.A. Y 1RA CUOTA) --- */}
-            {proposal.contractAcceptedDate && (
-                <InitialPaymentManager proposal={proposal} />
+            {currentStep >= 3 && proposal.contractAcceptedDate && (
+                <InitialPaymentManager proposal={proposal} payments={payments} />
             )}
         </>
       )}
