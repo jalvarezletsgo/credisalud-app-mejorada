@@ -96,14 +96,15 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Gestionar Aporte al Plan</CardTitle>
+                <CardTitle>Paso 4 de 5: Realiza tus Aportes para Activar</CardTitle>
                 <CardDescription>
                     Registra los aportes que has realizado para la activación de tu plan de financiamiento.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
-                    <p className="text-lg font-bold">Saldo Pendiente para Activar: ${activationGoalAmount.toFixed(2)}</p>
+                    <p className="text-muted-foreground">Monto Mínimo para Activar tu Plan</p>
+                    <p className="text-2xl font-bold">${activationGoalAmount.toFixed(2)}</p>
                 </div>
                  <div className="mt-6 space-y-4">
                     <h4 className="font-semibold">Registrar Nuevo Aporte</h4>

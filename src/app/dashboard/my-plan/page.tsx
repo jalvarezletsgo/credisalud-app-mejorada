@@ -19,15 +19,15 @@ import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
 import html2pdf from 'html2pdf.js';
 
 const getStepFromProposal = (proposal: Proposal | null, totalPaid: number, adminFee: number): number => {
-    if (!proposal) return 1;
+    if (!proposal) return 1; // Cita Médica
 
     const isContractAccepted = !!proposal.contractAcceptedDate;
     const isAdminFeePaid = totalPaid >= adminFee;
     
-    if (proposal.status === 'active' || proposal.status === 'completed') return 5;
+    if (proposal.status === 'active' || proposal.status === 'completed') return 5; // Plan Activo
     if (isContractAccepted && isAdminFeePaid) return 4; // Listo para activar (pagar 1ra cuota)
     if (isContractAccepted) return 3; // Contrato aceptado, listo para pagar G.A.
-    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'approved') return 2;
+    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'approved') return 2; // Presupuesto
     
     return 1;
 };
@@ -37,7 +37,7 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
     
     return (
         <div id="contract-to-print" className="prose prose-sm max-w-none text-gray-700 bg-white p-8">
-            <header className="not-prose mb-8 flex items-center justify-between">
+             <header className="not-prose mb-8 flex items-center justify-between">
                 <div className="w-1/4">
                     <Image src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/CrediSalud_1%20Logos%20y%20Variaciones.png?alt=media&token=59f65970-cdc4-42f5-b804-3ddee952c87c" alt="Logo CrediSalud" width={140} height={45} />
                 </div>
@@ -50,28 +50,27 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
                 </div>
             </header>
             
-            <p><strong>CREDISALUD C.A.</strong>, UN BIENESTAR A TU ALCANCE, bajo este lema la Sociedad Mercantil CREDISALUD C.A. ofrece al pueblo venezolano una posibilidad adquisitiva mediante el sistema de compra programada. Dicho sistema consiste en incorporar personas, donde cada una puede adquirir derechos y obligaciones diferentes, según su voluntad y presupuesto, y beneficiarse de acuerdo a su libre elección. A continuación se enuncian las Condiciones Generales y Operativas que rigen UN BIENESTAR A TU ALCANCE, las cuales han sido escritas en términos comprensibles para evitar interpretaciones ajenas a lo aquí expresado, de ahí que la lectura y comprensión de las mismas sean una condición básica para que el solicitante tenga total conocimiento de sus derechos y responsabilidades de la administradora del plan. Forman parte de este acuerdo, por un lado CREDISALUD C.A. identificada como <strong>LA ADMINISTRADORA</strong>: y por el otro el solicitante identificado como <strong>EL AFILIADO</strong> ({patientName}).</p>
+            <p>CREDISALUD C.A., UN BIENESTAR A TU ALCANCE, bajo este lema la Sociedad Mercantil CREDISALUD C.A. ofrece al pueblo venezolano una posibilidad adquisitiva mediante el sistema de compra programada. Dicho sistema consiste en incorporar personas, donde cada una puede adquirir derechos y obligaciones diferentes, según su voluntad y presupuesto, y beneficiarse de acuerdo a su libre elección. A continuación se enuncian las Condiciones Generales y Operativas que rigen UN BIENESTAR A TU ALCANCE, las cuales han sido escritas en términos comprensibles para evitar interpretaciones ajenas a lo aquí expresado, de ahí que la lectura y comprensión de las mismas sean una condición básica para que el solicitante tenga total conocimiento de sus derechos y responsabilidades de la administradora del plan. Forman parte de este acuerdo, por un lado CREDISALUD C.A. identificada como <strong>LA ADMINISTRADORA</strong>: y por el otro el solicitante identificado como <strong>EL AFILIADO</strong> ({patientName}).</p>
 
             <ol className="list-decimal space-y-4">
-                <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin... (contenido omitido por brevedad)</li>
-                <li><strong>SEGUNDA: De la CIRUGÍA elegida...</strong> El precio de dicha CIRUGÍA... será el "Precio Indicado Por El Doctor Tratante"...</li>
-                <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo.</strong> El Factor Mínimo de Adquisición (F.M.A.) será la unidad de pago ordinaria... equivale al 3,4113% del P.V.P... conformado por: Aporte puro (2,8571%), Costo administrativo (0,40%), Fondo de reserva (0,14%), y Garantía de pago (0,0142%)...</li>
-                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°) y duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses...</li>
-                <li><strong>Quinta: ...</strong> (contenido omitido por brevedad)</li>
-                <li><strong>Sexta: De la inexistencia de intereses y del atraso en la adquisición de los F. M. A.</strong> El plan no prevé el pago de intereses. El atraso... deberá cancelar un gravamen punitorio, equivalente al 5% mensual de cada F.M.A. en atraso. La administradora ofrecerá un descuento por pronto pago del 5% sobre el valor del F.M.A. si este es cancelado con más de tres (3) días de antelación a su fecha de vencimiento.</li>
-                <li><strong>SÉPTIMA: Se denomina "Adjudicatario"...</strong> a EL AFILIADO cuando ha sido designado para recibir la orden para su intervención...</li>
-                <li><strong>Octava: De las modalidades de adjudicación...</strong> Para ser designado "Adjudicatario"... es requisito indispensable que EL AFILIADO esté al día en la adquisición de los F.M.A.</li>
-                <li><strong>Novena: ...</strong> (contenido omitido por brevedad)</li>
-                <li><strong>Décima: La Modalidad que incluye la opción denominada carrera de abonos...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimoprimera: Designación de la intervención médica...</strong> es requisito indispensable que EL AFILIADO adquiera previamente la condición de "Adjudicatario".</li>
-                <li><strong>Decimosegunda: De la transferencia...</strong> EL AFILIADO que se encuentre al día podrá transferir sus derechos...</li>
-                <li><strong>Decimotercera: De la solvencia...</strong> Si EL AFILIADO decidiera... no continuar... el reintegro de los F.M.A. sólo podrá ser efectuado al cierre de operaciones de su plan...</li>
-                <li><strong>Decimocuarta: De la garantía de pago...</strong> La garantía de pago es un medio convencional... en caso de fallecimiento... o incapacidad...</li>
-                <li><strong>Decimoquinta: De la información...</strong> LA ADMINISTRADORA podrá contactarlo a través de los distintos canales existentes...</li>
-                <li><strong>Decimasexta: De las condiciones...</strong> EL AFILIADO afirma conocer el contenido de este contrato... y lo acepta como el único instrumento...</li>
-                <li><strong>Decimoséptima: De la Formalización y Activación del Plan.</strong> El plan se considerará **Formalizado** cuando EL AFILIADO haya cancelado la totalidad de los Gastos Administrativos (equivalentes al 4% del Monto Final Cliente). Este pago congela las condiciones del presupuesto. El plan se considerará **Activado** y se dará inicio al cronograma de pagos, cuando EL AFILIADO cancele el primer Factor Mínimo de Adquisición (F.M.A.) o primera cuota. La fecha de verificación de este primer pago de cuota se establecerá como la fecha de corte para los pagos subsiguientes.</li>
+                <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin. Dicha inscripción tendrá un costo que será utilizado para sufragar exclusivamente honorarios de representación y gastos de divulgación. Por esta razón, el pago bajo este concepto no podrá ser reintegrado, luego de transcurrido el plazo establecido en la legislación vigente para la Defensa de las Personas en el Acceso a los Bienes y Servicios, contado a partir de la firma de la solicitud de inscripción y la aceptación de estas condiciones generales.</li>
+                <li><strong>SEGUNDA: De la CIRUGÍA elegida son mencionadas en la solicitud de inscripción.</strong> El precio de dicha CIRUGÍA durante toda la vigencia del programa será el "Precio Indicado Por El Doctor Tratante" determinado o sugerido por el cliente o autorizado por la administradora, en adelante denominado por sus siglas P.V.P. Cada vez que estos modifiquen el P.V.P., LA ADMINISTRADORA automáticamente modificará el precio de referencia. Esta variación del P.V.P. será válida para EL AFILIADO sea o no "intervenido", durante todo el plan, hasta que adquiera la totalidad de los ( ) Factores Mínimos de Adquisición (FM.A.) establecidos en el mismo.</li>
+                <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo.</strong> El Factor Mínimo de Adquisición, en adelante denominado por sus siglas F.M.A., será la unidad de pago ordinaria que el programa prevé. El valor de cada F.M.A. equivale al 3,4113% del P.V.P., calculado al día de su efectivo pago; y está conformado por los siguientes conceptos: Aporte puro (2,8571%), Costo administrativo (0,40%), Fondo de reserva (0,14%), y Garantía de pago (0,0142%). EL AFILIADO se compromete a adquirir cada uno de los ( ) F.M.A. establecidos en el plan por adelantado, mensual e ininterrumpidamente, el día que LA ADMINISTRADORA establezca como fecha de vencimiento.</li>
+                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°), duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses. Se considerará honrado el compromiso asumido por EL AFILIADO cuando éste demuestre haber cancelado a LA ADMINISTRADORA, la totalidad de los ( ) F.M.A. previstos en el Plan.</li>
+                <li><strong>Quinta: De la inexistencia de intereses y del atraso en la adquisición de los F. M. A.</strong> El plan no prevé el pago de intereses. El atraso se producirá si a la fecha de vencimiento EL AFILIADO no ha adquirido el o los F.M.A. correspondientes. Ante este incumplimiento, deberá cancelar un gravamen punitorio, equivalente al 5% mensual de cada F.M.A. en atraso. LA ADMINISTRADORA ofrecerá un descuento por pronto pago del 5% sobre el valor del F.M.A. si este es cancelado con más de tres (3) días de antelación a su fecha de vencimiento.</li>
+                <li><strong>Sexta: Del seguro para emergencia.</strong> El porcentaje señalado bajo este concepto tiene como propósito asegurar al paciente para que en caso de presentarse una urgencia médica que no pueda ser tratada en la unidad quirúrgica contratada, se pueda accionar este seguro y pueda ser trasladado a un lugar donde cuenten con los equipos médicos necesarios.</li>
+                <li><strong>SÉPTIMA: Se denomina "Adjudicatario"</strong> a EL AFILIADO cuando ha sido designado para recibir la orden para su intervención, siempre y cuando cumpla con los requisitos establecidos.</li>
+                <li><strong>Octava: De las modalidades de adjudicación.</strong> Para ser designado "Adjudicatario", es requisito indispensable que EL AFILIADO esté al día en la adquisición de los F.M.A. y haya reunido el 50% de inicial.</li>
+                <li><strong>Novena: De la carrera de abonos.</strong> Se contempla una modalidad de carrera de abonos, donde los miembros que abonen F.M.A. regresivos serán considerados para adjudicación.</li>
+                <li><strong>Décima: Designación de la intervención médica.</strong> Una vez "Adjudicatario", LA ADMINISTRADORA exigirá una fianza u otra garantía por los F.M.A. en saldo.</li>
+                <li><strong>Decimoprimera: De la transferencia.</strong> EL AFILIADO que se encuentre al día podrá transferir sus derechos, obligaciones y participación contractual a otra persona.</li>
+                <li><strong>Decimosegunda: De la solvencia.</strong> Si EL AFILIADO decidiera no continuar, el reintegro de los F.M.A. sólo podrá ser efectuado al cierre de operaciones de su plan.</li>
+                <li><strong>Decimotercera: De la garantía de pago.</strong> Se proveerá un medio de protección colectivo que cubre fallecimiento o incapacidad total y permanente del afiliado, bajo ciertas condiciones.</li>
+                <li><strong>Decimocuarta: De la información.</strong> LA ADMINISTRADORA podrá contactar a EL AFILIADO a través de los distintos canales existentes para informar sobre el funcionamiento del plan.</li>
+                <li><strong>Decimoquinta: De las condiciones.</strong> EL AFILIADO afirma conocer y aceptar el contenido de este contrato como las únicas condiciones válidas para el acuerdo comercial.</li>
+                <li><strong>Decimosexta: De la Formalización y Activación del Plan.</strong> El plan se considerará <strong>Formalizado</strong> cuando EL AFILIADO haya cancelado la totalidad de los Gastos Administrativos. Este pago congela las condiciones del presupuesto. El plan se considerará <strong>Activado</strong> y se dará inicio al cronograma de pagos, cuando EL AFILIADO cancele el primer Factor Mínimo de Adquisición (F.M.A.) o primera cuota. La fecha de verificación de este primer pago de cuota se establecerá como la fecha de corte para los pagos subsiguientes.</li>
             </ol>
-            <p>CREDISALUD C.A., A, manifiesta que ha reservado legalmente todos los derechos de divulgación de este contrato... (contenido omitido por brevedad)</p>
+            <p>CREDISALUD C.A., A, manifiesta que ha reservado legalmente todos los derechos de divulgación de este contrato...</p>
 
             <div className="not-prose mt-12 pt-8 border-t-2 text-center text-xs text-gray-600">
                 <p className="mt-8">_________________________<br/><strong>{patientName}</strong><br/>(EL AFILIADO)</p>
@@ -233,10 +232,11 @@ export default function MyPlanPage() {
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
       <JourneyStepper currentStep={currentStep} />
 
+      {/* --- PASO 2: REVISIÓN DE LA PROPUESTA --- */}
       {currentStep === 2 && (
         <Card>
             <CardHeader>
-                <CardTitle>Revisa y Responde a tu Propuesta</CardTitle>
+                <CardTitle>Paso 2 de 5: Revisa y Responde a tu Propuesta</CardTitle>
                 <CardDescription>Lee los detalles de tu plan de financiamiento y toma una decisión.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -273,47 +273,48 @@ export default function MyPlanPage() {
         </Card>
       )}
 
-      {currentStep === 3 && (
-        <Card>
-            <CardHeader>
-                <CardTitle>Paso 2 de 4: Formalización del Contrato</CardTitle>
-                <CardDescription>Lee los términos y condiciones. Al aceptar, podrás proceder a pagar los Gastos Administrativos.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex gap-2 mb-4">
-                    <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4" /> Descargar PDF</Button>
-                    <Button variant="outline" onClick={handleSendEmail}><Mail className="mr-2 h-4 w-4" /> Enviar a mi Correo</Button>
-                </div>
-                <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md bg-gray-50">
-                    {userProfile && <ContractContent proposal={proposal} patientName={`${userProfile.nombre} ${userProfile.apellido}`} />}
-                </div>
-                {!scrolledToEnd && (
-                    <div className="text-center text-sm text-blue-600 font-semibold mt-4 p-2 bg-blue-50 rounded-lg flex items-center justify-center">
-                       <Scroll className="h-4 w-4 mr-2 animate-bounce" /> Desliza hasta el final para poder aceptar.
-                    </div>
-                )}
-            </CardContent>
-            <CardFooter>
-                <Button onClick={handleAcceptContract} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
-                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
-                    He leído y acepto los términos
-                </Button>
-            </CardFooter>
-        </Card>
+      {/* --- VISTA PARA LOS PASOS 3 Y SUPERIORES --- */}
+      {currentStep >= 3 && (
+        <>
+            <FinancingProgressBar proposal={proposal} payments={payments} />
+
+            {/* --- PASO 3: FORMALIZACIÓN (ACEPTAR CONTRATO) --- */}
+            {!proposal.contractAcceptedDate && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Paso 3 de 5: Formalización del Contrato</CardTitle>
+                        <CardDescription>Lee los términos y condiciones. Al aceptar, podrás proceder a pagar los Gastos Administrativos.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex gap-2 mb-4">
+                            <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4" /> Descargar PDF</Button>
+                            <Button variant="outline" onClick={handleSendEmail}><Mail className="mr-2 h-4 w-4" /> Enviar a mi Correo</Button>
+                        </div>
+                        <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md bg-gray-50">
+                            {userProfile && <ContractContent proposal={proposal} patientName={`${userProfile.nombre} ${userProfile.apellido}`} />}
+                        </div>
+                        {!scrolledToEnd && (
+                            <div className="text-center text-sm text-blue-600 font-semibold mt-4 p-2 bg-blue-50 rounded-lg flex items-center justify-center">
+                               <Scroll className="h-4 w-4 mr-2 animate-bounce" /> Desliza hasta el final para poder aceptar.
+                            </div>
+                        )}
+                    </CardContent>
+                    <CardFooter>
+                        <Button onClick={handleAcceptContract} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
+                            {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+                            He leído y acepto los términos
+                        </Button>
+                    </CardFooter>
+                </Card>
+            )}
+
+            {/* --- PASO 4: ACTIVACIÓN (PAGAR G.A. Y 1RA CUOTA) --- */}
+            {proposal.contractAcceptedDate && (
+                <InitialPaymentManager proposal={proposal} />
+            )}
+        </>
       )}
 
-      {(currentStep >= 4) && <FinancingProgressBar proposal={proposal} payments={payments} />}
-      
-      {currentStep === 4 && (
-         <Card>
-            <CardHeader>
-                <CardTitle>Paso 3 y 4: Realiza tus Aportes</CardTitle>
-            </CardHeader>
-            <CardContent>
-                 <InitialPaymentManager proposal={proposal} payments={payments} />
-            </CardContent>
-        </Card>
-      )}
 
       {proposal.status === 'negotiation' && (
         <Card className="text-center border-amber-500 bg-amber-50/50">
