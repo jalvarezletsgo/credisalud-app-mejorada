@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment } from '@/types';
-import { getColumns } from '@/app/dashboard/admin/appointments/columns';
+import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
+import { getColumns as getProposalColumns } from '@/app/dashboard/admin/proposals/table-columns'; // NUEVA IMPORTACIÓN
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
-import { HeartPulse, Clock } from 'lucide-react';
+import { HeartPulse, Clock, FileText } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter } from 'next/navigation';
@@ -27,6 +28,7 @@ export interface AppointmentWithExtras extends AppointmentWithPatient {
 
 export default function OperationsCenterPage() {
   const [appointments, setAppointments] = useState<AppointmentWithExtras[]>([]);
+  const [proposals, setProposals] = useState<Proposal[]>([]); // NUEVO ESTADO PARA PROPUESTAS
   const [pendingPlanPayments, setPendingPlanPayments] = useState<PaymentWithContext[]>([]);
   const [pendingAppointmentPayments, setPendingAppointmentPayments] = useState<AppointmentWithPatient[]>([]);
   const [preCompletedAppointments, setPreCompletedAppointments] = useState<AppointmentWithExtras[]>([]);
@@ -35,7 +37,8 @@ export default function OperationsCenterPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const columns = getColumns();
+  const appointmentColumns = getAppointmentColumns();
+  const proposalColumns = getProposalColumns(); // NUEVAS COLUMNAS
 
   useEffect(() => {
     setLoading(true);
@@ -44,7 +47,6 @@ export default function OperationsCenterPage() {
     
     const unsubscribeAppointments = onSnapshot(qAppointments, async (appointmentSnapshot) => {
         try {
-            // Cargar propuestas una vez para optimizar
             const proposalsSnapshot = await getDocs(collection(db, 'proposals'));
             const proposalsMap = new Map<string, Proposal>();
             proposalsSnapshot.forEach(doc => {
@@ -54,7 +56,7 @@ export default function OperationsCenterPage() {
             const appointmentsData = appointmentSnapshot.docs.map(doc => {
                 const appointment = { ...doc.data(), id: doc.id } as AppointmentWithPatient;
                 const proposal = proposalsMap.get(appointment.id);
-                return { ...appointment, proposal }; // Adjuntar la propuesta
+                return { ...appointment, proposal };
             });
 
             setAppointments(appointmentsData);
@@ -63,22 +65,29 @@ export default function OperationsCenterPage() {
 
         } catch (error) {
             console.error("Error procesando citas y propuestas:", error);
-            toast({ variant: "destructive", title: "Error de Datos", description: "No se pudieron cargar los datos completos." });
+            toast({ variant: "destructive", title: "Error de Datos", description: "No se pudieron cargar los datos completos de citas." });
         } finally {
             setLoading(false);
         }
     }, (error) => {
-        console.error("Error en la suscripción de Firestore:", error);
-        toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudo conectar a la base de datos." });
+        console.error("Error en la suscripción de citas:", error);
+        toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudo conectar a la base de datos de citas." });
         setLoading(false);
     });
 
-    // Mantener la lógica de pagos de planes si es necesaria
-    // const qPlanPayments = query(collection(db, 'proposals'), where('status', '==', 'pending_payment'));
-    // (Lógica para `pendingPlanPayments` se mantiene)
+    // --- NUEVA SUSCRIPCIÓN PARA PROPUESTAS ---
+    const qProposals = query(collection(db, 'proposals'), orderBy('createdAt', 'desc'));
+    const unsubscribeProposals = onSnapshot(qProposals, (snapshot) => {
+        const proposalsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Proposal));
+        setProposals(proposalsData);
+    }, (error) => {
+        console.error("Error en la suscripción de propuestas:", error);
+        toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudo conectar a la base de datos de propuestas." });
+    });
     
     return () => {
       unsubscribeAppointments();
+      unsubscribeProposals(); // Limpiar la nueva suscripción
     };
   }, [toast]);
   
@@ -103,7 +112,10 @@ export default function OperationsCenterPage() {
                 {totalPendingPayments > 0 && <span className="ml-2 bg-yellow-400 text-yellow-900 text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{totalPendingPayments}</span>}
             </TabsTrigger>
             <TabsTrigger value="appointments">Todas las Citas</TabsTrigger>
-            <TabsTrigger value="proposals">Propuestas</TabsTrigger>
+            <TabsTrigger value="proposals">
+                Propuestas
+                {proposals.length > 0 && <span className="ml-2 bg-blue-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{proposals.length}</span>}
+            </TabsTrigger>
         </TabsList>
 
         <TabsContent value="verification" className="mt-6">
@@ -116,7 +128,7 @@ export default function OperationsCenterPage() {
                     <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
                 </div>
             ) : (
-                <DataTable columns={columns} data={preCompletedAppointments} />
+                <DataTable columns={appointmentColumns} data={preCompletedAppointments} />
             )}
         </TabsContent>
         
@@ -139,13 +151,17 @@ export default function OperationsCenterPage() {
                     <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
                 </div>
             ) : (
-                <DataTable columns={columns} data={appointments} />
+                <DataTable columns={appointmentColumns} data={appointments} />
             )}
         </TabsContent>
-         <TabsContent value="proposals" className="mt-6">
-            <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
-                <p className="text-muted-foreground">Próximamente: Tabla de gestión de todas las propuestas.</p>
-            </div>
+        <TabsContent value="proposals" className="mt-6">
+            {loading ? (
+                 <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
+                    <FileText className="h-10 w-10 animate-pulse text-primary" />
+                </div>
+            ) : (
+                <DataTable columns={proposalColumns} data={proposals} />
+            )}
         </TabsContent>
       </Tabs>
     </div>
