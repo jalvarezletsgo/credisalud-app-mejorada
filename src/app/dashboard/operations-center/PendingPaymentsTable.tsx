@@ -8,10 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Eye, Check, X, Link as LinkIcon, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { doc, updateDoc, writeBatch, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/components/ui/use-toast';
-import type { PaymentWithContext } from './page';
+import type { PaymentWithContext, Proposal } from '@/types';
 
 interface PendingPaymentsTableProps {
     payments: PaymentWithContext[];
@@ -30,16 +30,20 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
 
             const batch = writeBatch(db);
             
-            // 1. Actualizar el estado del pago
             batch.update(paymentRef, { 
                 status: newStatus,
                 verifiedAt: new Date(),
-                // Aquí podrías guardar el UID del admin que verificó
             });
             
-            // 2. Si se verifica, podrías actualizar el estado de la propuesta
             if (newStatus === 'verified') {
-                // Lógica futura: recalcular saldo y si se cumple la meta, cambiar estado de la propuesta
+                const proposalSnap = await getDoc(proposalRef);
+                if (proposalSnap.exists()) {
+                    const proposalData = proposalSnap.data() as Proposal;
+                    if(proposalData.status === 'approved') {
+                        // Aquí iría la lógica para verificar si el aporte inicial se ha cumplido.
+                        // Por ahora, solo se marca como verificado.
+                    }
+                }
             }
 
             await batch.commit();
@@ -60,6 +64,7 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
 
     return (
         <div className="rounded-lg border bg-card">
+            <h3 className="text-lg font-semibold p-4">Aportes a Planes por Verificar</h3>
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -93,14 +98,13 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
                     ) : (
                         <TableRow>
                             <TableCell colSpan={5} className="h-24 text-center">
-                                ¡Todo al día! No hay pagos pendientes de verificación.
+                                No hay aportes a planes pendientes de verificación.
                             </TableCell>
                         </TableRow>
                     )}
                 </TableBody>
             </Table>
             
-            {/* Modal de Verificación */}
             <Dialog open={!!selectedPayment} onOpenChange={() => setSelectedPayment(null)}>
                 <DialogContent>
                     <DialogHeader>

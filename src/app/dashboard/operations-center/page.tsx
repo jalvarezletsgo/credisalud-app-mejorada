@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, orderBy, where, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, where, getDocs, collectionGroup } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment } from '@/types';
 import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
-import { getColumns as getProposalColumns } from '@/app/dashboard/admin/proposals/table-columns'; // NUEVA IMPORTACIÓN
+import { getColumns as getProposalColumns } from '@/app/dashboard/admin/proposals/table-columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
 import { HeartPulse, Clock, FileText } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
@@ -21,14 +21,13 @@ export interface PaymentWithContext extends Payment {
   patientUid: string;
 }
 
-// Interfaz extendida para incluir la propuesta
 export interface AppointmentWithExtras extends AppointmentWithPatient {
     proposal?: Proposal;
 }
 
 export default function OperationsCenterPage() {
   const [appointments, setAppointments] = useState<AppointmentWithExtras[]>([]);
-  const [proposals, setProposals] = useState<Proposal[]>([]); // NUEVO ESTADO PARA PROPUESTAS
+  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [pendingPlanPayments, setPendingPlanPayments] = useState<PaymentWithContext[]>([]);
   const [pendingAppointmentPayments, setPendingAppointmentPayments] = useState<AppointmentWithPatient[]>([]);
   const [preCompletedAppointments, setPreCompletedAppointments] = useState<AppointmentWithExtras[]>([]);
@@ -38,7 +37,7 @@ export default function OperationsCenterPage() {
   const { toast } = useToast();
 
   const appointmentColumns = getAppointmentColumns();
-  const proposalColumns = getProposalColumns(); // NUEVAS COLUMNAS
+  const proposalColumns = getProposalColumns();
 
   useEffect(() => {
     setLoading(true);
@@ -75,19 +74,43 @@ export default function OperationsCenterPage() {
         setLoading(false);
     });
 
-    // --- NUEVA SUSCRIPCIÓN PARA PROPUESTAS ---
     const qProposals = query(collection(db, 'proposals'), orderBy('createdAt', 'desc'));
     const unsubscribeProposals = onSnapshot(qProposals, (snapshot) => {
         const proposalsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Proposal));
         setProposals(proposalsData);
     }, (error) => {
         console.error("Error en la suscripción de propuestas:", error);
-        toast({ variant: "destructive", title: "Error de Conexión", description: "No se pudo conectar a la base de datos de propuestas." });
+    });
+
+    // Suscripción a la subcolección 'payments' con estado 'pending'
+    const qPayments = query(collectionGroup(db, 'payments'), where('status', '==', 'pending'));
+    const unsubscribePayments = onSnapshot(qPayments, async (snapshot) => {
+        const paymentsData: PaymentWithContext[] = [];
+        for (const paymentDoc of snapshot.docs) {
+            const payment = { id: paymentDoc.id, ...paymentDoc.data() } as Payment;
+            const proposalRef = paymentDoc.ref.parent.parent; // proposals/{proposalId}
+            if (proposalRef) {
+                const proposalSnap = await getDoc(proposalRef);
+                if (proposalSnap.exists()) {
+                    const proposalData = proposalSnap.data() as Proposal;
+                    paymentsData.push({
+                        ...payment,
+                        proposalId: proposalRef.id,
+                        patientName: proposalData.patientName,
+                        patientUid: proposalData.patientUid,
+                    });
+                }
+            }
+        }
+        setPendingPlanPayments(paymentsData);
+    }, (error) => {
+        console.error("Error en la suscripción de pagos:", error);
     });
     
     return () => {
       unsubscribeAppointments();
-      unsubscribeProposals(); // Limpiar la nueva suscripción
+      unsubscribeProposals();
+      unsubscribePayments();
     };
   }, [toast]);
   
