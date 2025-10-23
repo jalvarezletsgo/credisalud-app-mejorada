@@ -1,17 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, Timestamp, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, Timestamp, runTransaction, updateDoc, deleteDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, UserProfile } from '@/types';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { syncGoogleCalendarEvent } from '@/app/dashboard/admin/user-management/actions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, User, Mail, Phone, Briefcase, Hash, MapPin, Calendar, Clock, DollarSign, Star, MessageSquareQuote, CheckSquare, XCircle, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Loader2, User, Mail, Phone, Briefcase, Hash, MapPin, Calendar, Clock, DollarSign, Star, MessageSquareQuote, CheckSquare, XCircle, RotateCcw, FileText, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from '@/components/ui/input';
 
 const StarRating = ({ rating }: { rating: number }) => (
     <div className="flex items-center">
@@ -31,6 +36,83 @@ const DetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, lab
     </div>
 );
 
+const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: Appointment, onConfirm: (details: any) => void, onClose: () => void }) => {
+    const [paymentMethod, setPaymentMethod] = useState<'cash_usd' | 'cash_ves'>('cash_usd');
+    const [exchangeRate, setExchangeRate] = useState<string>('');
+    const [notes, setNotes] = useState<string>('');
+
+    const handleSubmit = () => {
+        if (paymentMethod === 'cash_ves' && (!exchangeRate || parseFloat(exchangeRate) <= 0)) {
+            alert('Por favor, introduce una tasa de cambio válida.');
+            return;
+        }
+        onConfirm({
+            paymentMethod,
+            exchangeRate: paymentMethod === 'cash_ves' ? parseFloat(exchangeRate) : null,
+            notes,
+        });
+    };
+
+    return (
+        <Dialog open={true} onOpenChange={onClose}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Procesar Pago en Clínica</DialogTitle>
+                    <DialogDescription>
+                        Confirma los detalles del pago recibido para la cita de <strong>{appointment.patientName}</strong>.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                    <div className="p-4 rounded-lg bg-secondary text-center">
+                        <Label>Monto Total de la Consulta</Label>
+                        <p className="text-3xl font-bold text-primary">${(appointment.consultationPrice || 0).toFixed(2)}</p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="payment-method">Método de Pago</Label>
+                        <Select value={paymentMethod} onValueChange={(value: 'cash_usd' | 'cash_ves') => setPaymentMethod(value)}>
+                            <SelectTrigger id="payment-method">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="cash_usd">Efectivo (USD)</SelectItem>
+                                <SelectItem value="cash_ves">Efectivo (Bolívares)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    {paymentMethod === 'cash_ves' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="exchange-rate">Tasa de Cambio (Bs. por USD)</Label>
+                            <Input 
+                                id="exchange-rate" 
+                                type="number" 
+                                placeholder="Ej: 36.50" 
+                                value={exchangeRate}
+                                onChange={(e) => setExchangeRate(e.target.value)}
+                            />
+                        </div>
+                    )}
+                    <div className="space-y-2">
+                        <Label htmlFor="payment-notes">Notas o Referencia (Opcional)</Label>
+                        <Input 
+                            id="payment-notes" 
+                            placeholder="Ej: Pago parcial, billete de..."
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                        />
+                    </div>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button" variant="outline">Cancelar</Button>
+                    </DialogClose>
+                    <Button type="button" onClick={handleSubmit}>Confirmar Pago</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+};
+
+
 export default function AppointmentRecordPage() {
     const { id } = useParams();
     const router = useRouter();
@@ -38,36 +120,38 @@ export default function AppointmentRecordPage() {
     const [appointment, setAppointment] = useState<Appointment | null>(null);
     const [patient, setPatient] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-    useEffect(() => {
+    const fetchData = useMemo(() => async () => {
         if (!id || typeof id !== 'string') return;
         
-        const fetchData = async () => {
-            setLoading(true);
-            const appointmentRef = doc(db, 'appointments', id);
-            const appointmentSnap = await getDoc(appointmentRef);
+        setLoading(true);
+        const appointmentRef = doc(db, 'appointments', id);
+        const appointmentSnap = await getDoc(appointmentRef);
 
-            if (!appointmentSnap.exists()) {
-                toast({ variant: 'destructive', title: 'Error', description: 'No se encontró la cita.' });
-                setLoading(false);
-                return;
-            }
-
-            const appData = { ...appointmentSnap.data(), id: appointmentSnap.id } as Appointment;
-            setAppointment(appData);
-
-            if (appData.patientUid) {
-                const patientRef = doc(db, 'profiles', appData.patientUid);
-                const patientSnap = await getDoc(patientRef);
-                if (patientSnap.exists()) {
-                    setPatient(patientSnap.data() as UserProfile);
-                }
-            }
+        if (!appointmentSnap.exists()) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se encontró la cita.' });
             setLoading(false);
-        };
-        
-        fetchData();
+            return;
+        }
+
+        const appData = { ...appointmentSnap.data(), id: appointmentSnap.id } as Appointment;
+        setAppointment(appData);
+
+        if (appData.patientUid) {
+            const patientRef = doc(db, 'profiles', appData.patientUid);
+            const patientSnap = await getDoc(patientRef);
+            if (patientSnap.exists()) {
+                setPatient(patientSnap.data() as UserProfile);
+            }
+        }
+        setLoading(false);
     }, [id, toast]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     const handleUpdateStatus = async (newStatus: 'completada' | 'cancelada' | 'confirmada') => {
         if (!appointment || !patient) return;
@@ -83,9 +167,8 @@ export default function AppointmentRecordPage() {
                 const currentPulse = profileDoc.data().crediPulse || 0;
                 let pulseChange = 0;
 
-                // Si el paciente confirmó asistencia y el admin confirma la inasistencia, se revierte el premio.
                 if (newStatus === 'cancelada' && appointment.status === 'pre_completada') {
-                    pulseChange = -30; // Revertir los 30 puntos que ganó
+                    pulseChange = -30;
                 }
                 
                 transaction.update(appointmentRef, { status: newStatus, finalizedBy: 'credisalud', finalizedAt: Timestamp.now() });
@@ -94,15 +177,76 @@ export default function AppointmentRecordPage() {
                 }
             });
             toast({ title: 'Estado Actualizado', description: `La cita ahora está marcada como ${newStatus}.` });
-            // Forzar recarga de datos
-            const updatedDoc = await getDoc(appointmentRef);
-            setAppointment(updatedDoc.data() as Appointment);
+            fetchData();
 
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error', description: error.message });
         }
     };
+    
+    const handleCreateProposal = async () => {
+        if (!appointment) return;
+        router.push(`/dashboard/admin/proposals/${appointment.id}`);
+    };
 
+    const handleSyncCalendar = async () => {
+        if (!appointment?.id || !appointment?.appointmentDate) {
+            toast({ variant: 'destructive', title: "Datos incompletos", description: "No se puede sincronizar sin un ID de cita y una fecha." });
+            return;
+        }
+        setIsSyncing(true);
+        const result = await syncGoogleCalendarEvent(appointment as any);
+        if (result.success && result.googleEventId) {
+            toast({ title: "Sincronización Exitosa" });
+            fetchData(); // Actualizar datos para mostrar nuevo googleEventId si existe
+        } else {
+            toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error || "Ocurrió un error." });
+        }
+        setIsSyncing(false);
+    };
+
+    const handleDeleteAppointment = async () => {
+        if (!appointment) return;
+        try {
+            await deleteDoc(doc(db, 'appointments', appointment.id));
+            toast({ title: "Cita Eliminada", description: "La cita ha sido eliminada permanentemente." });
+            router.push('/dashboard/operations-center');
+        } catch (error) {
+            toast({ variant: 'destructive', title: "Error", description: "No se pudo eliminar la cita." });
+        }
+    };
+    
+    const handleProcessPayment = async (paymentDetails: any) => {
+        if (!appointment || !appointment.id || !appointment.patientUid) return;
+
+        const appointmentRef = doc(db, 'appointments', appointment.id);
+        const profileRef = doc(db, 'profiles', appointment.patientUid);
+
+        try {
+            await runTransaction(db, async (transaction) => {
+                const profileDoc = await transaction.get(profileRef);
+                if (!profileDoc.exists()) throw new Error("El perfil del paciente no fue encontrado.");
+                
+                const currentPulse = profileDoc.data().crediPulse || 0;
+                
+                transaction.update(appointmentRef, { 
+                    status: 'completada',
+                    paymentMethod: paymentDetails.paymentMethod,
+                    exchangeRate: paymentDetails.exchangeRate,
+                    paymentNotes: paymentDetails.notes,
+                    paidAt: Timestamp.now(),
+                });
+                transaction.update(profileRef, { crediPulse: currentPulse + 15 });
+            });
+
+            toast({ title: "Pago Procesado", description: "La cita se marcó como completada." });
+            setIsProcessingPayment(false);
+            fetchData();
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Error en la transacción", description: error.message });
+            setIsProcessingPayment(false);
+        }
+    };
 
     if (loading) {
         return <div className="flex items-center justify-center p-10"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -114,9 +258,10 @@ export default function AppointmentRecordPage() {
 
     const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email;
     const appointmentDate = appointment.appointmentDate.toDate();
+    const canProcessPayment = appointment.status === 'clinic_payment_pending' || appointment.status === 'confirmada';
 
     return (
-        <div className="p-4 md:p-8 max-w-5xl mx-auto">
+        <div className="p-4 md:p-8 max-w-7xl mx-auto">
             <div className="flex items-center mb-6">
                 <Button variant="outline" size="icon" className="mr-4" onClick={() => router.back()}>
                     <ArrowLeft className="h-4 w-4" />
@@ -128,27 +273,23 @@ export default function AppointmentRecordPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Columna de Paciente */}
-                <Card className="lg:col-span-1">
-                    <CardHeader><CardTitle>Información del Paciente</CardTitle></CardHeader>
-                    <CardContent className="space-y-4">
-                        <DetailItem icon={User} label="Nombre" value={patientFullName} />
-                        <DetailItem icon={Mail} label="Email" value={patient.email} />
-                        <DetailItem icon={Phone} label="Teléfono" value={patient.telefono || 'No proveído'} />
-                    </CardContent>
-                </Card>
-
-                {/* Columna de Cita */}
+                {/* Columna principal de información */}
                 <div className="lg:col-span-2 space-y-6">
                     <Card>
-                        <CardHeader><CardTitle>Detalles de la Cita</CardTitle></CardHeader>
-                        <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-6">
-                             <DetailItem icon={Briefcase} label="Especialidad" value={appointment.specialty} />
-                             <DetailItem icon={User} label="Doctor" value={appointment.doctorName} />
-                             <DetailItem icon={MapPin} label="Ubicación" value={appointment.clinicAddress || 'No especificada'} />
-                             <DetailItem icon={Calendar} label="Fecha" value={format(appointmentDate, "d MMMM yyyy", { locale: es })} />
-                             <DetailItem icon={Clock} label="Hora" value={format(appointmentDate, "h:mm a", { locale: es })} />
-                             <DetailItem icon={DollarSign} label="Costo Consulta" value={`$${appointment.consultationPrice.toFixed(2)}`} />
+                        <CardHeader><CardTitle>Información General</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <div className="space-y-4">
+                                <DetailItem icon={User} label="Paciente" value={patientFullName} />
+                                <DetailItem icon={Mail} label="Email" value={patient.email} />
+                                <DetailItem icon={Phone} label="Teléfono" value={patient.telefono || 'No proveído'} />
+                                <DetailItem icon={Hash} label="ID de Paciente" value={<span className="font-mono text-xs">{patient.uid}</span>} />
+                            </div>
+                            <div className="space-y-4">
+                                <DetailItem icon={Briefcase} label="Especialidad" value={appointment.specialty} />
+                                <DetailItem icon={User} label="Doctor" value={appointment.doctorName} />
+                                <DetailItem icon={MapPin} label="Ubicación" value={appointment.clinicAddress || 'No especificada'} />
+                                <DetailItem icon={Calendar} label="Fecha y Hora" value={format(appointmentDate, "d MMM yyyy, h:mm a", { locale: es })} />
+                            </div>
                         </CardContent>
                     </Card>
 
@@ -192,14 +333,55 @@ export default function AppointmentRecordPage() {
                         </CardContent>
                     </Card>
                 </div>
+                
+                {/* Columna de Acciones */}
+                <div className="lg:col-span-1 space-y-4">
+                    <Card>
+                        <CardHeader><CardTitle>Acciones</CardTitle></CardHeader>
+                        <CardContent className="flex flex-col space-y-2">
+                             {canProcessPayment && (
+                                <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => setIsProcessingPayment(true)}>
+                                    <DollarSign className="h-4 w-4 mr-2" /> Procesar Pago en Clínica
+                                </Button>
+                             )}
+                            <Button className="w-full" onClick={handleCreateProposal}>
+                                <FileText className="h-4 w-4 mr-2" /> Crear/Ver Presupuesto
+                            </Button>
+                             <Button className="w-full" onClick={handleSyncCalendar} disabled={isSyncing}>
+                                <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                                {isSyncing ? 'Sincronizando...' : (appointment.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
+                            </Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                     <Button variant="destructive" className="w-full">
+                                        <Trash2 className="h-4 w-4 mr-2" />
+                                        Eliminar Cita
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader><AlertDialogTitle>¿Estás absolutamente seguro?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Esto eliminará permanentemente la cita de la base de datos.</AlertDialogDescription></AlertDialogHeader>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeleteAppointment}>Sí, eliminar</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
+            {isProcessingPayment && (
+                <ProcessPaymentForm 
+                    appointment={appointment}
+                    onConfirm={handleProcessPayment}
+                    onClose={() => setIsProcessingPayment(false)}
+                />
+            )}
         </div>
     );
 }
 
-// ShadCN Label Component (ya que no se puede importar directamente)
 const Label = ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
   <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" {...props}>
     {children}
   </label>
 );
+
+    
