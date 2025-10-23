@@ -9,8 +9,7 @@ import { DataTable } from './data-table';
 import { HeartPulse, UserPlus, ShieldCheck, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
-// import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
-import { ensureAdminRole } from './actions';
+import { ensureAdminRole, sendMarketingCampaignEmail } from './actions';
 import { useToast } from '@/components/ui/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
@@ -99,47 +98,40 @@ export default function UserManagementPage() {
   };
   
   const handleSendMarketingCampaign = async () => {
-    //   if (campaignTargetUsers.length === 0) {
-    //       toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay usuarios a quienes enviar la campaña.' });
-    //       return;
-    //   }
+      if (campaignTargetUsers.length === 0) {
+          toast({ variant: 'destructive', title: 'No hay usuarios', description: 'No hay usuarios a quienes enviar la campaña.' });
+          return;
+      }
 
-    //   setIsSendingCampaign(true);
-    //   setCampaignDialogOpen(false); // Cierra el diálogo
-    //   toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${campaignTargetUsers.length} usuario(s). Esto puede tardar.` });
+      setIsSendingCampaign(true);
+      setCampaignDialogOpen(false); // Cierra el diálogo
+      toast({ title: 'Iniciando Campaña de Marketing', description: `Se enviarán correos a ${campaignTargetUsers.length} usuario(s). Esto puede tardar.` });
 
-    //   let successCount = 0;
-    //   let errorCount = 0;
+      let successCount = 0;
+      let errorCount = 0;
 
-    //   for (const profile of campaignTargetUsers) {
-    //       if (profile.email) {
-    //           try {
-    //               await sendMarketingCampaignEmail({
-    //                   patientEmail: profile.email,
-    //                   patientName: profile.nombre || profile.email.split('@')[0],
-    //                   imageUrl: campaignImageUrl, // Pasar la URL de la imagen
-    //               });
-    //               successCount++;
-    //           } catch (error) {
-    //               console.error(`Failed to send email to ${profile.email}:`, error);
-    //               errorCount++;
-    //           }
-    //       }
-    //   }
+      for (const profile of campaignTargetUsers) {
+          if (profile.email) {
+              try {
+                  await sendMarketingCampaignEmail({
+                      patientEmail: profile.email,
+                      patientName: profile.nombre || profile.email.split('@')[0],
+                      imageUrl: campaignImageUrl, // Pasar la URL de la imagen
+                  });
+                  successCount++;
+              } catch (error) {
+                  console.error(`Failed to send email to ${profile.email}:`, error);
+                  errorCount++;
+              }
+          }
+      }
 
-    //   setIsSendingCampaign(false);
-    //   toast({
-    //       title: 'Campaña Finalizada',
-    //       description: `Se enviaron ${successCount} correos con éxito. Fallaron ${errorCount}.`,
-    //       className: 'bg-green-600 text-white',
-    //   });
-    toast({
-        variant: 'destructive',
-        title: 'Función Deshabilitada',
-        description: 'El envío de campañas de marketing está temporalmente deshabilitado.',
-    });
-    setCampaignDialogOpen(false);
-    return;
+      setIsSendingCampaign(false);
+      toast({
+          title: 'Campaña Finalizada',
+          description: `Se enviaron ${successCount} correos con éxito. Fallaron ${errorCount}.`,
+          className: 'bg-green-600 text-white',
+      });
   };
 
   return (

@@ -43,6 +43,13 @@ interface ProposalEmailData {
     ccEmail?: string;
 }
 
+interface MarketingCampaignEmailData {
+    patientEmail: string;
+    patientName: string;
+    imageUrl?: string;
+}
+
+
 interface AppointmentSyncData {
   id: string;
   patientName: string;
@@ -70,6 +77,36 @@ const capitalizeName = (name: string) => {
 };
 
 // --- ACCIONES DE SERVIDOR ---
+
+export async function sendMarketingCampaignEmail(data: MarketingCampaignEmailData) {
+    const { patientEmail, patientName, imageUrl } = data;
+    const finalImageUrl = imageUrl || 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/campaign-default.png?alt=media&token=a1b2c3d4-e5f6-7890-1234-abcdef123456'; // URL por defecto
+
+    const mailOptions = {
+        from: { name: 'Novedades de CrediSalud', address: 'citas@credisaludve.com' },
+        to: patientEmail,
+        subject: `¡Hola ${patientName}, tenemos algo para ti!`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; text-align: center;">
+                <img src="${finalImageUrl}" alt="Campaña de Marketing CrediSalud" style="width: 100%; max-width: 600px; height: auto; border-radius: 8px;" />
+                <h1 style="color: #333;">Descubre nuestras nuevas promociones</h1>
+                <p>Hola ${patientName}, te invitamos a explorar las últimas ofertas y servicios que hemos preparado pensando en tu bienestar.</p>
+                <a href="https://www.credisaludve.com" style="display: inline-block; padding: 12px 24px; background-color: #10b981; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                    Ver Promociones
+                </a>
+            </div>
+        `,
+    };
+
+    try {
+        await mainTransporter.sendMail(mailOptions);
+        return { success: true };
+    } catch (error: any) {
+        console.error(`Error al enviar correo de campaña a ${patientEmail}:`, error);
+        return { success: false, error: error.message };
+    }
+}
+
 
 export async function sendAppointmentConfirmationEmail(appointmentData: AppointmentEmailData) {
     const { patientEmail, patientName, doctorName, specialty, appointmentDate, consultationType, clinicAddress } = appointmentData;
