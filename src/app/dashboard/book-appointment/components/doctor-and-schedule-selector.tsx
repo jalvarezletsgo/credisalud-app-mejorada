@@ -147,14 +147,14 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // --- RENDER LOGIC ---
 
-  const disabledDays: Matcher[] = doctorSchedule ? [
-      { before: new Date() }, // Días pasados
-      (day: Date) => {
-          const dayStart = startOfDay(day);
-          const scheduleForDay = doctorSchedule.find(d => startOfDay(d.date).getTime() === dayStart.getTime());
-          return !scheduleForDay || scheduleForDay.slots.every(slot => !slot.isAvailable);
-      }
-  ] : [{ before: new Date() }];
+  const availableDays = doctorSchedule ? doctorSchedule.filter(d => d.slots.some(s => s.isAvailable)).map(d => d.date) : [];
+  
+  const modifiers = {
+    available: availableDays
+  };
+
+  const disabledDays: Matcher = { before: new Date() };
+
 
   return (
     <div className="p-6 border rounded-lg shadow-sm bg-white space-y-6">
@@ -179,6 +179,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
                                 doctor={selectedDoctor}
                                 selectedDay={selectedDay}
                                 onDaySelect={setSelectedDay}
+                                modifiers={modifiers}
                                 disabledDays={disabledDays}
                                 slots={currentDaySlots}
                                 selectedSlot={selectedSlot}
@@ -245,7 +246,7 @@ const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfileForClient
     </div>
 );
 
-const ScheduleView = ({ doctor, selectedDay, onDaySelect, disabledDays, slots, selectedSlot, onSlotSelect }: any) => (
+const ScheduleView = ({ doctor, selectedDay, onDaySelect, modifiers, disabledDays, slots, selectedSlot, onSlotSelect }: any) => (
     <div className="flex flex-col md:flex-row gap-8 animate-fade-in">
         <div className="flex-shrink-0 flex flex-col items-center">
             <p className='text-center font-semibold mb-2'>{`Dr. ${doctor.nombre} ${doctor.apellido}`}</p>
@@ -255,7 +256,11 @@ const ScheduleView = ({ doctor, selectedDay, onDaySelect, disabledDays, slots, s
                 onSelect={onDaySelect}
                 locale={es}
                 className="rounded-md border"
+                modifiers={modifiers}
                 disabled={disabledDays}
+                modifiersClassNames={{
+                  available: 'font-bold text-primary'
+                }}
                 fromMonth={new Date()}
                 toMonth={new Date(new Date().setMonth(new Date().getMonth() + 2))}
             />
