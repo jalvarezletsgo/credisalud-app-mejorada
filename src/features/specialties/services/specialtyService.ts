@@ -17,22 +17,22 @@ export interface Specialty {
 
 // --- FUENTE ÚNICA DE VERDAD ---
 // Esta es nuestra lista maestra. El sistema se asegurará de que Firestore refleje esto.
+// --- AHORA EN ORDEN PERSONALIZADO ---
 const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
   { name: 'Cirugía Plástica' },
-  { name: 'Farmacia' },
+  { name: 'Tratamientos Estéticos' },
   { name: 'Odontología' },
-  { name: 'Oftalmología' },
   { 
     name: 'Otorrinolaringología',
     imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGOTORI.PNG?alt=media&token=aa97901d-3240-4bc2-bcc2-f3cf90e8e37b'
   },
-  { name: 'Quirófanos' },
+  { name: 'Oftalmología' },
   { name: 'Urología' },
-  { name: 'Traumatología' },
   { name: 'Ginecología' },
+  { name: 'Traumatología' },
   { name: 'Cardiología' },
   { name: 'Pediatría' },
-  { name: 'Tratamientos Estéticos' },
+  { name: 'Farmacia' },
   { name: 'Laboratorio' },
   { name: 'Prueba de Esfuerzo' },
   { 
@@ -43,7 +43,9 @@ const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
     name: 'Neurología',
     imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGNEURO.PNG?alt=media&token=c1c2338f-aa7a-4d2b-a7d3-bfbf1a1a612a'
   },
+  { name: 'Quirófanos' },
 ];
+
 
 const generateSlug = (name: string): string => {
     return name.toLowerCase()
@@ -83,17 +85,14 @@ export async function getAllSpecialties(): Promise<Specialty[]> {
       console.log("¡Especialidades pobladas con éxito!");
     }
     
-    // Leemos la lista completa y actualizada desde la fuente maestra.
-    return masterWithSlugs
-        .map(s => ({ slug: s.slug, name: s.name, imageUrl: s.imageUrl }))
-        .sort((a, b) => a.name.localeCompare(b.name)); // Devolver ordenado alfabéticamente
+    // Devolvemos la lista maestra directamente, respetando el orden manual.
+    return masterWithSlugs.map(s => ({ slug: s.slug, name: s.name, imageUrl: s.imageUrl }));
 
   } catch (error) {
     console.error("Error crítico al obtener/poblar las especialidades de Firestore:", error);
     // Como fallback, usamos la lista maestra para no romper la UI.
     return masterSpecialtiesList
-        .map(s => ({ slug: generateSlug(s.name), name: s.name, imageUrl: s.imageUrl }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .map(s => ({ slug: generateSlug(s.name), name: s.name, imageUrl: s.imageUrl }));
   }
 }
 
