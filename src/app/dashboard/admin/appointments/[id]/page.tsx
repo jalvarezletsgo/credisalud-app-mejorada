@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -17,6 +18,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
 
 const StarRating = ({ rating }: { rating: number }) => (
     <div className="flex items-center">
@@ -315,7 +318,7 @@ export default function AppointmentRecordPage() {
 
     const patientFullName = `${patient.nombre || ''} ${patient.apellido || ''}`.trim() || patient.email;
     const appointmentDate = appointment.appointmentDate.toDate();
-    const canProcessPayment = appointment.status === 'clinic_payment_pending' || appointment.status === 'confirmada';
+    const canProcessPayment = appointment.status === 'clinic_payment_pending' || appointment.status === 'confirmada' || appointment.status === 'pre_completada';
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
@@ -448,8 +451,3 @@ export default function AppointmentRecordPage() {
     );
 }
 
-const Label = ({ children, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) => (
-  <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" {...props}>
-    {children}
-  </label>
-);
