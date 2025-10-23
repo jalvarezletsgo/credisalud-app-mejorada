@@ -32,8 +32,8 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         months: proposal.doctorSuggestedMonths,
     });
     
-    // CORRECCIÓN: El total a pagar para activar es el aporte más los gastos.
-    const totalRequiredToActivate = (financials.initialPayment.finalAmount + financials.adminFee);
+    // CORRECCIÓN: La meta de activación es G.A. + 1 cuota
+    const activationGoalAmount = financials.adminFee + financials.monthlyPayment;
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
@@ -55,7 +55,6 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         setIsProcessing(true);
         try {
             const storage = getStorage(app);
-            // La ruta correcta a la subcolección de pagos
             const paymentsCollection = collection(db, 'proposals', proposal.id, 'payments');
             const newPaymentRef = doc(paymentsCollection);
 
@@ -67,19 +66,17 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                 receiptUrl = await getDownloadURL(uploadResult.ref);
             }
             
-            // Guardar el nuevo documento de pago
             await setDoc(newPaymentRef, {
                 amount: paymentAmount,
                 createdAt: Timestamp.now(),
-                method: 'transfer', // Método por defecto, podría ser dinámico
-                status: 'pending', // Siempre pendiente de verificación
-                paidTo: 'credisalud', // Los aportes iniciales siempre a CrediSalud
+                method: 'transfer', 
+                status: 'pending', 
+                paidTo: 'credisalud',
                 notes: 'Aporte para activación de plan reportado por el paciente.',
                 receiptUrl: receiptUrl,
             });
 
             toast({ title: 'Aporte Registrado para Verificación', description: 'Tu pago ha sido enviado y será verificado por un administrador.' });
-            // Limpiar el formulario
             setAmount('');
             setReceipt(null);
             const receiptInput = document.getElementById('receipt-input');
@@ -106,12 +103,12 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             </CardHeader>
             <CardContent>
                 <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
-                    <p className="text-sm text-muted-foreground">Aporte Mínimo para Activar</p>
-                    <p className="text-3xl font-bold text-green-600">${financials.initialPayment.finalAmount.toFixed(2)}</p>
+                    <p className="text-sm text-muted-foreground">Monto de 1ra Cuota (F.M.A)</p>
+                    <p className="text-xl font-bold">${financials.monthlyPayment.toFixed(2)}</p>
                     <p className="text-sm text-muted-foreground font-semibold">
                         + Gastos Administrativos: ${financials.adminFee.toFixed(2)}
                     </p>
-                    <p className="text-lg font-bold">Saldo Pendiente para Activar: ${totalRequiredToActivate.toFixed(2)}</p>
+                    <p className="text-lg font-bold mt-2">Saldo Pendiente para Activar: ${activationGoalAmount.toFixed(2)}</p>
                 </div>
                  <div className="mt-6 space-y-4">
                     <h4 className="font-semibold">Registrar Nuevo Aporte</h4>
@@ -120,7 +117,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
                             <label htmlFor="amount" className="text-xs">Monto Registrado</label>
                             <div className="relative">
                                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input id="amount" type="number" placeholder="1863.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} className="pl-8" />
+                                <Input id="amount" type="number" placeholder="Ej: 250.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} className="pl-8" />
                             </div>
                         </div>
                         <div className="space-y-1">
@@ -137,3 +134,4 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
         </Card>
     );
 }
+    

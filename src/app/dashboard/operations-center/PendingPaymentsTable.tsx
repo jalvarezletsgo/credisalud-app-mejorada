@@ -8,10 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Eye, Check, X, Link as LinkIcon, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { doc, updateDoc, writeBatch, getDoc } from 'firebase/firestore';
+import { doc, writeBatch, getDoc, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/components/ui/use-toast';
-import type { PaymentWithContext, Proposal } from '@/types';
+import type { PaymentWithContext, Proposal, UserProfile } from '@/types';
+import { sendPaymentVerifiedEmail } from '../../admin/user-management/actions';
 
 interface PendingPaymentsTableProps {
     payments: PaymentWithContext[];
@@ -27,6 +28,7 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
         try {
             const paymentRef = doc(db, 'proposals', payment.proposalId, 'payments', payment.id);
             const proposalRef = doc(db, 'proposals', payment.proposalId);
+            const profileRef = doc(db, 'profiles', payment.patientUid);
 
             const batch = writeBatch(db);
             
@@ -35,18 +37,25 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
                 verifiedAt: new Date(),
             });
             
+            let profileData: UserProfile | null = null;
             if (newStatus === 'verified') {
-                const proposalSnap = await getDoc(proposalRef);
-                if (proposalSnap.exists()) {
-                    const proposalData = proposalSnap.data() as Proposal;
-                    if(proposalData.status === 'approved') {
-                        // Aquí iría la lógica para verificar si el aporte inicial se ha cumplido.
-                        // Por ahora, solo se marca como verificado.
-                    }
+                const profileSnap = await getDoc(profileRef);
+                if (profileSnap.exists()) {
+                    profileData = profileSnap.data() as UserProfile;
+                    batch.update(profileRef, { crediPulse: increment(20) });
                 }
             }
 
             await batch.commit();
+            
+            if (newStatus === 'verified' && profileData) {
+                 await sendPaymentVerifiedEmail({
+                    patientEmail: profileData.email,
+                    patientName: profileData.nombre || '',
+                    amountPaid: payment.amount,
+                    userProfile: profileData,
+                });
+            }
 
             toast({
                 title: `Pago ${newStatus === 'verified' ? 'Verificado' : 'Rechazado'}`,
@@ -146,3 +155,4 @@ export function PendingPaymentsTable({ payments }: PendingPaymentsTableProps) {
         </div>
     );
 }
+    
