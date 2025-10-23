@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
+import { DashboardContext, Role, roleRootPaths } from '@/context/DashboardContext';
 import type { UserProfile } from '@/types';
 import { Toaster } from 'react-hot-toast';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 const FullScreenLoader = () => (
     <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="flex flex-col items-center">
-            <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+            <HeartPulse className="h-12 w-12 animate-pulse text-primary mb-4" />
             <p className="text-lg text-muted-foreground">Cargando tu sesión...</p>
         </div>
     </div>
@@ -134,7 +134,7 @@ const RoleViewSwitcher = ({ currentView, setView, onLinkClick }: { currentView: 
 }
 
 const SidebarContent = ({ onLinkClick }: { onLinkClick?: () => void }) => {
-    const { user, userProfile, logout: logOut, impersonatedUser, isSuperAdmin, isAdmin } = useAuth();
+    const { user, userProfile, logout: logOut, impersonatedUser, isSuperAdmin, isAdmin, stopImpersonating } = useAuth();
     const { viewRole, setViewRole } = useDashboard();
     const router = useRouter();
     const pathname = usePathname();
@@ -167,12 +167,6 @@ const SidebarContent = ({ onLinkClick }: { onLinkClick?: () => void }) => {
    const navLinks = canSwitchRoles
     ? roleSpecificLinks[viewRole] 
     : roleSpecificLinks[(displayedProfile?.role as Role)] || [];
-
-    const stopImpersonating = () => {
-        // Esta función debe venir del contexto de Auth, por ahora la simulamos
-        console.log("Dejando de suplantar...");
-    };
-
 
     return (
         <div className="flex h-full flex-col">
@@ -210,13 +204,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const { user, userProfile, loading: authLoading, impersonatedUser, stopImpersonating, realUserProfile } = useAuth();
   const [viewRole, setViewRole] = useState<Role>('admin');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!authLoading && !user) {
-      const router = useRouter();
-      router.push('/login');
-    }
-  }, [user, authLoading]);
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (impersonatedUser) {
@@ -230,6 +219,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         }
     }
   }, [impersonatedUser, userProfile]);
+  
+  useEffect(() => {
+    if (authLoading || !userProfile) return;
+    
+    if (!(userProfile.role === 'admin' || userProfile.role === 'superadmin') && pathname.includes('/admin')) {
+      console.warn(`Acceso denegado para rol '${userProfile.role}' a la ruta '${pathname}'. Redirigiendo.`);
+      router.replace(roleRootPaths[userProfile.role as Role] || '/dashboard');
+      return;
+    }
+
+  }, [pathname, userProfile, authLoading, router]);
 
   if (authLoading || !userProfile) {
     return <FullScreenLoader />;

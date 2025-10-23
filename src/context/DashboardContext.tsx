@@ -2,7 +2,7 @@
 import { createContext, useContext } from 'react';
 
 // --- Contexto y Hooks ---
-export type Role = 'patient' | 'admin' | 'vendor' | 'doctor' | 'superadmin' | 'guest' | 'assistant';
+export type Role = 'patient' | 'admin' | 'vendor' | 'doctor' | 'superadmin' | 'guest' | 'assistant' | 'corporate';
 
 export const roleRootPaths: Record<Role, string> = {
     admin: '/dashboard/financial-dashboard',
@@ -10,8 +10,9 @@ export const roleRootPaths: Record<Role, string> = {
     patient: '/dashboard/patient-panel',
     vendor: '/dashboard/vendor-panel',
     doctor: '/dashboard/doctor-panel',
-    guest: '/dashboard', // Default path for guests
-    assistant: '/dashboard', // Default path for assistants
+    assistant: '/dashboard/doctor-panel',
+    corporate: '/dashboard', // Asumiendo un dashboard corporativo genérico
+    guest: '/dashboard',
 };
 
 interface DashboardContextType { 
