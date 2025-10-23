@@ -90,13 +90,6 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-                <div className="flex-grow">
-                    <h1 className="text-2xl md:text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
-                    <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
-                </div>
-            </div>
-
             <div className="grid gap-6 md:grid-cols-2">
                 <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
                 <StatCard title="Tu Wallet" value="$0.00" icon={<Wallet className="h-4 w-4 text-muted-foreground" />} />
