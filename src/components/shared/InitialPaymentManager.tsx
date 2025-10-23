@@ -4,7 +4,7 @@ import React, { useState, ChangeEvent } from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, DollarSign, Upload, Shield, Award } from "lucide-react";
+import { Loader2, DollarSign, Upload, Shield, Award, Clock } from "lucide-react";
 import { useToast } from '@/components/ui/use-toast';
 import { doc, setDoc, collection, Timestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -32,7 +32,10 @@ export default function InitialPaymentManager({ proposal, payments }: InitialPay
         months: proposal.doctorSuggestedMonths,
     });
     
+    // --- LÓGICA DE PAGOS (VERIFICADOS Y PENDIENTES) ---
     const totalVerifiedPaid = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
+    const totalPendingPaid = payments.filter(p => p.status === 'pending').reduce((sum, p) => sum + p.amount, 0);
+    const totalReportedPaid = totalVerifiedPaid + totalPendingPaid;
 
     const adminFeeGoal = financials.adminFee;
     const firstInstallmentGoal = financials.monthlyPayment;
@@ -40,16 +43,25 @@ export default function InitialPaymentManager({ proposal, payments }: InitialPay
     const isAdminFeePaid = totalVerifiedPaid >= adminFeeGoal;
     const isFirstInstallmentPaid = totalVerifiedPaid >= (adminFeeGoal + firstInstallmentGoal);
     
+    // --- LÓGICA DE VISUALIZACIÓN DE METAS Y ESTADOS ---
     let currentGoalAmount = 0;
     let currentGoalDescription = "";
+    let isCurrentGoalMetByPending = false;
+
     if (!isAdminFeePaid) {
         currentGoalAmount = adminFeeGoal - totalVerifiedPaid;
         currentGoalDescription = "Saldo Pendiente para Gastos Administrativos";
+        if(totalReportedPaid >= adminFeeGoal) {
+            isCurrentGoalMetByPending = true;
+        }
     } else if (!isFirstInstallmentPaid) {
         currentGoalAmount = (adminFeeGoal + firstInstallmentGoal) - totalVerifiedPaid;
         currentGoalDescription = "Saldo Pendiente para Primera Cuota (Activación)";
+        if(totalReportedPaid >= (adminFeeGoal + firstInstallmentGoal)) {
+            isCurrentGoalMetByPending = true;
+        }
     }
-
+    
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             setReceipt(e.target.files[0]);
@@ -124,6 +136,12 @@ export default function InitialPaymentManager({ proposal, payments }: InitialPay
                         <h3 className="text-xl font-bold mt-4">¡Plan Activado!</h3>
                         <p>Has completado todos los pasos iniciales. Tu plan de financiamiento está oficialmente activo.</p>
                     </div>
+                ) : isCurrentGoalMetByPending ? (
+                    <div className="p-6 bg-amber-50 text-amber-800 rounded-lg text-center">
+                        <Clock className="mx-auto h-12 w-12 text-amber-600 animate-pulse" />
+                        <h3 className="text-xl font-bold mt-4">Verificación Pendiente</h3>
+                        <p>Hemos recibido tu reporte de aporte. Nuestro equipo lo verificará en las próximas 24 horas. Te notificaremos por correo una vez aprobado para que continúes al siguiente paso.</p>
+                    </div>
                 ) : (
                     <>
                         <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
@@ -137,7 +155,7 @@ export default function InitialPaymentManager({ proposal, payments }: InitialPay
                                     <label htmlFor="amount" className="text-xs">Monto Registrado</label>
                                     <div className="relative">
                                         <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                        <Input id="amount" type="number" placeholder="Ej: 250.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} className="pl-8" />
+                                        <Input id="amount" type="number" placeholder="Ej: 138.00" value={amount} onChange={(e) => setAmount(e.target.value)} disabled={isProcessing} className="pl-8" />
                                     </div>
                                 </div>
                                 <div className="space-y-1">

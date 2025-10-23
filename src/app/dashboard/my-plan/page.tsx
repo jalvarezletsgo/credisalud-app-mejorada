@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, FileText, Scroll, MessageSquareQuote, Download, Mail } from 'lucide-react';
+import { Loader2, FileText, Scroll, MessageSquareQuote, Download, Mail, Clock } from 'lucide-react';
 import { useEffect, useState, UIEvent } from 'react';
 import { collection, query, where, onSnapshot, orderBy, limit, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -18,20 +18,28 @@ import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
 import html2pdf from 'html2pdf.js';
 
-const getStepFromProposal = (proposal: Proposal | null, totalPaid: number, adminFee: number, firstInstallment: number): number => {
+const getStepFromProposal = (proposal: Proposal | null, payments: Payment[], adminFee: number, firstInstallment: number): number => {
     if (!proposal) return 1;
 
-    const isContractAccepted = !!proposal.contractAcceptedDate;
-    const isAdminFeePaid = totalPaid >= adminFee;
-    const isFirstInstallmentPaid = totalPaid >= adminFee + firstInstallment;
+    const totalVerifiedPaid = payments.filter(p => p.status === 'verified').reduce((acc, p) => acc + p.amount, 0);
+    const totalPendingPaid = payments.filter(p => p.status === 'pending').reduce((acc, p) => acc + p.amount, 0);
+    const totalReported = totalVerifiedPaid + totalPendingPaid;
 
-    if (isFirstInstallmentPaid && proposal.status === 'active') return 5;
-    if (isAdminFeePaid) return 4; // Listo para pagar 1ra cuota
-    if (isContractAccepted) return 3; // Contrato aceptado, listo para pagar G.A.
-    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'approved') return 2; // Presupuesto
+    const isContractAccepted = !!proposal.contractAcceptedDate;
+    const isGAFullyVerified = totalVerifiedPaid >= adminFee;
+    const isFirstInstallmentVerified = totalVerifiedPaid >= adminFee + firstInstallment;
     
-    return 1;
+    const isGAReported = totalReported >= adminFee;
+
+    if (isFirstInstallmentVerified && proposal.status === 'active') return 5; // Plan Activo
+    if (isGAFullyVerified) return 4; // Activación (Pagar 1ra Cuota)
+    if (isContractAccepted && isGAReported) return 3; // Formalización (GA en verificación)
+    if (isContractAccepted) return 3; // Formalización (Aceptar Contrato y Pagar GA)
+    if (['sent', 'negotiation', 'approved'].includes(proposal.status)) return 2; // Presupuesto
+    
+    return 1; // Cita Médica
 };
+
 
 const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patientName: string }) => {
     const formalizationDate = proposal.createdAt?.toDate().toLocaleDateString('es-VE', { year: 'numeric', month: 'long', day: 'numeric' }) || 'Fecha no disponible';
@@ -57,7 +65,7 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
                  <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin. Dicha inscripción tendrá un costo que será utilizado para sufragar exclusivamente honorarios de representación y gastos de divulgación. Por esta razón, el pago bajo este concepto no podrá ser reintegrado, luego de transcurrido el plazo establecido en la legislación vigente para la Defensa de las Personas en el Acceso a los Bienes y Servicios, contado a partir de la firma de la solicitud de inscripción y la aceptación de estas condiciones generales.</li>
                 <li><strong>SEGUNDA: De la CIRUGÍA elegida son mencionadas en la solicitud de inscripción.</strong> El precio de dicha CIRUGÍA durante toda la vigencia del programa será el "Precio Indicado Por El Doctor Tratante" determinado o sugerido por el cliente o autorizado por la administradora, en adelante denominado por sus siglas P.V.P. Cada vez que estos modifiquen el P.V.P., LA ADMINISTRADORA automáticamente modificará el precio de referencia. Esta variación del P.V.P. será válida para EL AFILIADO sea o no "intervenido", durante todo el plan, hasta que adquiera la totalidad de los ( ) Factores Mínimos de Adquisición (FM.A.) establecidos en el mismo.</li>
                 <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo.</strong> El Factor Mínimo de Adquisición, en adelante denominado por sus siglas F.M.A., será la unidad de pago ordinaria que el programa prevé. El valor de cada F.M.A. equivale al 3,4113% del P.V.P., calculado al día de su efectivo pago; y está conformado por los siguientes conceptos: Aporte puro (2,8571%), Costo administrativo (0,40%), Fondo de reserva (0,14%), y Garantía de pago (0,0142%). EL AFILIADO se compromete a adquirir cada uno de los ( ) F.M.A. establecidos en el plan por adelantado, mensual e ininterrumpidamente, el día que LA ADMINISTRADORA establezca como fecha de vencimiento.</li>
-                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°), duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses. Se considerará honrado el compromiso asumido por EL AFILIADO cuando éste demuestre haber cancelado a LA ADMINISTRADORA, la totalidad de los ( ) F.M.A. previstos en el Plan.</li>
+                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°) y duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses. Se considerará honrado el compromiso asumido por EL AFILIADO cuando éste demuestre haber cancelado a LA ADMINISTRADORA la totalidad de los F.M.A. previstos en el Plan.</li>
                 <li><strong>Quinta: De la inexistencia de intereses y del atraso en la adquisición de los F. M. A.</strong> El plan no prevé el pago de intereses. El atraso se producirá si a la fecha de vencimiento EL AFILIADO no ha adquirido el o los F.M.A. correspondientes. Ante este incumplimiento, deberá cancelar un gravamen punitorio, equivalente al 5% mensual de cada F.M.A. en atraso. LA ADMINISTRADORA ofrecerá un descuento por pronto pago del 5% sobre el valor del F.M.A. si este es cancelado con más de tres (3) días de antelación a su fecha de vencimiento.</li>
                 <li><strong>Sexta: Del seguro para emergencia.</strong> El porcentaje señalado bajo este concepto tiene como propósito asegurar al paciente para que en caso de presentarse una urgencia médica que no pueda ser tratada en la unidad quirúrgica contratada, se pueda accionar este seguro y pueda ser trasladado a un lugar donde cuenten con los equipos médicos necesarios.</li>
                 <li><strong>SÉPTIMA: Se denomina "Adjudicatario"</strong> a EL AFILIADO cuando ha sido designado para recibir la orden para su intervención, siempre y cuando cumpla con los requisitos establecidos.</li>
@@ -217,15 +225,13 @@ export default function MyPlanPage() {
 
   if (loading || authLoading) return <div className="flex justify-center items-center h-full p-10"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
-  const totalPaid = payments.filter(p => p.status === 'verified').reduce((acc, p) => acc + p.amount, 0);
-
   const financials = calculateFinancials({
     doctorBudget: proposal?.appointmentBudgetAmount,
     voluntaryContributionPercent: proposal?.doctorMinimumUpfrontPercent,
     months: proposal?.doctorSuggestedMonths,
   });
 
-  const currentStep = getStepFromProposal(proposal, totalPaid, financials.adminFee, financials.monthlyPayment);
+  const currentStep = getStepFromProposal(proposal, payments, financials.adminFee, financials.monthlyPayment);
 
   if (!proposal) return <div className="space-y-8 max-w-4xl mx-auto"><JourneyStepper currentStep={1} /><Card className="text-center"><CardHeader><CardTitle>Sin presupuesto</CardTitle></CardHeader></Card></div>;
 
@@ -278,40 +284,42 @@ export default function MyPlanPage() {
       {currentStep >= 3 && (
         <>
             <FinancingProgressBar proposal={proposal} payments={payments} />
-
-            {/* --- PASO 3: FORMALIZACIÓN (ACEPTAR CONTRATO) --- */}
-            {currentStep === 3 && !proposal.contractAcceptedDate && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Paso 3 de 5: Formalización del Contrato</CardTitle>
-                        <CardDescription>Lee los términos y condiciones. Al aceptar, podrás proceder a pagar los Gastos Administrativos.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex gap-2 mb-4">
-                            <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4" /> Descargar PDF</Button>
-                            <Button variant="outline" onClick={handleSendEmail}><Mail className="mr-2 h-4 w-4" /> Enviar a mi Correo</Button>
-                        </div>
-                        <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md bg-gray-50">
-                            {userProfile && <ContractContent proposal={proposal} patientName={`${userProfile.nombre} ${userProfile.apellido}`} />}
-                        </div>
-                        {!scrolledToEnd && (
-                            <div className="text-center text-sm text-blue-600 font-semibold mt-4 p-2 bg-blue-50 rounded-lg flex items-center justify-center">
-                               <Scroll className="h-4 w-4 mr-2 animate-bounce" /> Desliza hasta el final para poder aceptar.
+            
+            {currentStep === 3 && (
+                proposal.contractAcceptedDate ? (
+                     <InitialPaymentManager proposal={proposal} payments={payments} />
+                ) : (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Paso 3 de 5: Formalización del Contrato</CardTitle>
+                            <CardDescription>Lee los términos y condiciones. Al aceptar, podrás proceder a pagar los Gastos Administrativos.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex gap-2 mb-4">
+                                <Button variant="outline" onClick={handleDownloadPdf}><Download className="mr-2 h-4 w-4" /> Descargar PDF</Button>
+                                <Button variant="outline" onClick={handleSendEmail}><Mail className="mr-2 h-4 w-4" /> Enviar a mi Correo</Button>
                             </div>
-                        )}
-                    </CardContent>
-                    <CardFooter>
-                        <Button onClick={handleAcceptContract} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
-                            {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
-                            He leído y acepto los términos
-                        </Button>
-                    </CardFooter>
-                </Card>
+                            <div onScroll={handleScroll} className="h-96 overflow-y-scroll border rounded-md bg-gray-50">
+                                {userProfile && <ContractContent proposal={proposal} patientName={`${userProfile.nombre} ${userProfile.apellido}`} />}
+                            </div>
+                            {!scrolledToEnd && (
+                                <div className="text-center text-sm text-blue-600 font-semibold mt-4 p-2 bg-blue-50 rounded-lg flex items-center justify-center">
+                                   <Scroll className="h-4 w-4 mr-2 animate-bounce" /> Desliza hasta el final para poder aceptar.
+                                </div>
+                            )}
+                        </CardContent>
+                        <CardFooter>
+                            <Button onClick={handleAcceptContract} className="w-full bg-green-600 hover:bg-green-700" disabled={!scrolledToEnd || isProcessing}>
+                                {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
+                                He leído y acepto los términos
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                )
             )}
 
-            {/* --- PASO 4: ACTIVACIÓN (PAGAR G.A. Y 1RA CUOTA) --- */}
-            {currentStep >= 3 && proposal.contractAcceptedDate && (
-                <InitialPaymentManager proposal={proposal} payments={payments} />
+            {currentStep >= 4 && (
+                 <InitialPaymentManager proposal={proposal} payments={payments} />
             )}
         </>
       )}
