@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { DashboardContext, Role, roleRootPaths } from '@/context/DashboardContext';
+import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
 import type { UserProfile } from '@/types';
 import { Toaster } from 'react-hot-toast';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
