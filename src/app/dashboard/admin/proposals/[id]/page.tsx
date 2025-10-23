@@ -207,6 +207,7 @@ export default function ProposalEditPage() {
     initialPayment,
     amountToFinance,
     monthlyPayment,
+    realPlanDurationInMonths, // NUEVO
   } = calculateFinancials({
       doctorBudget: proposal?.appointmentBudgetAmount,
       initialPercent: proposal?.doctorMinimumUpfrontPercent,
@@ -295,11 +296,11 @@ export default function ProposalEditPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <Label htmlFor="doctorMinimumUpfrontPercent">Porcentaje Inicial Mínimo (%)</Label>
+                            <Label htmlFor="doctorMinimumUpfrontPercent">Aporte para Activar (%)</Label>
                             <Input id="doctorMinimumUpfrontPercent" name="doctorMinimumUpfrontPercent" type="number" placeholder="Ej: 20" value={proposal.doctorMinimumUpfrontPercent || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
                         <div className="space-y-2">
-                            <Label htmlFor="doctorSuggestedMonths">Meses de Financiación</Label>
+                            <Label htmlFor="doctorSuggestedMonths">Total de Cuotas</Label>
                             <Input id="doctorSuggestedMonths" name="doctorSuggestedMonths" type="number" placeholder="Ej: 12" value={proposal.doctorSuggestedMonths || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
                     </div>
@@ -368,17 +369,17 @@ export default function ProposalEditPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                      <div className="space-y-2">
-                        <p className="text-sm text-muted-foreground">Pago Inicial Requerido</p>
+                        <p className="text-sm text-muted-foreground">Aporte Mínimo para Activar</p>
                         {initialPayment.hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPayment.regularAmount.toFixed(2)})</p>}
                         <p className="text-3xl font-bold text-green-600">${initialPayment.finalAmount.toFixed(2)}</p>
                     </div>
                     <div className="border-t pt-4 space-y-2">
-                        <p className="text-sm text-muted-foreground">Monto a Financiar</p>
+                        <p className="text-sm text-muted-foreground">Monto Total a Financiar</p>
                         <p className="text-xl font-bold">${amountToFinance.toFixed(2)}</p>
                     </div>
                     <div className="border-t pt-4 space-y-2">
                         <p className="text-sm text-muted-foreground">Cuota Mensual Sugerida</p>
-                        <p className="text-xl font-bold">${monthlyPayment.toFixed(2)} <span className="text-sm text-muted-foreground font-normal">x {proposal?.doctorSuggestedMonths || 0} meses</span></p>
+                        <p className="text-xl font-bold">${monthlyPayment.toFixed(2)} <span className="text-sm text-muted-foreground font-normal">x {proposal?.doctorSuggestedMonths || 0} cuotas ({realPlanDurationInMonths} meses)</span></p>
                     </div>
                 </CardContent>
             </Card>

@@ -35,7 +35,7 @@ interface FinancialsInput {
     doctorBudget?: number;
     initialPercent?: number;
     crediPulse?: number;
-    months?: number;
+    months?: number; // Ahora representa el número de CUOTAS
 }
 
 interface FinancialsOutput {
@@ -51,6 +51,7 @@ interface FinancialsOutput {
     };
     amountToFinance: number;
     monthlyPayment: number;
+    realPlanDurationInMonths: number; // NUEVO: La duración real del plan en meses
 }
 
 export type ReferralType = 'direct' | 'doctor' | 'vendor_or_patient';
@@ -87,6 +88,29 @@ interface ProcessedPaymentOutput {
 // --- Funciones de Cálculo ---
 
 /**
+ * Calcula la duración real en meses de un plan de X cuotas,
+ * aplicando la regla de doble cuota en los meses 6 y 12.
+ * @param totalInstallments Número total de cuotas del plan.
+ * @returns El número de meses que tomará pagar el plan.
+ */
+function calculateRealPlanDuration(totalInstallments: number): number {
+    if (totalInstallments <= 0) return 0;
+
+    let months = 0;
+    let installmentsPaid = 0;
+
+    while (installmentsPaid < totalInstallments) {
+        months++;
+        if (months === 6 || months === 12) {
+            installmentsPaid += 2;
+        } else {
+            installmentsPaid += 1;
+        }
+    }
+    return months;
+}
+
+/**
  * Calcula todos los valores financieros para una propuesta basándose en la lógica de negocio centralizada.
  * @param input - Objeto con los datos de entrada para el cálculo.
  * @returns Un objeto con todos los valores financieros calculados.
@@ -95,24 +119,21 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const doctorBudget = input.doctorBudget || 0;
     const initialPercent = input.initialPercent || 0;
     const crediPulse = input.crediPulse || 0;
-    const months = input.months || 0;
+    const totalInstallments = input.months || 0; // 'months' ahora es el número de cuotas
 
     const serviceFee = doctorBudget * SERVICE_FEE_PERCENTAGE;
     const finalTotal = doctorBudget + serviceFee;
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
     const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION;
 
-    // 'regularInitialAmount' es ahora el 'Aporte Mínimo para Activar' estándar.
     const regularInitialAmount = finalTotal * (initialPercent / 100);
     const hasBenefit = crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD;
-    // 'finalInitialAmount' es el aporte con el beneficio aplicado, si corresponde.
     const finalInitialAmount = hasBenefit ? regularInitialAmount * 0.5 : regularInitialAmount;
     
-    // CORRECCIÓN CLAVE: El monto a financiar es el costo TOTAL del plan.
-    // Los aportes se hacen sobre este total.
     const amountToFinance = finalTotal; 
     
-    const monthlyPayment = months > 0 ? amountToFinance / months : 0;
+    const monthlyPayment = totalInstallments > 0 ? amountToFinance / totalInstallments : 0;
+    const realPlanDurationInMonths = calculateRealPlanDuration(totalInstallments);
 
     return {
         doctorBudget,
@@ -127,6 +148,7 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
         },
         amountToFinance,
         monthlyPayment,
+        realPlanDurationInMonths,
     };
 }
 
@@ -179,18 +201,15 @@ export function calculateProcessedPayment(input: ProcessedPaymentInput): Process
     const earlyPaymentThresholdDate = subDays(dueDate, EARLY_PAYMENT_WINDOW_DAYS);
 
     if (isBefore(paymentDate, earlyPaymentThresholdDate)) {
-        // --- Aplica Descuento por Pronto Pago ---
         status = 'early';
         discountApplied = baseAmount * EARLY_PAYMENT_DISCOUNT_PERCENTAGE;
         finalAmount = baseAmount - discountApplied;
     } else if (isAfter(paymentDate, dueDate)) {
-        // --- Aplica Cargo por Mora ---
         status = 'late';
         lateFeeApplied = baseAmount * LATE_FEE_PERCENTAGE;
         finalAmount = baseAmount + lateFeeApplied;
     }
 
-    // --- Calcula el desglose 85/15 sobre el monto final ---
     const doctorShare = finalAmount * DOCTOR_SHARE_PERCENTAGE;
     const credisaludShare = finalAmount * CREDISALUD_SHARE_PERCENTAGE;
 
@@ -212,7 +231,6 @@ export function calculateProcessedPayment(input: ProcessedPaymentInput): Process
  */
 export function getVitalExpressCreditLine(crediPulse: number): number {
     let creditLimit = 0;
-    // Itera los niveles de forma descendente para encontrar el nivel más alto que cumple el usuario
     for (const level of [...VITAL_EXPRESS_LEVELS].reverse()) {
         if (crediPulse >= level.crediPulseMin) {
             creditLimit = level.creditLimit;
