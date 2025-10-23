@@ -22,7 +22,10 @@ const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
   { name: 'Tratamientos Estéticos' },
   { name: 'Odontología' },
   { name: 'Oftalmología' },
-  { name: 'Otorrinolaringología' },
+  { 
+    name: 'Otorrinolaringología',
+    imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGOTORI.PNG?alt=media&token=aa97901d-3240-4bc2-bcc2-f3cf90e8e37b'
+  },
   { name: 'Quirófanos' },
   { name: 'Urología' },
   { name: 'Traumatología' },
