@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
 import { getVitalExpressCreditLine } from '@/features/finance/services/financialService';
+import Image from 'next/image';
 
 // --- Tarjeta de Estadística Reutilizable (para la parte superior) ---
 const StatCard = ({ title, value, icon, action }: { title: string, value: string, icon: React.ReactNode, action?: React.ReactNode }) => (
@@ -57,12 +58,6 @@ export default function PatientPanelPage() {
 
     const actionButtons = [
         {
-            title: "Médico Virtual IA",
-            description: "Obtén un pre-diagnóstico.",
-            icon: <Bot className="h-5 w-5" />,
-            href: "/dashboard/medico-ia"
-        },
-        {
             title: "Mis Citas",
             description: "Consulta tu historial.",
             icon: <Calendar className="h-5 w-5" />,
@@ -106,10 +101,35 @@ export default function PatientPanelPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-4">
                 
                 {/* Columna Central - Especialidades */}
-                <div className="lg:col-span-2">
-                     <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
-                     <p className="text-muted-foreground text-center mb-8">Elige una especialidad para comenzar a agendar tu cita.</p>
-                     <SpecialtyList />
+                <div className="lg:col-span-2 space-y-8">
+                     <div>
+                        <h2 className="text-2xl font-bold text-center mb-2">Asistente Médico Virtual</h2>
+                        <p className="text-muted-foreground text-center mb-6">Obtén un pre-diagnóstico y orientación sobre la especialidad que necesitas.</p>
+                         <Link href="/dashboard/medico-ia" className="block">
+                            <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
+                              <div className="relative h-40 w-full">
+                                <Image
+                                  src="/img/medico-virtual.jpg"
+                                  alt="Médico Virtual IA"
+                                  fill
+                                  sizes="(max-width: 768px) 100vw, 66vw"
+                                  style={{ objectFit: 'cover' }}
+                                  className="transition-transform duration-300 group-hover:scale-110"
+                                />
+                                <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-10 transition-all duration-300"></div>
+                              </div>
+                              <CardHeader className="p-4 bg-background">
+                                <CardTitle className="text-center text-base font-semibold">Consultar con IA</CardTitle>
+                              </CardHeader>
+                            </Card>
+                        </Link>
+                    </div>
+
+                     <div>
+                        <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
+                        <p className="text-muted-foreground text-center mb-8">Elige una especialidad para comenzar a agendar tu cita.</p>
+                        <SpecialtyList />
+                    </div>
                 </div>
                 
                 {/* Columna Derecha - Botones de Acción */}
