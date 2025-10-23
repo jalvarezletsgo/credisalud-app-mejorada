@@ -18,12 +18,17 @@ import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
 import html2pdf from 'html2pdf.js';
 
-const getStepFromProposal = (proposal: Proposal | null): number => {
+const getStepFromProposal = (proposal: Proposal | null, totalPaid: number, adminFee: number): number => {
     if (!proposal) return 1;
-    if (proposal.status === 'active' || proposal.status === 'completed') return 4;
-    // Si el contrato está aceptado, ya estamos en el paso 3, independientemente del pago
-    if (proposal.contractAcceptedDate || proposal.status === 'approved') return 3; 
-    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'draft') return 2;
+
+    const isContractAccepted = !!proposal.contractAcceptedDate;
+    const isAdminFeePaid = totalPaid >= adminFee;
+    
+    if (proposal.status === 'active' || proposal.status === 'completed') return 5;
+    if (isContractAccepted && isAdminFeePaid) return 4; // Listo para activar (pagar 1ra cuota)
+    if (isContractAccepted) return 3; // Contrato aceptado, listo para pagar G.A.
+    if (proposal.status === 'sent' || proposal.status === 'negotiation' || proposal.status === 'approved') return 2;
+    
     return 1;
 };
 
@@ -48,23 +53,23 @@ const ContractContent = ({ proposal, patientName }: { proposal: Proposal, patien
             <p><strong>CREDISALUD C.A.</strong>, UN BIENESTAR A TU ALCANCE, bajo este lema la Sociedad Mercantil CREDISALUD C.A. ofrece al pueblo venezolano una posibilidad adquisitiva mediante el sistema de compra programada. Dicho sistema consiste en incorporar personas, donde cada una puede adquirir derechos y obligaciones diferentes, según su voluntad y presupuesto, y beneficiarse de acuerdo a su libre elección. A continuación se enuncian las Condiciones Generales y Operativas que rigen UN BIENESTAR A TU ALCANCE, las cuales han sido escritas en términos comprensibles para evitar interpretaciones ajenas a lo aquí expresado, de ahí que la lectura y comprensión de las mismas sean una condición básica para que el solicitante tenga total conocimiento de sus derechos y responsabilidades de la administradora del plan. Forman parte de este acuerdo, por un lado CREDISALUD C.A. identificada como <strong>LA ADMINISTRADORA</strong>: y por el otro el solicitante identificado como <strong>EL AFILIADO</strong> ({patientName}).</p>
 
             <ol className="list-decimal space-y-4">
-                <li><strong>Primera: De la solicitud de inscripción.</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>SEGUNDA: De la CIRUGÍA elegida...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°) y duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses. ... (contenido omitido por brevedad)</li>
+                <li><strong>Primera: De la solicitud de inscripción.</strong> La solicitud de inscripción para formar parte del programa se realizará a través de LA ADMINISTRADORA o de una empresa autorizada por la misma para tal fin... (contenido omitido por brevedad)</li>
+                <li><strong>SEGUNDA: De la CIRUGÍA elegida...</strong> El precio de dicha CIRUGÍA... será el "Precio Indicado Por El Doctor Tratante"...</li>
+                <li><strong>TERCERA: Del valor y de la adquisición del Factor Mínimo.</strong> El Factor Mínimo de Adquisición (F.M.A.) será la unidad de pago ordinaria... equivale al 3,4113% del P.V.P... conformado por: Aporte puro (2,8571%), Costo administrativo (0,40%), Fondo de reserva (0,14%), y Garantía de pago (0,0142%)...</li>
+                <li><strong>CUARTA: De la secuencia de la adquisición de los F. M. A. y de la duración del plan.</strong> La secuencia de adquisición será de un (1) F.M.A. cada mes, ininterrumpidamente durante todo el plan, con excepción de los meses sexto (6°) y duodécimo (12°), en los cuales se adquirirán dos (2) F.M.A. a la vez en cada uno de esos meses...</li>
                 <li><strong>Quinta: ...</strong> (contenido omitido por brevedad)</li>
-                <li><strong>Sexta: De la inexistencia de intereses...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>SÉPTIMA: Se denomina "Adjudicatario"...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Octava: De las modalidades de adjudicación...</strong> ... (contenido omitido por brevedad)</li>
+                <li><strong>Sexta: De la inexistencia de intereses y del atraso en la adquisición de los F. M. A.</strong> El plan no prevé el pago de intereses. El atraso... deberá cancelar un gravamen punitorio, equivalente al 5% mensual de cada F.M.A. en atraso. La administradora ofrecerá un descuento por pronto pago del 5% sobre el valor del F.M.A. si este es cancelado con más de tres (3) días de antelación a su fecha de vencimiento.</li>
+                <li><strong>SÉPTIMA: Se denomina "Adjudicatario"...</strong> a EL AFILIADO cuando ha sido designado para recibir la orden para su intervención...</li>
+                <li><strong>Octava: De las modalidades de adjudicación...</strong> Para ser designado "Adjudicatario"... es requisito indispensable que EL AFILIADO esté al día en la adquisición de los F.M.A.</li>
                 <li><strong>Novena: ...</strong> (contenido omitido por brevedad)</li>
                 <li><strong>Décima: La Modalidad que incluye la opción denominada carrera de abonos...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimoprimera: Designación de la intervención médica...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimosegunda: De la transferencia...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimotercera: De la solvencia...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimocuarta: De la garantía de pago...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimoquinta: De la información...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimasexta: De las condiciones...</strong> ... (contenido omitido por brevedad)</li>
-                <li><strong>Decimoséptima: De la Activación del Plan.</strong> Para la activación del plan y la programación definitiva de la intervención o tratamiento, será requisito indispensable que EL AFILIADO haya cancelado la totalidad de los Gastos Administrativos (equivalentes al 4% del Monto Final Cliente) y al menos el primer Factor Mínimo de Adquisición (F.M.A.) o primera cuota de su plan de financiamiento. EL AFILIADO podrá realizar estos pagos en una o varias partes. El plan se considerará "activo" únicamente cuando la suma de los aportes verificados por LA ADMINISTRADORA iguale o supere el monto combinado de los Gastos Administrativos más el valor de la primera cuota.</li>
+                <li><strong>Decimoprimera: Designación de la intervención médica...</strong> es requisito indispensable que EL AFILIADO adquiera previamente la condición de "Adjudicatario".</li>
+                <li><strong>Decimosegunda: De la transferencia...</strong> EL AFILIADO que se encuentre al día podrá transferir sus derechos...</li>
+                <li><strong>Decimotercera: De la solvencia...</strong> Si EL AFILIADO decidiera... no continuar... el reintegro de los F.M.A. sólo podrá ser efectuado al cierre de operaciones de su plan...</li>
+                <li><strong>Decimocuarta: De la garantía de pago...</strong> La garantía de pago es un medio convencional... en caso de fallecimiento... o incapacidad...</li>
+                <li><strong>Decimoquinta: De la información...</strong> LA ADMINISTRADORA podrá contactarlo a través de los distintos canales existentes...</li>
+                <li><strong>Decimasexta: De las condiciones...</strong> EL AFILIADO afirma conocer el contenido de este contrato... y lo acepta como el único instrumento...</li>
+                <li><strong>Decimoséptima: De la Formalización y Activación del Plan.</strong> El plan se considerará **Formalizado** cuando EL AFILIADO haya cancelado la totalidad de los Gastos Administrativos (equivalentes al 4% del Monto Final Cliente). Este pago congela las condiciones del presupuesto. El plan se considerará **Activado** y se dará inicio al cronograma de pagos, cuando EL AFILIADO cancele el primer Factor Mínimo de Adquisición (F.M.A.) o primera cuota. La fecha de verificación de este primer pago de cuota se establecerá como la fecha de corte para los pagos subsiguientes.</li>
             </ol>
             <p>CREDISALUD C.A., A, manifiesta que ha reservado legalmente todos los derechos de divulgación de este contrato... (contenido omitido por brevedad)</p>
 
@@ -128,8 +133,8 @@ export default function MyPlanPage() {
         console.error("Error fetching payments:", error);
     });
 
-    return () => unsubscribePayments(); // Limpiar la suscripción de pagos
-  }, [proposal]); // Este efecto depende solo de la propuesta
+    return () => unsubscribePayments();
+  }, [proposal]);
   
   const handleDecision = async (decision: 'approved' | 'rejected' | 'negotiation') => {
     if (!proposal) return;
@@ -210,22 +215,25 @@ export default function MyPlanPage() {
       window.location.href = `mailto:${userProfile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
-
   if (loading || authLoading) return <div className="flex justify-center items-center h-full p-10"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
-  if (!proposal) return <div className="space-y-8 max-w-4xl mx-auto"><JourneyStepper currentStep={1} /><Card className="text-center"><CardHeader><CardTitle>Sin presupuesto</CardTitle></CardHeader></Card></div>;
-  
+  const totalPaid = payments.filter(p => p.status === 'verified').reduce((acc, p) => acc + p.amount, 0);
+
   const financials = calculateFinancials({
-    doctorBudget: proposal.appointmentBudgetAmount,
-    initialPercent: proposal.doctorMinimumUpfrontPercent,
-    months: proposal.doctorSuggestedMonths,
+    doctorBudget: proposal?.appointmentBudgetAmount,
+    voluntaryContributionPercent: proposal?.doctorMinimumUpfrontPercent,
+    months: proposal?.doctorSuggestedMonths,
   });
+
+  const currentStep = getStepFromProposal(proposal, totalPaid, financials.adminFee);
+
+  if (!proposal) return <div className="space-y-8 max-w-4xl mx-auto"><JourneyStepper currentStep={1} /><Card className="text-center"><CardHeader><CardTitle>Sin presupuesto</CardTitle></CardHeader></Card></div>;
 
   return (
     <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-8">
-      <JourneyStepper currentStep={getStepFromProposal(proposal)} />
+      <JourneyStepper currentStep={currentStep} />
 
-      {proposal.status === 'sent' && (
+      {currentStep === 2 && (
         <Card>
             <CardHeader>
                 <CardTitle>Revisa y Responde a tu Propuesta</CardTitle>
@@ -235,7 +243,7 @@ export default function MyPlanPage() {
                 <div className="p-4 bg-secondary rounded-lg grid grid-cols-2 gap-4">
                     <div className="space-y-1">
                         <p className="text-sm text-muted-foreground">Aporte p/ Activar</p>
-                        <p className="text-xl font-bold text-green-600">${financials.initialPayment.finalAmount.toFixed(2)}</p>
+                        <p className="text-xl font-bold text-green-600">${financials.activationContribution.toFixed(2)}</p>
                     </div>
                      <div className="space-y-1">
                         <p className="text-sm text-muted-foreground">Cuota Mensual Sugerida</p>
@@ -265,11 +273,11 @@ export default function MyPlanPage() {
         </Card>
       )}
 
-      {proposal.status === 'approved' && !proposal.contractAcceptedDate && (
+      {currentStep === 3 && (
         <Card>
             <CardHeader>
-                <CardTitle>Paso 1 de 2: Formalización del Contrato</CardTitle>
-                <CardDescription>Lee los términos y condiciones de tu plan. Puedes descargarlo o enviarlo a tu correo.</CardDescription>
+                <CardTitle>Paso 2 de 4: Formalización del Contrato</CardTitle>
+                <CardDescription>Lee los términos y condiciones. Al aceptar, podrás proceder a pagar los Gastos Administrativos.</CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="flex gap-2 mb-4">
@@ -294,8 +302,19 @@ export default function MyPlanPage() {
         </Card>
       )}
 
-      {proposal.contractAcceptedDate && <FinancingProgressBar proposal={proposal} payments={payments} />}
+      {(currentStep >= 4) && <FinancingProgressBar proposal={proposal} payments={payments} />}
       
+      {currentStep === 4 && (
+         <Card>
+            <CardHeader>
+                <CardTitle>Paso 3 y 4: Realiza tus Aportes</CardTitle>
+            </CardHeader>
+            <CardContent>
+                 <InitialPaymentManager proposal={proposal} payments={payments} />
+            </CardContent>
+        </Card>
+      )}
+
       {proposal.status === 'negotiation' && (
         <Card className="text-center border-amber-500 bg-amber-50/50">
             <CardHeader>
@@ -306,20 +325,6 @@ export default function MyPlanPage() {
             </CardHeader>
         </Card>
       )}
-
-      {proposal.status === 'approved' && proposal.contractAcceptedDate && (
-         <Card>
-            <CardHeader>
-                <CardTitle>Paso 2 de 2: Realiza tu Aporte al Plan</CardTitle>
-            </CardHeader>
-            <CardContent>
-                 <InitialPaymentManager proposal={proposal} />
-            </CardContent>
-        </Card>
-      )}
-
     </div>
   );
 }
-
-    

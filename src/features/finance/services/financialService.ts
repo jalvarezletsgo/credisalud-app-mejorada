@@ -11,7 +11,7 @@ export const ADMIN_FEE_REFERRER_COMMISSION = 0.10; // 10% de comisión para el r
 export const DOCTOR_SHARE_PERCENTAGE = 0.85; // 85% del ingreso del plan para el doctor
 export const CREDISALUD_SHARE_PERCENTAGE = 0.15; // 15% del ingreso del plan para CrediSalud
 export const EARLY_PAYMENT_DISCOUNT_PERCENTAGE = 0.05; // 5% de descuento por pronto pago
-export const LATE_FEE_PERCENTAGE = 0.03; // 3% de recargo por mora
+export const LATE_FEE_PERCENTAGE = 0.05; // 5% de recargo por mora (AJUSTADO)
 export const EARLY_PAYMENT_WINDOW_DAYS = 3; // Días antes del vencimiento para aplicar descuento
 
 // --- Constantes para Comisión de Consulta ---
@@ -34,9 +34,9 @@ export const VITAL_EXPRESS_REPAYMENT_DAYS = 15;
 
 interface FinancialsInput {
     doctorBudget?: number;
-    voluntaryContributionPercent?: number; // CAMBIO DE NOMBRE: De initialPercent a voluntaryContributionPercent
+    voluntaryContributionPercent?: number;
     crediPulse?: number;
-    months?: number; // Representa el número de CUOTAS
+    months?: number;
 }
 
 interface FinancialsOutput {
@@ -45,10 +45,10 @@ interface FinancialsOutput {
     finalTotal: number;
     adminFee: number;
     adminFeeReferrerCommission: number;
-    activationContribution: number; // NUEVO: Monto fijo para activar (GA + 1 cuota)
-    voluntaryContributionAmount: number; // NUEVO: Monto del aporte voluntario
-    amountToFinance: number; // Monto real a financiar después de aportes
-    monthlyPayment: number; // Cuota mensual final
+    activationContribution: number;
+    voluntaryContributionAmount: number;
+    amountToFinance: number;
+    monthlyPayment: number;
     realPlanDurationInMonths: number;
 }
 
@@ -85,12 +85,6 @@ interface ProcessedPaymentOutput {
 
 // --- Funciones de Cálculo ---
 
-/**
- * Calcula la duración real en meses de un plan de X cuotas,
- * aplicando la regla de doble cuota en los meses 6 y 12.
- * @param totalInstallments Número total de cuotas del plan.
- * @returns El número de meses que tomará pagar el plan.
- */
 function calculateRealPlanDuration(totalInstallments: number): number {
     if (totalInstallments <= 0) return 0;
 
@@ -108,11 +102,6 @@ function calculateRealPlanDuration(totalInstallments: number): number {
     return months;
 }
 
-/**
- * Calcula todos los valores financieros para una propuesta basándose en la lógica de negocio centralizada.
- * @param input - Objeto con los datos de entrada para el cálculo.
- * @returns Un objeto con todos los valores financieros calculados.
- */
 export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const doctorBudget = input.doctorBudget || 0;
     const voluntaryContributionPercent = input.voluntaryContributionPercent || 0;
@@ -123,19 +112,11 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
     const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION;
 
-    // El monto base a financiar es el costo total del tratamiento.
     const baseAmountToFinance = finalTotal;
-
-    // El aporte voluntario se calcula sobre el costo total.
     const voluntaryContributionAmount = baseAmountToFinance * (voluntaryContributionPercent / 100);
-
-    // El monto real a financiar es el total menos el aporte voluntario.
     const amountToFinance = baseAmountToFinance - voluntaryContributionAmount;
-
-    // La cuota mensual (F.M.A) se calcula sobre el nuevo monto a financiar.
     const monthlyPayment = totalInstallments > 0 ? amountToFinance / totalInstallments : 0;
     
-    // El aporte para activar es ahora una regla fija.
     const activationContribution = adminFee + monthlyPayment;
     
     const realPlanDurationInMonths = calculateRealPlanDuration(totalInstallments);
@@ -154,12 +135,6 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     };
 }
 
-
-/**
- * Calcula la distribución de ingresos para una consulta.
- * @param input - Objeto con el precio de la consulta y el tipo de referido.
- * @returns La distribución del dinero para cada parte.
- */
 export function calculateConsultationFees(input: ConsultationFeeInput): ConsultationFeeOutput {
     const { consultationPrice, referralType } = input;
     let doctorShare = 0;
@@ -187,12 +162,6 @@ export function calculateConsultationFees(input: ConsultationFeeInput): Consulta
     };
 }
 
-/**
- * Procesa un pago (cuota o abono), aplicando descuentos por pronto pago o cargos por mora.
- * Luego, calcula el desglose 85/15 sobre el monto final.
- * @param input - Objeto con el monto base, fecha de pago y fecha de vencimiento.
- * @returns Un objeto con el desglose completo del pago procesado.
- */
 export function calculateProcessedPayment(input: ProcessedPaymentInput): ProcessedPaymentOutput {
     const { baseAmount, paymentDate, dueDate } = input;
     
@@ -227,11 +196,6 @@ export function calculateProcessedPayment(input: ProcessedPaymentInput): Process
     };
 }
 
-/**
- * Determina la línea de crédito de Vital-Express que corresponde a un usuario según su Credi-Pulso.
- * @param crediPulse El puntaje de Credi-Pulso del usuario.
- * @returns El monto de la línea de crédito.
- */
 export function getVitalExpressCreditLine(crediPulse: number): number {
     let creditLimit = 0;
     for (const level of [...VITAL_EXPRESS_LEVELS].reverse()) {

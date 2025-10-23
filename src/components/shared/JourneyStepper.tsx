@@ -1,7 +1,8 @@
 'use client';
 
-import { CheckCircle, FileText, Calendar, Wallet, Award, Loader, Circle } from 'lucide-react';
+import { CheckCircle, FileText, Calendar, Wallet, Award, Loader, Circle, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Proposal } from '@/types';
 
 
 // --- NUEVA ESTRUCTURA DE PASOS ---
@@ -9,6 +10,7 @@ const steps = [
   { name: 'Cita Médica', icon: Calendar },
   { name: 'Presupuesto', icon: Wallet },
   { name: 'Formalización', icon: FileText },
+  { name: 'Activación', icon: Shield },
   { name: 'Plan Activo', icon: Award },
 ];
 
@@ -16,7 +18,7 @@ const JourneyStepper = ({ currentStep = 1 }: { currentStep?: number }) => {
   return (
     <div className="p-6 md:p-8 bg-white rounded-lg shadow-md border">
       <h2 className="text-xl md:text-2xl font-bold text-center mb-8 text-gray-800">El Camino a tu Mejor Versión</h2>
-      <div className="flex justify-between items-start relative max-w-2xl mx-auto">
+      <div className="flex justify-between items-start relative max-w-3xl mx-auto">
         {/* Progress Line */}
         <div className="absolute top-5 left-0 w-full h-1 bg-gray-200" aria-hidden="true">
             <div className="h-full bg-primary transition-all duration-500" style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}></div>
@@ -38,7 +40,7 @@ const JourneyStepper = ({ currentStep = 1 }: { currentStep?: number }) => {
           } else if (isCurrent) {
             iconColorClass = 'bg-primary ring-4 ring-primary/20 text-primary-foreground';
             textColorClass = 'text-primary font-bold';
-            Icon = Loader; // Usaremos el icono de carga para el paso actual
+            Icon = Loader;
           }
 
           return (
@@ -56,7 +58,6 @@ const JourneyStepper = ({ currentStep = 1 }: { currentStep?: number }) => {
       </div>
        <div className="mt-8 text-center">
         <p className="text-gray-600 text-sm md:text-base">Estás en el paso <span className="font-bold">{currentStep}</span> de {steps.length}: <span className="font-bold text-primary">{steps[currentStep - 1].name}</span>.</p>
-        <p className="mt-1 text-xs md:text-sm text-gray-500">Te guiaremos en cada etapa del proceso.</p>
       </div>
     </div>
   );
