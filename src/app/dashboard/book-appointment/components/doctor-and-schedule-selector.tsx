@@ -112,7 +112,8 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     onScheduleSelect(null);
     try {
       setIsLoadingSchedule(true);
-      const scheduleData = await getScheduleForDoctor(doctor.id);
+      // **CORRECCIÓN CLAVE**: Pasamos el objeto completo del doctor
+      const scheduleData = await getScheduleForDoctor(doctor);
       setDoctorSchedule(scheduleData?.schedule || []);
     } catch (error) {
       console.error("Failed to fetch schedule:", error);
