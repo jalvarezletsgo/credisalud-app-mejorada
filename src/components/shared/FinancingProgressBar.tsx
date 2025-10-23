@@ -13,9 +13,9 @@ interface FinancingProgressBarProps {
 
 export default function FinancingProgressBar({ proposal, payments }: FinancingProgressBarProps) {
   // 1. Desestructurar cálculos financieros
-  const { finalTotal, adminFee, monthlyPayment, initialPayment } = calculateFinancials({
+  const { finalTotal, adminFee, monthlyPayment, activationContribution } = calculateFinancials({
     doctorBudget: proposal.appointmentBudgetAmount,
-    initialPercent: proposal.doctorMinimumUpfrontPercent,
+    voluntaryContributionPercent: proposal.doctorMinimumUpfrontPercent,
     crediPulse: 0, // No es relevante para el cálculo total aquí
     months: proposal.doctorSuggestedMonths,
   });
@@ -36,7 +36,7 @@ export default function FinancingProgressBar({ proposal, payments }: FinancingPr
   const isAdminFeeFullyPaid = adminFeeCovered >= adminFee;
   
   // El objetivo es el monto inicial requerido para activar
-  const activationGoalAmount = initialPayment.finalAmount;
+  const activationGoalAmount = activationContribution;
   const activationGoalInInstallments = singleInstallmentValue > 0 ? (activationGoalAmount / singleInstallmentValue) : 0;
   
   const progressPercentage = totalTreatmentCost > 0 ? (amountAppliedToInstallments / totalTreatmentCost) * 100 : 0;

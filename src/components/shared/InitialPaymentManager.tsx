@@ -27,13 +27,13 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
 
     const financials = calculateFinancials({
         doctorBudget: proposal.appointmentBudgetAmount,
-        initialPercent: proposal.doctorMinimumUpfrontPercent,
+        voluntaryContributionPercent: proposal.doctorMinimumUpfrontPercent,
         crediPulse: 0, 
         months: proposal.doctorSuggestedMonths,
     });
     
-    // CORRECCIÓN: La meta de activación es G.A. + 1 cuota
-    const activationGoalAmount = financials.adminFee + financials.monthlyPayment;
+    // CORRECCIÓN: La meta de activación es G.A. + 1 cuota, que es el `activationContribution`
+    const activationGoalAmount = financials.activationContribution;
 
     const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
@@ -103,12 +103,7 @@ export default function InitialPaymentManager({ proposal }: InitialPaymentManage
             </CardHeader>
             <CardContent>
                 <div className="p-4 bg-secondary rounded-lg space-y-2 text-center">
-                    <p className="text-sm text-muted-foreground">Monto de 1ra Cuota (F.M.A)</p>
-                    <p className="text-xl font-bold">${financials.monthlyPayment.toFixed(2)}</p>
-                    <p className="text-sm text-muted-foreground font-semibold">
-                        + Gastos Administrativos: ${financials.adminFee.toFixed(2)}
-                    </p>
-                    <p className="text-lg font-bold mt-2">Saldo Pendiente para Activar: ${activationGoalAmount.toFixed(2)}</p>
+                    <p className="text-lg font-bold">Saldo Pendiente para Activar: ${activationGoalAmount.toFixed(2)}</p>
                 </div>
                  <div className="mt-6 space-y-4">
                     <h4 className="font-semibold">Registrar Nuevo Aporte</h4>
