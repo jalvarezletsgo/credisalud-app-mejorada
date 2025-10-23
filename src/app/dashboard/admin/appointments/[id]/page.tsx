@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -54,7 +53,7 @@ export default function AppointmentRecordPage() {
                 return;
             }
 
-            const appData = appointmentSnap.data() as Appointment;
+            const appData = { ...appointmentSnap.data(), id: appointmentSnap.id } as Appointment;
             setAppointment(appData);
 
             if (appData.patientUid) {
@@ -84,10 +83,9 @@ export default function AppointmentRecordPage() {
                 const currentPulse = profileDoc.data().crediPulse || 0;
                 let pulseChange = 0;
 
-                if (newStatus === 'completada') {
-                    pulseChange = appointment.status === 'pre_completada' ? 0 : 30; // Ya ganó puntos por el chisme
-                } else if (newStatus === 'cancelada') {
-                    pulseChange = -50;
+                // Si el paciente confirmó asistencia y el admin confirma la inasistencia, se revierte el premio.
+                if (newStatus === 'cancelada' && appointment.status === 'pre_completada') {
+                    pulseChange = -30; // Revertir los 30 puntos que ganó
                 }
                 
                 transaction.update(appointmentRef, { status: newStatus, finalizedBy: 'credisalud', finalizedAt: Timestamp.now() });
