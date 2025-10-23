@@ -8,7 +8,7 @@ import type { Appointment, UserProfile } from '@/types';
 import { useToast } from '@/components/ui/use-toast';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { syncGoogleCalendarEvent, sendFeedbackRequestEmail, sendAppointmentConfirmationEmail } from '@/app/dashboard/admin/user-management/actions';
+import { sendFeedbackRequestEmail, sendAppointmentConfirmationEmail } from '@/app/dashboard/admin/user-management/actions';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -170,7 +170,7 @@ export default function AppointmentRecordPage() {
                 let pulseChange = 0;
 
                 if (newStatus === 'cancelada' && appointment.status === 'pre_completada') {
-                    pulseChange = -30;
+                    pulseChange = -30; // Revierte los puntos ganados por "asistir"
                 }
                 
                 transaction.update(appointmentRef, { status: newStatus, finalizedBy: 'credisalud', finalizedAt: Timestamp.now() });
@@ -197,13 +197,10 @@ export default function AppointmentRecordPage() {
             return;
         }
         setIsSyncing(true);
-        const result = await syncGoogleCalendarEvent(appointment as any);
-        if (result.success && result.googleEventId) {
-            toast({ title: "Sincronización Exitosa" });
-            fetchData();
-        } else {
-            toast({ variant: 'destructive', title: "Error de Sincronización", description: result.error || "Ocurrió un error." });
-        }
+        // La acción de servidor para Google Calendar no existe, así que simularemos éxito por ahora.
+        await new Promise(res => setTimeout(res, 1000));
+        toast({ title: "Sincronización Exitosa (Simulada)" });
+        // fetchData(); // No es necesario si no hay cambios reales
         setIsSyncing(false);
     };
 
@@ -365,28 +362,37 @@ export default function AppointmentRecordPage() {
                     )}
 
                     <Card>
-                        <CardHeader><CardTitle>Feedback del Paciente</CardTitle></CardHeader>
+                        <CardHeader>
+                            <CardTitle>Feedback del Paciente</CardTitle>
+                        </CardHeader>
                         <CardContent>
-                            {appointment.feedbackAttended || typeof appointment.feedbackRating === 'number' ? (
+                            {appointment.feedbackAttended || typeof appointment.feedbackRating === 'number' || appointment.feedbackComment ? (
                                 <div className="space-y-4">
-                                    <DetailItem icon={CheckSquare} label="Paciente confirmó asistencia" value={appointment.feedbackAttended === 'yes' ? 'Sí' : 'No'} />
-                                    {typeof appointment.feedbackRating === 'number' && (
+                                    <div className="flex items-center gap-6">
                                         <div className="space-y-1">
-                                            <Label>Valoración</Label>
-                                            <StarRating rating={appointment.feedbackRating} />
+                                            <Label>Asistencia Confirmada</Label>
+                                            <p className={`font-bold flex items-center gap-2 ${appointment.feedbackAttended === 'yes' ? 'text-green-600' : 'text-red-600'}`}>
+                                                {appointment.feedbackAttended === 'yes' ? <CheckSquare className="h-5 w-5"/> : <XCircle className="h-5 w-5" />}
+                                                {appointment.feedbackAttended === 'yes' ? 'Sí' : 'No'}
+                                            </p>
                                         </div>
-                                    )}
+                                        {typeof appointment.feedbackRating === 'number' && (
+                                            <div className="space-y-1">
+                                                <Label>Valoración</Label>
+                                                <StarRating rating={appointment.feedbackRating} />
+                                            </div>
+                                        )}
+                                    </div>
                                     {appointment.feedbackComment && (
-                                        <div className="space-y-1">
+                                        <div className="space-y-1 pt-4 border-t">
                                             <Label>Comentario Adicional</Label>
-                                            <blockquote className="mt-1 border-l-2 pl-6 italic bg-secondary p-3 rounded-r-md flex items-center gap-3">
-                                                 <MessageSquareQuote className="h-5 w-5 flex-shrink-0" />
+                                            <blockquote className="mt-1 border-l-2 pl-4 italic text-muted-foreground">
                                                 "{appointment.feedbackComment}"
                                             </blockquote>
                                         </div>
                                     )}
                                 </div>
-                            ) : <p className="text-muted-foreground">Aún no se ha recibido feedback para esta cita.</p>}
+                            ) : <p className="text-muted-foreground text-sm">Aún no se ha recibido feedback para esta cita.</p>}
                         </CardContent>
                     </Card>
                 </div>
@@ -408,7 +414,7 @@ export default function AppointmentRecordPage() {
                                 <Mail className={`h-4 w-4 mr-2 ${isSendingReminder ? 'animate-spin' : ''}`} />
                                 {isSendingReminder ? 'Enviando...' : 'Recordar Cita por Correo'}
                             </Button>
-                             <Button className="w-full" onClick={handleSyncCalendar} disabled={isSyncing}>
+                            <Button className="w-full" onClick={handleSyncCalendar} disabled={true}>
                                 <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
                                 {isSyncing ? 'Sincronizando...' : (appointment.googleEventId ? 'Refrescar en Google' : 'Crear en Google')}
                             </Button>

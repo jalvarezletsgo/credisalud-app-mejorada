@@ -146,9 +146,8 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
     const tokenRate3 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 3 }, JWT_SECRET, { expiresIn: '7d' });
     const tokenRate2 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 2 }, JWT_SECRET, { expiresIn: '7d' });
     const tokenRate1 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 1 }, JWT_SECRET, { expiresIn: '7d' });
-    const tokenComment = jwt.sign({ appointmentId, patientId, action: 'comment' }, JWT_SECRET, { expiresIn: '7d' });
+    const tokenComment = jwt.sign({ appointmentId }, JWT_SECRET, { expiresIn: '7d' });
 
-    // CORRECCIÓN CLAVE: La ruta API correcta es /api/feedback, no /api/feedback/confirm
     const urlYes = `${BASE_URL}/api/feedback?token=${tokenYes}`;
     const urlNo = `${BASE_URL}/api/feedback?token=${tokenNo}`;
     const urlRate5 = `${BASE_URL}/api/feedback?token=${tokenRate5}`;
@@ -181,7 +180,12 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
                     <a href="${urlRate1}" style="text-decoration: none;">⭐</a>
                 </div>
 
-                <p style="margin-top: 30px;"><a href="${urlComment}">¿Quieres añadir un comentario? Haz clic aquí.</a></p>
+                <div style="margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px;">
+                     <p>¿Quieres contarnos más?</p>
+                    <a href="${urlComment}" style="display: inline-block; padding: 12px 25px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px;">
+                        Añadir un Comentario y Ganar Puntos
+                    </a>
+                </div>
             </div>
         `,
     };
