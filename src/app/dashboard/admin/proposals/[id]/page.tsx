@@ -71,7 +71,7 @@ export default function ProposalEditPage() {
             createdAt: Timestamp.now(),
             status: 'draft', // Estado inicial
             appointmentBudgetAmount: 0,
-            doctorMinimumUpfrontPercent: 20,
+            doctorMinimumUpfrontPercent: 0, // AHORA REPRESENTA APORTE VOLUNTARIO
             doctorSuggestedMonths: 12,
             treatmentDescription: '',
             ccEmail: '',
@@ -138,8 +138,8 @@ export default function ProposalEditPage() {
         doctorSuggestedMonths: proposal.doctorSuggestedMonths || 0,
         treatmentDescription: proposal.treatmentDescription || '',
         ccEmail: proposal.ccEmail || '',
-        specialty: proposal.specialty || '', // <-- CORRECCIÓN: Valor por defecto
-        doctorName: proposal.doctorName || '', // <-- CORRECCIÓN: Valor por defecto
+        specialty: proposal.specialty || '', 
+        doctorName: proposal.doctorName || '', 
       };
       
       delete dataToSave.id;
@@ -152,7 +152,7 @@ export default function ProposalEditPage() {
       if (andSend) {
         const financials = calculateFinancials({
           doctorBudget: proposal.appointmentBudgetAmount,
-          initialPercent: proposal.doctorMinimumUpfrontPercent,
+          voluntaryContributionPercent: proposal.doctorMinimumUpfrontPercent,
           crediPulse: patientProfile?.crediPulse,
           months: proposal.doctorSuggestedMonths,
         });
@@ -161,7 +161,7 @@ export default function ProposalEditPage() {
             patientEmail: patientProfile.email,
             patientName: proposal.patientName,
             totalAmount: financials.finalTotal,
-            initialPayment: financials.initialPayment.finalAmount,
+            initialPayment: financials.activationContribution, // CAMBIO: Ahora es el aporte de activación
             amountToFinance: financials.amountToFinance,
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
             monthlyPayment: financials.monthlyPayment,
@@ -180,9 +180,9 @@ export default function ProposalEditPage() {
       }
 
       toast({ title: toastTitle, description: toastDescription });
-      setIsNewProposal(false); // Después de guardar, ya no es "nueva"
+      setIsNewProposal(false); 
       if (isNewProposal) {
-          router.replace(`/dashboard/admin/proposals/${proposal.id}`); // Reemplaza la URL si era una nueva propuesta
+          router.replace(`/dashboard/admin/proposals/${proposal.id}`); 
       }
 
     } catch (err) {
@@ -204,13 +204,13 @@ export default function ProposalEditPage() {
     finalTotal, 
     adminFee,
     adminFeeReferrerCommission,
-    initialPayment,
+    activationContribution,
     amountToFinance,
     monthlyPayment,
-    realPlanDurationInMonths, // NUEVO
+    realPlanDurationInMonths,
   } = calculateFinancials({
       doctorBudget: proposal?.appointmentBudgetAmount,
-      initialPercent: proposal?.doctorMinimumUpfrontPercent,
+      voluntaryContributionPercent: proposal?.doctorMinimumUpfrontPercent,
       crediPulse: patientProfile?.crediPulse,
       months: proposal?.doctorSuggestedMonths,
   });
@@ -296,8 +296,8 @@ export default function ProposalEditPage() {
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <Label htmlFor="doctorMinimumUpfrontPercent">Aporte para Activar (%)</Label>
-                            <Input id="doctorMinimumUpfrontPercent" name="doctorMinimumUpfrontPercent" type="number" placeholder="Ej: 20" value={proposal.doctorMinimumUpfrontPercent || ''} onChange={handleInputChange} disabled={isProcessing}/>
+                            <Label htmlFor="doctorMinimumUpfrontPercent">Aporte Voluntario Adicional (%)</Label>
+                            <Input id="doctorMinimumUpfrontPercent" name="doctorMinimumUpfrontPercent" type="number" placeholder="Ej: 50" value={proposal.doctorMinimumUpfrontPercent || ''} onChange={handleInputChange} disabled={isProcessing}/>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="doctorSuggestedMonths">Total de Cuotas</Label>
@@ -331,7 +331,7 @@ export default function ProposalEditPage() {
                         <CardDescription className="text-amber-800">El paciente ha enviado una oferta. Para responder, ajusta los valores y haz clic en "Guardar y Enviar Propuesta".</CardDescription>
                     </CardHeader>
                     <CardContent className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1"><p className="text-sm font-semibold">Oferta Inicial Paciente</p><p className="text-2xl font-bold text-amber-900">${proposal.patientInitialOffer?.toFixed(2) ?? 'N/A'}</p><p className="text-xs text-muted-foreground">(Sugerido: ${initialPayment.finalAmount.toFixed(2)})</p></div>
+                        <div className="space-y-1"><p className="text-sm font-semibold">Oferta Inicial Paciente</p><p className="text-2xl font-bold text-amber-900">${proposal.patientInitialOffer?.toFixed(2) ?? 'N/A'}</p><p className="text-xs text-muted-foreground">(Sugerido: ${activationContribution.toFixed(2)})</p></div>
                         <div className="space-y-1"><p className="text-sm font-semibold">Oferta Mensual Paciente</p><p className="text-2xl font-bold text-amber-900">${proposal.patientMonthlyOffer?.toFixed(2) ?? 'N/A'}</p><p className="text-xs text-muted-foreground">(Sugerido: ${monthlyPayment.toFixed(2)})</p></div>
                     </CardContent>
                 </Card>
@@ -353,16 +353,6 @@ export default function ProposalEditPage() {
                 </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-primary/90 to-primary text-primary-foreground">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><HeartPulse/> Análisis de Credi-Pulso</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-sm opacity-80">Puntuación del Paciente</p>
-                    <p className="text-4xl font-bold">{patientProfile?.crediPulse ?? '...'}</p>
-                    {patientProfile ? ( initialPayment.hasBenefit ? ( <div className="mt-4 flex items-start gap-3 bg-white/20 p-3 rounded-lg"><Sparkles className="h-6 w-6 text-yellow-300 flex-shrink-0 mt-1" /><div><p className="font-bold">¡Beneficio Desbloqueado!</p><p className="text-sm opacity-90">El paciente superó los {CREDIPULSE_BENEFIT_THRESHOLD} puntos. Puede abonar el 50% de la inicial para comenzar.</p></div></div> ) : ( <div className="mt-4 flex items-start gap-3 bg-black/20 p-3 rounded-lg"><TrendingDown className="h-6 w-6 text-orange-300 flex-shrink-0 mt-1" /><div><p className="font-bold">A un paso del beneficio</p><p className="text-sm opacity-90">Le faltan {Math.max(0, CREDIPULSE_BENEFIT_THRESHOLD - (patientProfile.crediPulse || 0))} puntos para desbloquear el descuento.</p></div></div> ) ) : <p className="text-sm opacity-80 mt-2">Cargando perfil del paciente...</p>}
-                </CardContent>
-            </Card>
             <Card>
                 <CardHeader>
                     <CardTitle>Resumen del Plan</CardTitle>
@@ -370,15 +360,19 @@ export default function ProposalEditPage() {
                 <CardContent className="space-y-4">
                      <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">Aporte Mínimo para Activar</p>
-                        {initialPayment.hasBenefit && <p className="text-xs font-semibold text-green-700 line-through">(Regular: ${initialPayment.regularAmount.toFixed(2)})</p>}
-                        <p className="text-3xl font-bold text-green-600">${initialPayment.finalAmount.toFixed(2)}</p>
+                        <p className="text-3xl font-bold text-green-600">${activationContribution.toFixed(2)}</p>
+                         <p className="text-xs text-muted-foreground">(G. Admin + 1ra Cuota)</p>
+                    </div>
+                    <div className="border-t pt-4 space-y-2">
+                        <p className="text-sm text-muted-foreground">Aporte Voluntario Adicional</p>
+                        <p className="text-xl font-bold">${voluntaryContributionAmount.toFixed(2)}</p>
                     </div>
                     <div className="border-t pt-4 space-y-2">
                         <p className="text-sm text-muted-foreground">Monto Total a Financiar</p>
                         <p className="text-xl font-bold">${amountToFinance.toFixed(2)}</p>
                     </div>
                     <div className="border-t pt-4 space-y-2">
-                        <p className="text-sm text-muted-foreground">Cuota Mensual Sugerida</p>
+                        <p className="text-sm text-muted-foreground">Cuota Mensual Final</p>
                         <p className="text-xl font-bold">${monthlyPayment.toFixed(2)} <span className="text-sm text-muted-foreground font-normal">x {proposal?.doctorSuggestedMonths || 0} cuotas ({realPlanDurationInMonths} meses)</span></p>
                     </div>
                 </CardContent>
@@ -388,4 +382,3 @@ export default function ProposalEditPage() {
     </div>
   );
 }
-// --- FIN DE LÓGICA CORREGIDA ---
