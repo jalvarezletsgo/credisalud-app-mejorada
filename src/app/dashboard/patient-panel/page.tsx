@@ -2,43 +2,47 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet } from "lucide-react";
+import { ArrowRight, Bot, MessageSquare, Calendar, CreditCard, HeartPulse, Wallet, Gift } from "lucide-react";
 import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
-import JourneyStepper from '@/components/shared/JourneyStepper'; // <-- IMPORTACIÓN ACTUALIZADA
 
-// --- Tarjeta de Acción Reutilizable ---
-const ActionCard = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
-    <Card className="hover:shadow-lg hover:border-primary/50 transition-all duration-300 group flex flex-col">
-        <CardHeader>
-            <div className="flex items-center gap-4">
-                <div className="bg-primary/10 text-primary p-3 rounded-lg">
-                    {icon}
-                </div>
-                <div>
-                    <CardTitle className="text-lg">{title}</CardTitle>
-                </div>
-            </div>
+// --- Tarjeta de Estadística Reutilizable (para la parte superior) ---
+const StatCard = ({ title, value, icon }: { title: string, value: string, icon: React.ReactNode }) => (
+    <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">{title}</CardTitle>
+            {icon}
         </CardHeader>
-        <CardContent className="flex-grow">
-            <CardDescription>{description}</CardDescription>
+        <CardContent>
+            <div className="text-2xl font-bold">{value}</div>
         </CardContent>
-        <div className="p-4 pt-0">
-             <Button asChild variant="outline" className="w-full group-hover:bg-accent">
-                {external ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer">
-                        Acceder ahora <ArrowRight className="ml-2 h-4 w-4" />
-                    </a>
-                ) : (
-                    <Link href={href}>
-                        Acceder ahora <ArrowRight className="ml-2 h-4 w-4" />
-                    </Link>
-                )}
-            </Button>
-        </div>
     </Card>
 );
+
+// --- Botón de Acción para la Barra Lateral ---
+const ActionButton = ({ title, description, icon, href, external = false }: { title: string, description: string, icon: React.ReactNode, href: string, external?: boolean }) => (
+    <Button asChild variant="ghost" className="h-auto w-full justify-start text-left p-4">
+        {external ? (
+            <a href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-4">
+                <div className="bg-secondary p-3 rounded-lg text-secondary-foreground">{icon}</div>
+                <div className="flex-grow">
+                    <p className="font-semibold">{title}</p>
+                    <p className="text-xs text-muted-foreground">{description}</p>
+                </div>
+            </a>
+        ) : (
+            <Link href={href} className="flex items-center gap-4">
+                <div className="bg-secondary p-3 rounded-lg text-secondary-foreground">{icon}</div>
+                <div className="flex-grow">
+                    <p className="font-semibold">{title}</p>
+                    <p className="text-xs text-muted-foreground">{description}</p>
+                </div>
+            </Link>
+        )}
+    </Button>
+);
+
 
 const capitalize = (s: string | undefined) => {
   if (!s) return "";
@@ -50,33 +54,37 @@ export default function PatientPanelPage() {
     const userName = capitalize(userProfile?.nombre) || 'Usuario';
     const crediPulse = userProfile?.crediPulse ?? 0;
 
-    let level = { name: "Nuevo Amigo", emoji: "" };
-    if (crediPulse >= 1000) {
-        level = { name: "Socio VIP", emoji: "" };
-    } else if (crediPulse >= 500) {
-        level = { name: "Embajador Saludable", emoji: "" };
-    } else if (crediPulse >= 200) {
-        level = { name: "Miembro Confiable", emoji: "" };
-    }
-
-
-    // TODO: La lógica para determinar el 'currentStep' será más compleja
-    // y se basará en el estado de las citas y propuestas del usuario.
-    const currentStep = 1; // Por ahora, lo fijamos en 1 (Cita Médica)
-
-    const actionCards = [
+    const actionButtons = [
         {
             title: "Médico Virtual IA",
-            description: "Obtén un pre-diagnóstico y orientación sobre la especialidad que necesitas consultar.",
-            icon: <Bot className="h-6 w-6" />,
+            description: "Obtén un pre-diagnóstico.",
+            icon: <Bot className="h-5 w-5" />,
             href: "/dashboard/medico-ia"
         },
         {
             title: "Asistencia 24/7",
-            description: "¿Tienes dudas? Habla directamente con un asesor a través de WhatsApp para resolver tus inquietudes.",
-            icon: <MessageSquare className="h-6 w-6" />,
+            description: "Habla con un asesor.",
+            icon: <MessageSquare className="h-5 w-5" />,
             href: "https://wa.me/584125345610",
             external: true
+        },
+        {
+            title: "Mis Citas",
+            description: "Consulta tu historial.",
+            icon: <Calendar className="h-5 w-5" />,
+            href: "/dashboard/my-appointments"
+        },
+        {
+            title: "Mi Plan de Pago",
+            description: "Gestiona tu financiamiento.",
+            icon: <CreditCard className="h-5 w-5" />,
+            href: "/dashboard/my-plan"
+        },
+        {
+            title: "Refiere y Gana",
+            description: "Obtén recompensas.",
+            icon: <Gift className="h-5 w-5" />,
+            href: "/dashboard/refer"
         }
     ];
 
@@ -90,41 +98,33 @@ export default function PatientPanelPage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Mi Credi-Pulso</CardTitle>
-                        <HeartPulse className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{crediPulse} pts</div>
-                        <p className="text-xs text-muted-foreground">Nivel: {level.name}</p>
-                    </CardContent>
-                </Card>
-                 <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Tu Wallet</CardTitle>
-                        <Wallet className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">$0.00</div>
-                        <p className="text-xs text-muted-foreground">Comisiones por referidos</p>
-                    </CardContent>
-                </Card>
+                <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
+                <StatCard title="Tu Wallet" value="$0.00" icon={<Wallet className="h-4 w-4 text-muted-foreground" />} />
             </div>
 
-            {/* PANEL DE PROGRESO CENTRAL */}
-            <JourneyStepper currentStep={currentStep} />
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
-                {actionCards.map(card => (
-                    <ActionCard key={card.title} {...card} />
-                ))}
-            </div>
-
-            <div className="pt-8">
-                <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
-                <p className="text-muted-foreground text-center mb-8">Paso 1: Elige una especialidad para comenzar a agendar tu cita.</p>
-                <SpecialtyList />
+            {/* --- NUEVO LAYOUT GRID --- */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-4">
+                
+                {/* Columna Central - Especialidades */}
+                <div className="lg:col-span-2">
+                     <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
+                     <p className="text-muted-foreground text-center mb-8">Elige una especialidad para comenzar a agendar tu cita.</p>
+                     <SpecialtyList />
+                </div>
+                
+                {/* Columna Derecha - Botones de Acción */}
+                <div className="lg:col-span-1">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Acceso Rápido</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                           {actionButtons.map(btn => (
+                                <ActionButton key={btn.title} {...btn} />
+                           ))}
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
         </div>
     );
