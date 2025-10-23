@@ -42,17 +42,19 @@ interface ProposalEmailData {
     ccEmail?: string;
 }
 
-// Configuración de transporte de correo
-const emailConfig = (user: string, pass: string) => ({
+// --- CORRECCIÓN: CENTRALIZAR CREDENCIALES ---
+// Todas las funciones de correo usarán la misma configuración de transporte válida.
+const emailConfig = {
     host: "mail.astrumweb.net",
     port: 465,
     secure: true,
-    auth: { user, pass },
-});
+    auth: { 
+        user: "citas@credisaludve.com", 
+        pass: "Clinica*25" 
+    },
+};
 
-const appointmentTransporter = nodemailer.createTransport(emailConfig("citas@credisaludve.com", "Clinica*25"));
-const proposalTransporter = nodemailer.createTransport(emailConfig("planes@credisaludve.com", "Clinica*25"));
-const feedbackTransporter = nodemailer.createTransport(emailConfig("feedback@credisaludve.com", "Clinica*25"));
+const mainTransporter = nodemailer.createTransport(emailConfig);
 
 
 const capitalizeName = (name: string) => {
@@ -127,7 +129,7 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
     };
 
     try {
-        await appointmentTransporter.sendMail(mailOptions);
+        await mainTransporter.sendMail(mailOptions);
         return { success: true };
     } catch (error: any) {
         console.error("Error al enviar el correo de confirmación:", error);
@@ -138,7 +140,6 @@ export async function sendAppointmentConfirmationEmail(appointmentData: Appointm
 export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
     const { patientEmail, patientName, doctorName, appointmentId, patientId } = data;
 
-    // Generar tokens con diferentes acciones y expiración corta
     const tokenYes = jwt.sign({ appointmentId, patientId, action: 'attended_yes' }, JWT_SECRET, { expiresIn: '7d' });
     const tokenNo = jwt.sign({ appointmentId, patientId, action: 'attended_no' }, JWT_SECRET, { expiresIn: '7d' });
     const tokenRate5 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 5 }, JWT_SECRET, { expiresIn: '7d' });
@@ -148,7 +149,6 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
     const tokenRate1 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 1 }, JWT_SECRET, { expiresIn: '7d' });
     const tokenComment = jwt.sign({ appointmentId, patientId, action: 'comment' }, JWT_SECRET, { expiresIn: '7d' });
 
-    // URLs para las acciones
     const urlYes = `${BASE_URL}/api/feedback?token=${tokenYes}`;
     const urlNo = `${BASE_URL}/api/feedback?token=${tokenNo}`;
     const urlRate5 = `${BASE_URL}/api/feedback?token=${tokenRate5}`;
@@ -160,7 +160,7 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
 
 
     const mailOptions = {
-        from: { name: 'Feedback CrediSalud', address: 'feedback@credisaludve.com' },
+        from: { name: 'Feedback CrediSalud', address: 'citas@credisaludve.com' }, // Usar la cuenta unificada
         to: patientEmail,
         subject: `Cuéntanos sobre tu cita con ${doctorName}`,
         html: `
@@ -187,7 +187,7 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
     };
 
     try {
-        await feedbackTransporter.sendMail(mailOptions);
+        await mainTransporter.sendMail(mailOptions);
         return { success: true };
     } catch (error: any) {
         console.error("Error al enviar el correo de feedback:", error);
@@ -205,7 +205,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     const formatCurrency = (amount: number) => amount.toLocaleString('es-VE', { style: 'currency', currency: 'USD' });
 
     const mailOptions: nodemailer.SendMailOptions = {
-        from: { name: 'Planes CrediSalud', address: 'planes@credisaludve.com' },
+        from: { name: 'Planes CrediSalud', address: 'citas@credisaludve.com' }, // Usar la cuenta unificada
         to: patientEmail,
         subject: `¡Hola ${capitalizedPatientName}! Tu presupuesto de CrediSalud está listo`,
         html: `
@@ -233,7 +233,7 @@ export async function sendProposalEmail(proposalData: ProposalEmailData) {
     }
 
     try {
-        await proposalTransporter.sendMail(mailOptions);
+        await mainTransporter.sendMail(mailOptions);
         return { success: true };
     } catch (error: any) {
         console.error("Error al enviar el correo de propuesta:", error);
