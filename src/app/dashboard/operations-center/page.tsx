@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { collection, onSnapshot, query, orderBy, where, getDocs, getDoc, collectionGroup } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment } from '@/types';
+import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment, PaymentWithContext, AppointmentWithExtras } from '@/types';
 import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
 import { getColumns as getProposalColumns } from '@/app/dashboard/admin/proposals/table-columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
@@ -14,16 +14,6 @@ import { useRouter } from 'next/navigation';
 
 import { PendingPaymentsTable } from './PendingPaymentsTable';
 import { PendingAppointmentPaymentsTable } from './PendingAppointmentPaymentsTable';
-
-export interface PaymentWithContext extends Payment {
-  proposalId: string;
-  patientName: string;
-  patientUid: string;
-}
-
-export interface AppointmentWithExtras extends AppointmentWithPatient {
-    proposal?: Proposal;
-}
 
 export default function OperationsCenterPage() {
   const [appointments, setAppointments] = useState<AppointmentWithExtras[]>([]);
@@ -36,8 +26,8 @@ export default function OperationsCenterPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const appointmentColumns = getAppointmentColumns();
-  const proposalColumns = getProposalColumns();
+  const appointmentColumns = useMemo(() => getAppointmentColumns(router), [router]);
+  const proposalColumns = useMemo(() => getProposalColumns(router), [router]);
 
   useEffect(() => {
     setLoading(true);

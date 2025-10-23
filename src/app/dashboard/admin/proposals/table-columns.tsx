@@ -15,7 +15,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils';
-import { useRouter } from 'next/navigation'
+import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import * as React from 'react';
 
 const formatCurrency = (amount: number | undefined) => {
     if (typeof amount !== 'number' || isNaN(amount)) {
@@ -29,9 +30,7 @@ const capitalizeWords = (str: string | undefined): string => {
   return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
 
-export const getColumns = (): ColumnDef<Proposal>[] => {
-  const router = useRouter();
-
+export const getColumns = (router: AppRouterInstance): ColumnDef<Proposal>[] => {
   return [
     {
       accessorKey: 'patientName',
@@ -74,7 +73,7 @@ export const getColumns = (): ColumnDef<Proposal>[] => {
       cell: ({ row }) => {
         const status = row.getValue('status') as string;
         
-        const statusConfig: { [key: string]: { text: string; classes: string; icon: React.FC<{className: string}> } } = {
+        const statusConfig: { [key: string]: { text: string; classes: string; icon: React.ElementType } } = {
           draft: { text: 'Borrador', classes: 'bg-gray-100 text-gray-800', icon: FileText },
           sent: { text: 'Enviada', classes: 'bg-blue-100 text-blue-800', icon: Mail },
           negotiation: { text: 'En Negociación', classes: 'bg-yellow-100 text-yellow-800', icon: Clock },

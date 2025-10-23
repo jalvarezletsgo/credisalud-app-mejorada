@@ -18,7 +18,6 @@ import { sendProposalEmail } from '../../../admin/user-management/actions';
 import { calculateFinancials, CREDIPULSE_BENEFIT_THRESHOLD } from '@/features/finance/services/financialService';
 import { Textarea } from "@/components/ui/textarea";
 
-// --- INICIO DE LÓGICA CORREGIDA ---
 export default function ProposalEditPage() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [patientProfile, setPatientProfile] = useState<UserProfile | null>(null);
@@ -42,7 +41,6 @@ export default function ProposalEditPage() {
 
     const loadInitialData = async () => {
       try {
-        // 1. Intenta cargar como si fuera un ID de CITA (para crear nueva propuesta)
         const appointmentRef = doc(db, 'appointments', contextId);
         const appointmentSnap = await getDoc(appointmentRef);
 
@@ -50,7 +48,6 @@ export default function ProposalEditPage() {
           setIsNewProposal(true);
           const appointmentData = appointmentSnap.data() as Appointment;
 
-          // Cargar perfil del paciente desde la cita
           if (appointmentData.patientUid) {
             const patientRef = doc(db, 'profiles', appointmentData.patientUid);
             const patientSnap = await getDoc(patientRef);
@@ -59,7 +56,6 @@ export default function ProposalEditPage() {
             }
           }
           
-          // Generar un nuevo ID para la propuesta y construir el objeto
           const newProposalRef = doc(collection(db, 'proposals'));
           const newProposal: Proposal = {
             id: newProposalRef.id,
@@ -69,9 +65,9 @@ export default function ProposalEditPage() {
             doctorName: appointmentData.doctorName,
             specialty: appointmentData.specialty,
             createdAt: Timestamp.now(),
-            status: 'draft', // Estado inicial
+            status: 'draft',
             appointmentBudgetAmount: 0,
-            doctorMinimumUpfrontPercent: 0, // AHORA REPRESENTA APORTE VOLUNTARIO
+            doctorMinimumUpfrontPercent: 0,
             doctorSuggestedMonths: 12,
             treatmentDescription: '',
             ccEmail: '',
@@ -79,7 +75,6 @@ export default function ProposalEditPage() {
           setProposal(newProposal);
 
         } else {
-          // 2. Si no es cita, intenta cargar como si fuera un ID de PROPUESTA (para editar)
           setIsNewProposal(false);
           const proposalRef = doc(db, 'proposals', contextId);
           const proposalSnap = await getDoc(proposalRef);
@@ -96,7 +91,6 @@ export default function ProposalEditPage() {
               }
             }
           } else {
-            // 3. Si no se encuentra ninguno
             setError("No se encontró una cita o propuesta con el ID proporcionado.");
           }
         }
@@ -161,7 +155,7 @@ export default function ProposalEditPage() {
             patientEmail: patientProfile.email,
             patientName: proposal.patientName,
             totalAmount: financials.finalTotal,
-            initialPayment: financials.activationContribution, // CAMBIO: Ahora es el aporte de activación
+            initialPayment: financials.activationContribution,
             amountToFinance: financials.amountToFinance,
             suggestedMonths: proposal.doctorSuggestedMonths || 0,
             monthlyPayment: financials.monthlyPayment,
@@ -214,6 +208,8 @@ export default function ProposalEditPage() {
       crediPulse: patientProfile?.crediPulse,
       months: proposal?.doctorSuggestedMonths,
   });
+
+  const voluntaryContributionAmount = (doctorBudget * (proposal?.doctorMinimumUpfrontPercent || 0)) / 100;
 
   const isProcessing = isSaving || isSending;
 

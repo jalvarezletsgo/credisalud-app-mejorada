@@ -113,6 +113,7 @@ export interface UserProfile {
   imageUrl?: string | null;
   
   address?: string;
+  city?: string;
   country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
@@ -178,4 +179,14 @@ export interface Payment {
   receiptUrl?: string;
   verifiedBy?: string;
   verifiedAt?: Timestamp;
+}
+
+export interface PaymentWithContext extends Payment {
+  proposalId: string;
+  patientName: string;
+  patientUid: string;
+}
+
+export interface AppointmentWithExtras extends AppointmentWithPatient {
+    proposal?: Proposal;
 }

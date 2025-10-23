@@ -16,7 +16,8 @@ import { Label } from '@/components/ui/label';
 import { calculateFinancials } from '@/features/finance/services/financialService';
 import InitialPaymentManager from '@/components/shared/InitialPaymentManager';
 import FinancingProgressBar from '@/components/shared/FinancingProgressBar';
-import html2pdf from 'html2pdf.js';
+
+// Importación estática de html2pdf eliminada para permitir la exportación estática
 
 const getStepFromProposal = (proposal: Proposal | null, payments: Payment[], adminFee: number, firstInstallment: number): number => {
     if (!proposal) return 1;
@@ -201,10 +202,13 @@ export default function MyPlanPage() {
     if (scrollTop + clientHeight >= scrollHeight - 20) setScrolledToEnd(true);
   };
   
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
       const element = document.getElementById('contract-to-print');
       if (!element) return;
       
+      // Importación dinámica para compatibilidad con exportación estática de Next.js
+      const html2pdf = (await import('html2pdf.js')).default;
+
       const opt = {
         margin:       0.5,
         filename:     `contrato-credisalud-${proposal?.patientName.replace(/\s+/g, '-')}.pdf`,

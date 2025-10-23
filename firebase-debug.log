@@ -1,0 +1,34 @@
+[debug] [2025-10-23T21:33:43.210Z] ----------------------------------------------------------------------
+[debug] [2025-10-23T21:33:43.214Z] Command:       /nix/store/ixbb20farqh1f4fqbmsn6b1ixn8mc8ij-nodejs-20.18.1/bin/node /home/user/.global_modules/bin/firebase init
+[debug] [2025-10-23T21:33:43.214Z] CLI Version:   14.20.0
+[debug] [2025-10-23T21:33:43.214Z] Platform:      linux
+[debug] [2025-10-23T21:33:43.214Z] Node Version:  v20.18.1
+[debug] [2025-10-23T21:33:43.215Z] Time:          Thu Oct 23 2025 21:33:43 GMT+0000 (Coordinated Universal Time)
+[debug] [2025-10-23T21:33:43.215Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2025-10-23T21:33:43.707Z] Object "/apphosting" in "firebase.json" is missing required property: {"missingProperty":"backendId"}
+[debug] [2025-10-23T21:33:43.708Z] Field "/apphosting" in "firebase.json" is possibly invalid: must be array
+[debug] [2025-10-23T21:33:43.708Z] Field "/apphosting" in "firebase.json" is possibly invalid: must match a schema in anyOf
+[debug] [2025-10-23T21:33:43.711Z] Checked if tokens are valid: true, expires at: 1761256931723
+[debug] [2025-10-23T21:33:43.711Z] Checked if tokens are valid: true, expires at: 1761256931723
+[debug] [2025-10-23T21:33:43.715Z] >>> [apiv2][query] GET https://monospace-pa.googleapis.com/v1/workspaces/studio-247290759 [none]
+[debug] [2025-10-23T21:33:45.156Z] <<< [apiv2][status] GET https://monospace-pa.googleapis.com/v1/workspaces/studio-247290759 200
+[debug] [2025-10-23T21:33:45.158Z] <<< [apiv2][body] GET https://monospace-pa.googleapis.com/v1/workspaces/studio-247290759 {"workspaceId":"studio-247290759","name":"Credi-Salud ","workspaceRedirectUrl":"firebase-studio-1749152860835.cluster-f4iwdviaqvc2ct6pgytzw4xqy4.cloudworkstations.dev","status":"WORKSPACE_STATUS_RUNNING","lastAccessDatetime":"2025-10-23T17:56:16.548510Z","failureReason":"an internal error has occurred","workspaceTemplate":"WORKSPACE_TEMPLATE_CAPRA_BUILDER","owner":"SELF","serviceAccountEmail":"msp-910433523573779869@monospace-per-ws-sa-1.iam.gserviceaccount.com","ownerEmail":"presidencialetsgo@gmail.com","workspaceImageUrl":"https://www.gstatic.com/monospace/250314/workspace-prototype-192.png","templateArgs":"{}","templateRepoUrl":"file:///usr/local/monospace/templates/private/_capra_next","workstationAccessToken":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2Nsb3VkLmdvb2dsZS5jb20vd29ya3N0YXRpb25zIiwiYXVkIjoiZmlyZWJhc2Utc3R1ZGlvLTE3NDkxNTI4NjA4MzUuY2x1c3Rlci1mNGl3ZHZpYXF2YzJjdDZwZ3l0enc0eHF5NC5jbG91ZHdvcmtzdGF0aW9ucy5kZXYiLCJpYXQiOjE3NjEyNTUyMjUsImV4cCI6MTc2MTM0MTYyNH0.0ffftQt67Ju5fpw-2W9S3xadKwk_IDhMcCHbvjCw2mcK_OjIZnjQJVrGVbKhKhwouEp5OTE-lIc9DGWGCsybD0_CDzw0l3Go3ebYPZZRK5f_3psK9mPAXd-CKnMnKUveOZxAOUMy7VOVB17FBnoaCXXwbOR4fvfnj5r1pKdVIH8joMIKciqET9oYRcYhtwRfFK-zkdYlSVPFUATfCIihiBL4-xukbMZF8Ht9sy1bwLqO5c2swy0j7RT9eIoOor8_kkSRaDtpT8h_hppN9d6mmkp40mfcLptNfwOOZgiq1E2zxPunUSVn6YsZVbMx_KCMN_RZpl1AtO-so1veE4IFCg","firebaseProjectId":"credisalud-agenda"}
+[debug] [2025-10-23T21:33:45.160Z] Object "/apphosting" in "firebase.json" is missing required property: {"missingProperty":"backendId"}
+[debug] [2025-10-23T21:33:45.163Z] Field "/apphosting" in "firebase.json" is possibly invalid: must be array
+[debug] [2025-10-23T21:33:45.163Z] Field "/apphosting" in "firebase.json" is possibly invalid: must match a schema in anyOf
+[info] 
+     ######## #### ########  ######## ########     ###     ######  ########
+     ##        ##  ##     ## ##       ##     ##  ##   ##  ##       ##
+     ######    ##  ########  ######   ########  #########  ######  ######
+     ##        ##  ##    ##  ##       ##     ## ##     ##       ## ##
+     ##       #### ##     ## ######## ########  ##     ##  ######  ########
+
+You're about to initialize a Firebase project in this directory:
+
+  /home/user/studio
+
+Before we get started, keep in mind:
+
+  * You are initializing within an existing Firebase project directory
+

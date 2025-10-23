@@ -35,8 +35,8 @@
     "googleapis": "^162.0.0",
     "html2pdf.js": "^0.10.1",
     "lucide-react": "^0.395.0",
-    "next": "14.2.4",
-    "nodemailer": "^6.9.14",
+    "next": "^14.2.33",
+    "nodemailer": "^7.0.10",
     "react": "^18",
     "react-big-calendar": "^1.19.4",
     "react-day-picker": "^8.10.1",
@@ -47,6 +47,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@types/html2pdf.js": "^0.10.0",
     "@types/node": "^20",
     "@types/nodemailer": "^6.4.15",
     "@types/react": "^18",

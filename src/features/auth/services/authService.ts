@@ -4,8 +4,7 @@ import {
   createUserWithEmailAndPassword,
   sendSignInLinkToEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect, // <--- AÑADIDO: Importado para el fallback
+  signInWithRedirect,
   signOut,
   isSignInWithEmailLink,
   signInWithEmailLink,
@@ -55,24 +54,18 @@ export const signInWithEmail = (email: string, pass: string): Promise<UserCreden
 };
 
 /**
- * Inicia el flujo de inicio de sesión con Google usando un enfoque híbrido (Popup con fallback a Redirect).
+ * Inicia el flujo de inicio de sesión con Google usando el método de redirección
+ * para asegurar la compatibilidad con todos los navegadores y entornos restringidos.
  */
-export const signInWithGoogle = async (): Promise<UserCredential | void> => {
+export const signInWithGoogle = async (): Promise<void> => {
   const provider = new GoogleAuthProvider();
   try {
-    // Intenta el método de popup primero para la mejor experiencia de usuario.
-    return await signInWithPopup(auth, provider);
-  } catch (error: any) {
-    // Si el popup es bloqueado por el navegador, recurre al método de redirección.
-    if (error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
-      console.log('Popup bloqueado o cancelado. Usando método de redirección como fallback.');
-      await signInWithRedirect(auth, provider);
-      // No se retorna credencial aquí, se maneja al recargar la página con handleRedirectResult.
-    } else {
-      // Si el error es otro, lo lanzamos para que sea manejado.
-      console.error("Error con Google Sign In:", error);
-      throw error;
-    }
+    // Usamos signInWithRedirect para máxima compatibilidad.
+    await signInWithRedirect(auth, provider);
+    // El resultado se maneja al recargar la página con handleRedirectResult.
+  } catch (error) {
+    console.error("Error al iniciar la autenticación con Google (redirect):", error);
+    throw error;
   }
 };
 

@@ -65,7 +65,7 @@ export default function GlobalCalendarPage() {
             setError("No se pudieron cargar los perfiles de usuario, los nombres pueden no aparecer.");
         }
 
-        const appointmentEvents = appointmentSnapshot.docs.map(doc => {
+        const appointmentEvents = appointmentSnapshot.docs.map((doc): CalendarEvent | null => {
             const apt = doc.data() as FirestoreAppointment;
             
             if (!apt.appointmentDate || !(apt.appointmentDate instanceof Timestamp)) {

@@ -18,7 +18,6 @@ const generateReferralCode = (nombre: string): string => {
     return `${initials}${randomPart}`;
 };
 
-
 /**
  * Obtiene el perfil de un usuario desde Firestore. Si no existe, lo crea.
  * @param user El objeto User de Firebase Auth.
@@ -61,7 +60,6 @@ export const getOrCreateUserProfile = async (user: User, additionalData?: { nomb
     crediPulse: 10,
     referralCode: referralCode,
     imageUrl: user.photoURL || null, // Guardar la foto de perfil inicial si viene de Google
-    // Inicializar doctorInfo para todos los usuarios por consistencia, aunque esté vacío para no-doctores
     doctorInfo: {
         isActive: false,
         consultationPrice: 0,
@@ -73,6 +71,22 @@ export const getOrCreateUserProfile = async (user: User, additionalData?: { nomb
   
   await setDoc(profileRef, newUserProfile);
   return { ...newUserProfile, id: user.uid };
+};
+
+/**
+ * Obtiene el perfil de un usuario específico desde Firestore por su ID.
+ * @param uid El ID del usuario.
+ * @returns Una promesa que resuelve con el perfil del usuario o null si no se encuentra.
+ */
+export const getUserProfileById = async (uid: string): Promise<UserProfile | null> => {
+    if (!uid) return null;
+    const profileRef = doc(db, 'profiles', uid);
+    const docSnap = await getDoc(profileRef);
+
+    if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as UserProfile;
+    }
+    return null;
 };
 
 /**
@@ -108,7 +122,6 @@ export const uploadProfilePicture = async (uid: string, file: File): Promise<str
     }
     
     const storage = getStorage();
-    // Crear una referencia única para el archivo, sobreescribiendo si ya existe.
     const imageRef = ref(storage, `profile-pictures/${uid}`);
 
     try {

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -9,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getScheduleForDoctor, type DoctorSchedule, type TimeSlot } from '../services/scheduleService';
+import { getUserProfileById } from '@/features/user/services/userService';
+import type { DoctorProfileForClient } from '@/app/dashboard/book-appointment/components/doctor-and-schedule-selector';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { DayPicker } from 'react-day-picker';
@@ -31,20 +32,46 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
     const fetchSchedule = async () => {
       setStatus('loading');
       try {
-        const data = await getScheduleForDoctor(doctorId);
+        const userProfile = await getUserProfileById(doctorId);
+
+        if (!userProfile || userProfile.role !== 'doctor' || !userProfile.doctorInfo) {
+          setStatus(userProfile ? 'error' : 'notFound');
+          return;
+        }
+
+        // Transformar UserProfile en DoctorProfileForClient
+        const doctorProfileForClient: DoctorProfileForClient = {
+          id: userProfile.id,
+          nombre: userProfile.nombre || 'Doctor sin nombre',
+          apellido: userProfile.apellido || '',
+          imageUrl: userProfile.imageUrl ?? null,
+          city: userProfile.doctorInfo.city || 'Ciudad no especificada',
+          doctorInfo: {
+            specialty: userProfile.doctorInfo.specialty || 'Especialidad no definida',
+            consultationPrice: userProfile.doctorInfo.consultationPrice || 0,
+            clinicAddress: userProfile.doctorInfo.clinicAddress,
+            consultationDays: userProfile.doctorInfo.consultationDays || [],
+            consultationStartHour: userProfile.doctorInfo.consultationStartHour || 8,
+            consultationEndHour: userProfile.doctorInfo.consultationEndHour || 17,
+          },
+        };
+
+        const data = await getScheduleForDoctor(doctorProfileForClient);
+        
         if (data) {
           setScheduleData(data);
           setStatus('success');
         } else {
-          setStatus('notFound');
+          setStatus('error');
         }
       } catch (error) {
-        console.error("Error al obtener la agenda del doctor:", error);
+        console.error("Error al obtener y procesar la agenda del doctor:", error);
         setStatus('error');
       }
     };
     fetchSchedule();
   }, [doctorId]);
+
 
   if (status === 'loading') return <ScheduleSkeleton />;
   if (status === 'error') return <ErrorMessage />;
@@ -52,7 +79,6 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
 
   if (status === 'success' && scheduleData) {
     const { doctor, schedule } = scheduleData;
-    // Lógica de fallback para la imagen
     const imageUrl = imageError || !doctor.imageUrl || doctor.imageUrl.includes('placeholder')
         ? 'https://picsum.photos/seed/doctor-fallback-schedule/128/128'
         : doctor.imageUrl;
@@ -81,7 +107,6 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
         </header>
 
         <main className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10">
-          {/* Columna del Calendario */}
           <div className="flex justify-center">
              <DayPicker
                 mode="single"
@@ -97,7 +122,6 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
               />
           </div>
 
-          {/* Columna de Horarios Disponibles */}
           <div>
             <h2 className="text-2xl font-semibold mb-4 text-center md:text-left">
               Horarios para el {format(selectedDay, "d 'de' MMMM", { locale: es })}
@@ -139,9 +163,6 @@ export function DoctorSchedule({ doctorId }: DoctorScheduleProps) {
 
   return null;
 }
-
-// ... (el resto del archivo no cambia)
-
 
 const ScheduleSkeleton = () => (
   <div className="max-w-4xl mx-auto p-6">
