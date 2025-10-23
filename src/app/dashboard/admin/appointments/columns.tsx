@@ -186,8 +186,8 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
         }
     },
     {
-        id: 'initialPayment',
-        header: 'Inicial Requerida',
+        id: 'activationContribution',
+        header: 'Aporte p/ Activar',
         cell: ({ row }) => {
             const proposal = row.original.proposal;
             if (!proposal) return '$0.00';

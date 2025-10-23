@@ -1,4 +1,3 @@
-
 import { isAfter, isBefore, subDays, differenceInDays } from 'date-fns';
 
 // --- Constantes Financieras Centralizadas ---
@@ -47,7 +46,7 @@ interface FinancialsOutput {
     adminFeeReferrerCommission: number; 
     initialPayment: {
         regularAmount: number;
-        finalAmount: number;
+        finalAmount: number; // Este es el "Aporte para Activar"
         hasBenefit: boolean;
     };
     amountToFinance: number;
@@ -103,11 +102,16 @@ export function calculateFinancials(input: FinancialsInput): FinancialsOutput {
     const adminFee = finalTotal * ADMIN_FEE_PERCENTAGE;
     const adminFeeReferrerCommission = adminFee * ADMIN_FEE_REFERRER_COMMISSION;
 
+    // 'regularInitialAmount' es ahora el 'Aporte Mínimo para Activar' estándar.
     const regularInitialAmount = finalTotal * (initialPercent / 100);
     const hasBenefit = crediPulse >= CREDIPULSE_BENEFIT_THRESHOLD;
+    // 'finalInitialAmount' es el aporte con el beneficio aplicado, si corresponde.
     const finalInitialAmount = hasBenefit ? regularInitialAmount * 0.5 : regularInitialAmount;
-
-    const amountToFinance = finalTotal - finalInitialAmount;
+    
+    // CORRECCIÓN CLAVE: El monto a financiar es el costo TOTAL del plan.
+    // Los aportes se hacen sobre este total.
+    const amountToFinance = finalTotal; 
+    
     const monthlyPayment = months > 0 ? amountToFinance / months : 0;
 
     return {
