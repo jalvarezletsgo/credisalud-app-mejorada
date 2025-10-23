@@ -7,7 +7,7 @@ import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Paymen
 import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
 import { getColumns as getProposalColumns } from '@/app/dashboard/admin/proposals/table-columns';
 import { DataTable } from '@/app/dashboard/admin/appointments/data-table';
-import { HeartPulse, Clock, FileText } from 'lucide-react';
+import { HeartPulse, FileText, ShieldCheck, Clock } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter } from 'next/navigation';
@@ -82,13 +82,12 @@ export default function OperationsCenterPage() {
         console.error("Error en la suscripción de propuestas:", error);
     });
 
-    // Suscripción a la subcolección 'payments' con estado 'pending'
     const qPayments = query(collectionGroup(db, 'payments'), where('status', '==', 'pending'));
     const unsubscribePayments = onSnapshot(qPayments, async (snapshot) => {
         const paymentsData: PaymentWithContext[] = [];
         for (const paymentDoc of snapshot.docs) {
             const payment = { id: paymentDoc.id, ...paymentDoc.data() } as Payment;
-            const proposalRef = paymentDoc.ref.parent.parent; // proposals/{proposalId}
+            const proposalRef = paymentDoc.ref.parent.parent;
             if (proposalRef) {
                 const proposalSnap = await getDoc(proposalRef);
                 if (proposalSnap.exists()) {
@@ -114,8 +113,7 @@ export default function OperationsCenterPage() {
     };
   }, [toast]);
   
-  const totalPendingPayments = pendingPlanPayments.length + pendingAppointmentPayments.length;
-  const totalPreCompleted = preCompletedAppointments.length;
+  const totalPending = pendingPlanPayments.length + pendingAppointmentPayments.length + preCompletedAppointments.length;
 
   return (
     <div className="relative">
@@ -124,46 +122,34 @@ export default function OperationsCenterPage() {
         Visualiza y administra todas las citas, propuestas y operaciones de la plataforma.
       </p>
 
-      <Tabs defaultValue="appointments" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+      <Tabs defaultValue="verification" className="w-full">
+        <TabsList className="grid w-full grid-cols-1 md:grid-cols-3">
              <TabsTrigger value="verification">
                 Por Verificar 
-                {totalPreCompleted > 0 && <span className="ml-2 bg-amber-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{totalPreCompleted}</span>}
-            </TabsTrigger>
-            <TabsTrigger value="pending_payments">
-                Pagos Pendientes
-                {totalPendingPayments > 0 && <span className="ml-2 bg-yellow-400 text-yellow-900 text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{totalPendingPayments}</span>}
+                {totalPending > 0 && <span className="ml-2 bg-amber-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{totalPending}</span>}
             </TabsTrigger>
             <TabsTrigger value="appointments">Todas las Citas</TabsTrigger>
-            <TabsTrigger value="proposals">
-                Propuestas
-                {proposals.length > 0 && <span className="ml-2 bg-blue-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{proposals.length}</span>}
-            </TabsTrigger>
+            <TabsTrigger value="proposals">Todas las Propuestas</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="verification" className="mt-6">
-            <h2 className="text-xl font-bold mb-4">Citas Reportadas por Pacientes</h2>
-             <p className="text-sm text-muted-foreground mb-4">
-                Estos pacientes han confirmado su asistencia vía correo. Contacta al doctor para verificar y proceder.
+        <TabsContent value="verification" className="mt-6 space-y-8">
+             <h2 className="text-xl font-bold">Acciones Pendientes</h2>
+             <p className="text-sm text-muted-foreground -mt-4">
+                Aquí se agrupan todas las tareas que requieren tu atención para que los flujos de los clientes avancen.
             </p>
              {loading ? (
                  <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
-                    <HeartPulse className="h-10 w-10 animate-pulse text-primary" />
-                </div>
-            ) : (
-                <DataTable columns={appointmentColumns} data={preCompletedAppointments} />
-            )}
-        </TabsContent>
-        
-        <TabsContent value="pending_payments" className="mt-6 space-y-8">
-            {loading ? (
-                <div className="flex items-center justify-center p-12 rounded-lg border bg-card">
                     <Clock className="h-10 w-10 animate-pulse text-primary" />
                 </div>
             ) : (
                 <>
+                    <PendingPaymentsTable payments={pendingPlanPayments} />
                     <PendingAppointmentPaymentsTable appointments={pendingAppointmentPayments} />
-                    <PendingPaymentsTable payments={pendingPlanPayments} /> 
+                    
+                    <div className="rounded-lg border bg-card">
+                        <h3 className="text-lg font-semibold p-4">Citas Reportadas por Pacientes</h3>
+                        <DataTable columns={appointmentColumns} data={preCompletedAppointments} />
+                    </div>
                 </>
             )}
         </TabsContent>

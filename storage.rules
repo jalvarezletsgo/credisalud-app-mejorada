@@ -2,34 +2,25 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    // Lee el rol 'role' directamente del token de autenticación (Custom Claim).
-    function isAdmin() {
-      return isAuthenticated() && (request.auth.token.role == 'admin' || request.auth.token.role == 'superadmin');
-    }
-
-    // Perfil: solo el dueño o un admin pueden escribir. Todos pueden leer.
-    match /profile-pictures/{userId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if isAuthenticated() && (isOwner(userId) || isAdmin());
-    }
-
-    // Comprobantes de pago: Solo el dueño del perfil o un admin pueden escribir y leer.
-    match /payment_proofs/{userId}/{allPaths=**} {
-      allow read, write: if isAuthenticated() && (isOwner(userId) || isAdmin());
+  
+    // --- REGLA PÚBLICA PARA IMÁGENES DE PERFIL ---
+    // Cualquiera puede leer las fotos de perfil, pero solo el usuario autenticado puede escribir la suya.
+    match /profile-pictures/{userId} {
+      allow read;
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
     
-    // Documentos de formalización: Mismos permisos que los comprobantes.
-    match /formalizations/{userId}/{allPaths=**} {
-       allow read, write: if isAuthenticated() && (isOwner(userId) || isAdmin());
+    // --- REGLA PÚBLICA PARA COMPROBANTES DE PAGO ---
+    // Cualquiera puede leer (necesario para que los admins vean las imágenes), 
+    // pero solo el usuario autenticado puede subir a su propia carpeta.
+    match /payment-proofs/{userId}/{allPaths=**} {
+      allow read;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Regla de fallback: Denegar todo lo demás por seguridad
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }
