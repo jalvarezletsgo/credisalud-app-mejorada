@@ -100,12 +100,12 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-            <div className="flex justify-between items-start gap-6">
+            <div className="flex flex-col sm:flex-row justify-between items-start gap-6">
                 <div className="flex-grow">
-                    <h1 className="text-3xl font-bold">Bienvenido a tu nueva mejor versión, {userName}</h1>
+                    <h1 className="text-2xl md:text-3xl font-bold">Bienvenido a tu nueva mejor version, {userName}</h1>
                     <p className="text-muted-foreground">Tu centro de control para una vida más saludable.</p>
                 </div>
-                <Card>
+                <Card className="w-full sm:w-auto">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Tu Wallet</CardTitle>
                         <Wallet className="h-4 w-4 text-muted-foreground" />

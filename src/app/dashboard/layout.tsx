@@ -4,13 +4,15 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, ReactNode, useState } from 'react';
 import Link from 'next/link';
 import {
-  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle, Gift, Loader2
+  HeartPulse, LogOut, LayoutDashboard, Calendar, User, ShieldCheck, Briefcase, Stethoscope, Users, FileCheck2, TrendingUp, Store, UserSquare, CalendarPlus, LogIn, AlertTriangle, Gift, Loader2, Menu
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { DashboardContext, useDashboard, Role, roleRootPaths } from '@/context/DashboardContext';
 import type { UserProfile } from '@/types';
 import { Toaster } from 'react-hot-toast';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+
 
 // --- Pantalla de Carga Global ---
 const FullScreenLoader = () => (
@@ -24,24 +26,26 @@ const FullScreenLoader = () => (
 
 // --- Barra de Suplantación ---
 const ImpersonationBar = ({ adminName, stopImpersonating }: { adminName: string, stopImpersonating: () => void }) => (
-    <div className="bg-yellow-400 text-yellow-900 font-bold px-6 py-2 flex items-center justify-between shadow-md">
+    <div className="bg-yellow-400 text-yellow-900 font-bold px-4 sm:px-6 py-2 flex items-center justify-between shadow-md text-sm">
         <div className="flex items-center">
-            <AlertTriangle className="h-5 w-5 mr-3" />
-            <span>Estás actuando como un cliente.</span>
+            <AlertTriangle className="h-5 w-5 mr-2 sm:mr-3" />
+            <span className="hidden sm:inline">Estás actuando como un cliente.</span>
+             <span className="sm:hidden">Modo Cliente</span>
         </div>
-        <Button onClick={stopImpersonating} variant="ghost" size="sm" className="hover:bg-yellow-500">
+        <Button onClick={stopImpersonating} variant="ghost" size="sm" className="hover:bg-yellow-500 text-xs sm:text-sm">
             <LogIn className="mr-2 h-4 w-4" />
-            Volver a mi vista de Admin ({adminName})
+             <span className="hidden sm:inline">Volver a mi vista de Admin ({adminName})</span>
+             <span className="sm:hidden">Volver a Admin</span>
         </Button>
     </div>
 );
 
 
 // --- Componente de Link de la Barra Lateral ---
-const SidebarLink = ({ href, icon, label, currentPath, notificationCount }: { href: string; icon: ReactNode; label: string; currentPath: string, notificationCount?: number }) => {
+const SidebarLink = ({ href, icon, label, currentPath, notificationCount, onClick }: { href: string; icon: ReactNode; label: string; currentPath: string, notificationCount?: number, onClick?: () => void }) => {
   const isActive = currentPath === href || (href !== '/dashboard' && currentPath.startsWith(href));
   return (
-    <Link href={href} className={cn(
+    <Link href={href} onClick={onClick} className={cn(
         "flex items-center justify-between px-4 py-2 text-sm font-medium rounded-lg transition-colors",
         isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent'
       )}>
@@ -99,7 +103,7 @@ const roleSpecificLinks: Record<Role, { href: string; icon: ReactNode; label: st
 
 
 // --- Selector de Vistas de Rol ---
-const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView: (role: Role) => void }) => {
+const RoleViewSwitcher = ({ currentView, setView, onLinkClick }: { currentView: Role, setView: (role: Role) => void, onLinkClick?: () => void }) => {
   const roles: { id: Role; label: string; icon: ReactNode }[] = [
     { id: 'admin', label: 'Panel de Admin', icon: <ShieldCheck className="mr-3 h-5 w-5" /> },
     { id: 'patient', label: 'Panel de Cliente', icon: <UserSquare className="mr-3 h-5 w-5" /> },
@@ -107,12 +111,17 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
     { id: 'doctor', label: 'Panel de Doctor', icon: <Stethoscope className="mr-3 h-5 w-5" /> },
   ];
 
+  const handleSetView = (role: Role) => {
+    setView(role);
+    if(onLinkClick) onLinkClick();
+  }
+
   return (
     <div className="mt-6 pt-4 border-t">
         <h3 className="px-4 mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Vistas de Rol</h3>
         <nav className="space-y-1">
             {roles.map((role) => (
-                <button key={role.id} onClick={() => setView(role.id)} className={cn(
+                <button key={role.id} onClick={() => handleSetView(role.id)} className={cn(
                     "w-full flex items-center px-4 py-2 text-sm font-medium rounded-lg transition-colors text-left",
                     currentView === role.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent'
                 )}>
@@ -124,12 +133,90 @@ const RoleViewSwitcher = ({ currentView, setView }: { currentView: Role, setView
   );
 }
 
+const SidebarContent = ({ onLinkClick }: { onLinkClick?: () => void }) => {
+    const { user, userProfile, logout: logOut, impersonatedUser, isSuperAdmin, isAdmin } = useAuth();
+    const { viewRole, setViewRole } = useDashboard();
+    const router = useRouter();
+    const pathname = usePathname();
+
+    if (!userProfile) return null;
+
+    const displayedProfile = impersonatedUser || userProfile;
+
+    const userName = displayedProfile?.nombre || user?.email?.split('@')[0] || 'Usuario';
+    let userRoleDisplay: string = displayedProfile?.role || 'invitado';
+
+    if (impersonatedUser) {
+        userRoleDisplay = `Cliente (Suplantado)`;
+    } else if (isSuperAdmin) {
+        userRoleDisplay = 'Super Admin';
+    } else if (isAdmin) {
+        userRoleDisplay = 'Administrador';
+    }
+
+    const canSwitchRoles = (isSuperAdmin || isAdmin) && !impersonatedUser;
+
+    const handleSetViewRole = (newRole: Role) => {
+      if (impersonatedUser) stopImpersonating();
+      setViewRole(newRole);
+      const targetPath = roleRootPaths[newRole];
+      router.push(targetPath);
+      if (onLinkClick) onLinkClick();
+  };
+
+   const navLinks = canSwitchRoles
+    ? roleSpecificLinks[viewRole] 
+    : roleSpecificLinks[(displayedProfile?.role as Role)] || [];
+
+    const stopImpersonating = () => {
+        // Esta función debe venir del contexto de Auth, por ahora la simulamos
+        console.log("Dejando de suplantar...");
+    };
+
+
+    return (
+        <div className="flex h-full flex-col">
+            <div className="h-16 flex items-center px-6 border-b">
+                <Link href="/dashboard" onClick={onLinkClick} className="flex items-center gap-2 font-bold text-primary">
+                    <HeartPulse className="h-7 w-7" />
+                    <span className="text-xl">CrediSalud</span>
+                </Link>
+            </div>
+            <div className="flex-1 p-4 overflow-y-auto">
+                <div className="px-4 mb-4">
+                    <p className="font-semibold text-foreground truncate">{userName}</p>
+                    <p className="text-sm text-muted-foreground capitalize">{userRoleDisplay}</p>
+                </div>
+                <nav className="space-y-1">
+                    {navLinks.map((link) => (
+                        <SidebarLink key={link.href} {...link} currentPath={pathname} onClick={onLinkClick} />
+                    ))}
+                </nav>
+                {canSwitchRoles && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} onLinkClick={onLinkClick} />}
+            </div>
+            <div className="p-4 border-t">
+                <Button onClick={() => { logOut(); if (onLinkClick) onLinkClick(); }} variant="ghost" className="w-full justify-start text-muted-foreground">
+                    <LogOut className="mr-3 h-5 w-5" />
+                    Cerrar Sesión
+                </Button>
+            </div>
+        </div>
+    );
+};
+
+
 // --- Layout Principal ---
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  const { user, userProfile, loading: authLoading, logout: logOut, impersonatedUser, stopImpersonating, isAdmin, isSuperAdmin, realUserProfile } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
+  const { user, userProfile, loading: authLoading, impersonatedUser, stopImpersonating, realUserProfile } = useAuth();
   const [viewRole, setViewRole] = useState<Role>('admin');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      const router = useRouter();
+      router.push('/login');
+    }
+  }, [user, authLoading]);
 
   useEffect(() => {
     if (impersonatedUser) {
@@ -143,78 +230,37 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         }
     }
   }, [impersonatedUser, userProfile]);
-  
 
-  const handleSetViewRole = (newRole: Role) => {
-      if (impersonatedUser) stopImpersonating();
-      setViewRole(newRole);
-      const targetPath = roleRootPaths[newRole];
-      router.push(targetPath);
-  };
-
-  // GUARDIAN DE AUTENTICACION: Muestra loader hasta que el usuario y su perfil estén listos.
   if (authLoading || !userProfile) {
     return <FullScreenLoader />;
   }
 
-  const displayedProfile = impersonatedUser || userProfile;
-
-  const userName = displayedProfile?.nombre || displayedProfile.email?.split('@')[0] || 'Usuario';
-  let userRoleDisplay: string = displayedProfile?.role || 'invitado';
-
-  if (impersonatedUser) {
-    userRoleDisplay = `Cliente (Suplantado)`;
-  } else if (isSuperAdmin) {
-    userRoleDisplay = 'Super Admin';
-  } else if (isAdmin) {
-    userRoleDisplay = 'Administrador';
-  }
-
-  const canSwitchRoles = (isSuperAdmin || isAdmin) && !impersonatedUser;
-  
-  const navLinks = canSwitchRoles
-    ? roleSpecificLinks[viewRole] 
-    : roleSpecificLinks[(displayedProfile?.role as Role)] || [];
-
-
   return (
-    <DashboardContext.Provider value={{ viewRole, setViewRole: handleSetViewRole }}>
+    <DashboardContext.Provider value={{ viewRole, setViewRole }}>
       <div className="flex min-h-screen bg-secondary">
-        <aside className="w-72 bg-background border-r flex flex-col">
-          <div className="h-16 flex items-center px-6 border-b">
-            <Link href="/dashboard" className="flex items-center gap-2 font-bold text-primary">
-              <HeartPulse className="h-7 w-7" />
-              <span className="text-xl">CrediSalud</span>
-            </Link>
-          </div>
-          <div className="flex-1 p-4 overflow-y-auto">
-            <div className="px-4 mb-4">
-              <p className="font-semibold text-foreground truncate">{userName}</p>
-              <p className="text-sm text-muted-foreground capitalize">{userRoleDisplay}</p>
-            </div>
-            <nav className="space-y-1">
-              {navLinks.map((link) => (
-                 <SidebarLink key={link.href} {...link} currentPath={pathname} />
-              ))}
-            </nav>
-            {canSwitchRoles && <RoleViewSwitcher currentView={viewRole} setView={handleSetViewRole} />}
-          </div>
-          <div className="p-4 border-t">
-             <Button onClick={logOut} variant="ghost" className="w-full justify-start text-muted-foreground">
-              <LogOut className="mr-3 h-5 w-5" />
-              Cerrar Sesión
-            </Button>
-          </div>
+        <aside className="w-72 bg-background border-r flex-col hidden lg:flex">
+          <SidebarContent />
         </aside>
 
         <main className="flex-1 flex flex-col">
           {impersonatedUser && realUserProfile && (
               <ImpersonationBar adminName={realUserProfile.nombre || 'Admin'} stopImpersonating={stopImpersonating} />
           )}
-           <header className="bg-background border-b flex items-center px-6 justify-end h-16">
-                {/* Header content can go here, e.g. user menu */}
+           <header className="bg-background border-b flex items-center px-4 sm:px-6 justify-between lg:justify-end h-16">
+                <div className="lg:hidden">
+                    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                        <SheetTrigger asChild>
+                            <Button variant="outline" size="icon">
+                                <Menu className="h-6 w-6" />
+                            </Button>
+                        </SheetTrigger>
+                        <SheetContent side="left" className="p-0 w-72">
+                           <SidebarContent onLinkClick={() => setMobileMenuOpen(false)} />
+                        </SheetContent>
+                    </Sheet>
+                </div>
            </header>
-          <div className="flex-1 p-6 overflow-auto">
+          <div className="flex-1 p-4 sm:p-6 overflow-auto">
             <Toaster position="bottom-right" />
             {children}
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot, query, orderBy, where, getDocs, collectionGroup } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, where, getDocs, getDoc, collectionGroup } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment, AppointmentWithPatient, UserProfile, Proposal, Payment } from '@/types';
 import { getColumns as getAppointmentColumns } from '@/app/dashboard/admin/appointments/columns';
@@ -125,7 +125,7 @@ export default function OperationsCenterPage() {
       </p>
 
       <Tabs defaultValue="appointments" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
              <TabsTrigger value="verification">
                 Por Verificar 
                 {totalPreCompleted > 0 && <span className="ml-2 bg-amber-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">{totalPreCompleted}</span>}

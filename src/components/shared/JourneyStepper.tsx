@@ -15,7 +15,7 @@ const steps = [
 const JourneyStepper = ({ currentStep = 1 }: { currentStep?: number }) => {
   return (
     <div className="p-6 md:p-8 bg-white rounded-lg shadow-md border">
-      <h2 className="text-2xl font-bold text-center mb-8 text-gray-800">El Camino a tu Mejor Versión</h2>
+      <h2 className="text-xl md:text-2xl font-bold text-center mb-8 text-gray-800">El Camino a tu Mejor Versión</h2>
       <div className="flex justify-between items-start relative max-w-2xl mx-auto">
         {/* Progress Line */}
         <div className="absolute top-5 left-0 w-full h-1 bg-gray-200" aria-hidden="true">
@@ -42,21 +42,21 @@ const JourneyStepper = ({ currentStep = 1 }: { currentStep?: number }) => {
           }
 
           return (
-            <div key={step.name} className="z-10 flex flex-col items-center w-24">
+            <div key={step.name} className="z-10 flex flex-col items-center w-20 sm:w-24">
               <div className={cn(
                 "relative flex items-center justify-center w-10 h-10 rounded-full transition-all duration-500",
                  iconColorClass
               )}>
                 <Icon className={cn("w-5 h-5", isCurrent && 'animate-spin')} />
               </div>
-              <p className={cn("mt-2 text-center text-xs md:text-sm font-medium transition-colors duration-500", textColorClass)}>{step.name}</p>
+              <p className={cn("mt-2 text-center text-xs font-medium transition-colors duration-500", textColorClass)}>{step.name}</p>
             </div>
           );
         })}
       </div>
        <div className="mt-8 text-center">
-        <p className="text-gray-600">Estás en el paso <span className="font-bold">{currentStep}</span> de {steps.length}: <span className="font-bold text-primary">{steps[currentStep - 1].name}</span>.</p>
-        <p className="mt-1 text-sm text-gray-500">Te guiaremos en cada etapa del proceso.</p>
+        <p className="text-gray-600 text-sm md:text-base">Estás en el paso <span className="font-bold">{currentStep}</span> de {steps.length}: <span className="font-bold text-primary">{steps[currentStep - 1].name}</span>.</p>
+        <p className="mt-1 text-xs md:text-sm text-gray-500">Te guiaremos en cada etapa del proceso.</p>
       </div>
     </div>
   );

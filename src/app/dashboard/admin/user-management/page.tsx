@@ -146,19 +146,19 @@ export default function UserManagementPage() {
     <div className="container mx-auto py-4 px-0">
       <div className="flex justify-between items-center mb-4 flex-wrap gap-4">
         <div>
-            <h1 className="text-3xl font-bold">Gestión de Usuarios</h1>
-            <p className="text-muted-foreground">
+            <h1 className="text-2xl md:text-3xl font-bold">Gestión de Usuarios</h1>
+            <p className="text-muted-foreground text-sm md:text-base">
                 Visualiza, gestiona y contacta a todos los usuarios del sistema.
             </p>
         </div>
         <div className="flex gap-2">
-            <Button onClick={handleFixPermissions} disabled={isFixing}>
+            <Button onClick={handleFixPermissions} disabled={isFixing} size="sm">
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {isFixing ? 'Corrigiendo...' : 'Corregir Permisos'}
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button>
+                <Button size="sm">
                     <UserPlus className="mr-2 h-4 w-4" />
                     Añadir Miembro
                 </Button>
