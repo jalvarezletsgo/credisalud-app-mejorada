@@ -1,3 +1,4 @@
+
 'use client';
 
 import { db } from '@/lib/firebase/config';
@@ -20,6 +21,7 @@ const masterSpecialtiesList: Record<SpecialtySlug, string> = {
   'tratamientos-esteticos': 'Tratamientos Estéticos',
   'odontologia': 'Odontología',
   'oftalmologia': 'Oftalmología',
+  'otorrinolaringologia': 'Otorrinolaringología',
   'quirofanos': 'Quirófanos',
   'urologia': 'Urología',
   'traumatologia': 'Traumatología',
