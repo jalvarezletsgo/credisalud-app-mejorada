@@ -1,3 +1,4 @@
+
 'use client'
 
 import type { ColumnDef } from '@tanstack/react-table'
@@ -193,10 +194,10 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
             if (!proposal) return '$0.00';
             const financials = calculateFinancials({ 
                 doctorBudget: proposal.appointmentBudgetAmount, 
-                initialPercent: proposal.doctorMinimumUpfrontPercent,
+                voluntaryContributionPercent: proposal.doctorMinimumUpfrontPercent,
                 crediPulse: 0, // Necesitaríamos el credipulso del paciente aquí
             });
-            return formatCurrency(financials.initialPayment.finalAmount);
+            return formatCurrency(financials.activationContribution);
         }
     },
     {
@@ -207,7 +208,7 @@ export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
             if (!proposal) return '$0.00';
             const financials = calculateFinancials({ 
                 doctorBudget: proposal.appointmentBudgetAmount, 
-                initialPercent: proposal.doctorMinimumUpfrontPercent,
+                voluntaryContributionPercent: proposal.doctorMinimumUpfrontPercent,
                 crediPulse: 0,
             });
             return formatCurrency(financials.amountToFinance);
