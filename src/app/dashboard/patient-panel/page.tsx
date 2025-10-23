@@ -9,7 +9,7 @@ import { SpecialtyList } from '@/features/specialties/components/specialty-list'
 
 // --- Tarjeta de Estadística Reutilizable (para la parte superior) ---
 const StatCard = ({ title, value, icon }: { title: string, value: string, icon: React.ReactNode }) => (
-    <Card>
+    <Card className="h-full">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">{title}</CardTitle>
             {icon}
@@ -51,7 +51,6 @@ const capitalize = (s: string | undefined) => {
 
 export default function PatientPanelPage() {
     const { userProfile } = useAuth();
-    const userName = capitalize(userProfile?.nombre) || 'Usuario';
     const crediPulse = userProfile?.crediPulse ?? 0;
 
     const actionButtons = [
@@ -60,13 +59,6 @@ export default function PatientPanelPage() {
             description: "Obtén un pre-diagnóstico.",
             icon: <Bot className="h-5 w-5" />,
             href: "/dashboard/medico-ia"
-        },
-        {
-            title: "Asistencia 24/7",
-            description: "Habla con un asesor.",
-            icon: <MessageSquare className="h-5 w-5" />,
-            href: "https://wa.me/584125345610",
-            external: true
         },
         {
             title: "Mis Citas",
@@ -90,9 +82,18 @@ export default function PatientPanelPage() {
 
     return (
         <div className="space-y-8">
-            <div className="grid gap-6 md:grid-cols-2">
+             <div className="grid gap-6 md:grid-cols-3">
                 <StatCard title="Mi Credi-Pulso" value={`${crediPulse} pts`} icon={<HeartPulse className="h-4 w-4 text-muted-foreground" />} />
                 <StatCard title="Tu Wallet" value="$0.00" icon={<Wallet className="h-4 w-4 text-muted-foreground" />} />
+                 <Card className="flex flex-col justify-center">
+                    <CardContent className="pt-6">
+                         <Button asChild className="w-full" variant="outline">
+                             <a href="https://wa.me/584125345610" target="_blank" rel="noopener noreferrer">
+                                <MessageSquare className="mr-2 h-4 w-4"/> Asistencia 24/7
+                            </a>
+                        </Button>
+                    </CardContent>
+                </Card>
             </div>
 
             {/* --- NUEVO LAYOUT GRID --- */}
