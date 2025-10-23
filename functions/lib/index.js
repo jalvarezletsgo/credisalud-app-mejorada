@@ -23,15 +23,12 @@ var __importStar = (this && this.__importStar) || function (mod) {
     return result;
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendAppointmentConfirmationEmail = void 0;
+exports.onappointmentcreated = void 0;
 const firestore_1 = require("firebase-functions/v2/firestore");
-const admin = __importStar(require("firebase-admin"));
 const logger = __importStar(require("firebase-functions/logger"));
-// La sintaxis de la función ha sido actualizada a la v2 de Cloud Functions.
-// La lógica original, que está deshabilitada, se mantiene.
-admin.initializeApp();
-exports.sendAppointmentConfirmationEmail = (0, firestore_1.onDocumentCreated)("appointments/{appointmentId}", (event) => {
-    logger.log("Función `sendAppointmentConfirmationEmail` deshabilitada. La lógica ahora vive en una Server Action.");
+// Simplemente un log para confirmar que la función se despliega pero está inactiva.
+exports.onappointmentcreated = (0, firestore_1.onDocumentCreated)("appointments/{appointmentId}", (event) => {
+    logger.log("Función `onappointmentcreated` ejecutada, pero la lógica de envío de correo está deshabilitada y manejada por una Server Action.");
     return;
 });
 //# sourceMappingURL=index.js.map
