@@ -73,10 +73,14 @@ const CrediPulseBanner = () => {
     );
 };
 
+const capitalize = (s: string | undefined) => {
+  if (!s) return "";
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+};
 
 export default function PatientPanelPage() {
     const { userProfile } = useAuth();
-    const userName = userProfile?.nombre || 'Usuario';
+    const userName = capitalize(userProfile?.nombre) || 'Usuario';
 
     // TODO: La lógica para determinar el 'currentStep' será más compleja
     // y se basará en el estado de las citas y propuestas del usuario.
