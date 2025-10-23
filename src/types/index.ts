@@ -48,6 +48,7 @@ export interface Appointment {
   exchangeRate?: number;
   paymentNotes?: string;
   paidAt?: Timestamp;
+  paymentRecipient?: 'credisalud' | 'doctor'; // NUEVO CAMPO
 
   // Campos de Feedback
   feedbackAttended?: 'yes' | 'no' | null;

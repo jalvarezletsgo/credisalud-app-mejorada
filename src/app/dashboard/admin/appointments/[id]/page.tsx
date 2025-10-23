@@ -40,9 +40,11 @@ const DetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, lab
 );
 
 type PaymentMethod = 'cash_usd' | 'cash_ves' | 'pago_movil' | 'zelle' | 'usdt' | 'international_transfer';
+type PaymentRecipient = 'credisalud' | 'doctor';
 
 const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: Appointment, onConfirm: (details: any) => void, onClose: () => void }) => {
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_usd');
+    const [paidTo, setPaidTo] = useState<PaymentRecipient>('credisalud');
     const [exchangeRate, setExchangeRate] = useState<string>('');
     const [notes, setNotes] = useState<string>('');
 
@@ -54,6 +56,7 @@ const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: 
         }
         onConfirm({
             paymentMethod,
+            paidTo,
             exchangeRate: requiresRate ? parseFloat(exchangeRate) : null,
             notes,
         });
@@ -75,21 +78,31 @@ const ProcessPaymentForm = ({ appointment, onConfirm, onClose }: { appointment: 
                         <Label>Monto Total de la Consulta</Label>
                         <p className="text-3xl font-bold text-primary">${(appointment.consultationPrice || 0).toFixed(2)}</p>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="payment-method">Método de Pago</Label>
-                        <Select value={paymentMethod} onValueChange={(value: PaymentMethod) => setPaymentMethod(value)}>
-                            <SelectTrigger id="payment-method">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="cash_usd">Efectivo (USD)</SelectItem>
-                                <SelectItem value="cash_ves">Efectivo (Bolívares)</SelectItem>
-                                <SelectItem value="pago_movil">Pago Móvil (Bolívares)</SelectItem>
-                                <SelectItem value="zelle">Zelle</SelectItem>
-                                <SelectItem value="usdt">USDT</SelectItem>
-                                <SelectItem value="international_transfer">Transferencia Internacional</SelectItem>
-                            </SelectContent>
-                        </Select>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="payment-method">Método de Pago</Label>
+                            <Select value={paymentMethod} onValueChange={(value: PaymentMethod) => setPaymentMethod(value)}>
+                                <SelectTrigger id="payment-method"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="cash_usd">Efectivo (USD)</SelectItem>
+                                    <SelectItem value="cash_ves">Efectivo (Bolívares)</SelectItem>
+                                    <SelectItem value="pago_movil">Pago Móvil (Bolívares)</SelectItem>
+                                    <SelectItem value="zelle">Zelle</SelectItem>
+                                    <SelectItem value="usdt">USDT</SelectItem>
+                                    <SelectItem value="international_transfer">Transferencia Intl.</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="paid-to">Pago Recibido Por</Label>
+                             <Select value={paidTo} onValueChange={(value: PaymentRecipient) => setPaidTo(value)}>
+                                <SelectTrigger id="paid-to"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="credisalud">CrediSalud</SelectItem>
+                                    <SelectItem value="doctor">Doctor</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                     {requiresExchangeRate && (
                         <div className="space-y-2">
@@ -301,6 +314,7 @@ export default function AppointmentRecordPage() {
                 transaction.update(appointmentRef, { 
                     status: 'completada',
                     paymentMethod: paymentDetails.paymentMethod,
+                    paymentRecipient: paymentDetails.paidTo, // NUEVO CAMPO
                     exchangeRate: paymentDetails.exchangeRate,
                     paymentNotes: paymentDetails.notes,
                     paidAt: Timestamp.now(),
