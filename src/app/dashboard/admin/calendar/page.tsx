@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
@@ -6,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Calendar, dateFnsLocalizer, Event as BigCalendarEvent, Views } from 'react-big-calendar';
 import { format, parse, startOfWeek, getDay, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, getDoc, getDocs, runTransaction } from 'firebase/firestore';
+import { collection, onSnapshot, query, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Appointment as FirestoreAppointment, UserProfile } from '@/types';
 
@@ -16,7 +15,6 @@ import './calendar.css';
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { Search, HeartPulse, FileWarning, CalendarCheck2 } from 'lucide-react';
-import { AppointmentDetailPanel } from './AppointmentDetailPanel';
 
 const locales = { 'es': es };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }), getDay, locales });
@@ -26,13 +24,15 @@ export interface CalendarEvent extends BigCalendarEvent {
 }
 
 const getStatusColor = (status: string | undefined) => {
-  if (!status) return '#6b7280';
+  if (!status) return '#6b7280'; // gris por defecto
   switch (status) {
-    case 'confirmada': return '#10b981';
-    case 'clinic_payment_pending': return '#f97316';
-    case 'cancelada': return '#ef4444';
-    case 'completada': return '#8b5cf6';
-    default: return '#6b7280'; // 'programada' y otros
+    case 'confirmada': return '#10b981'; // verde
+    case 'pre_completada': return '#f59e0b'; // ambar (nuevo estado)
+    case 'completada': return '#8b5cf6'; // morado
+    case 'cancelada': return '#ef4444'; // rojo
+    case 'inasistencia_confirmada': return '#7f1d1d'; // rojo oscuro
+    case 'clinic_payment_pending': return '#f97316'; // naranja
+    default: return '#3b82f6'; // azul para 'programada'
   }
 };
 
@@ -41,7 +41,6 @@ export default function GlobalCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const { toast } = useToast();
   const router = useRouter();
   
@@ -89,10 +88,7 @@ export default function GlobalCalendarPage() {
                 }
             }
 
-            if (!patientName) {
-                patientName = 'Cita sin nombre';
-            }
-
+            if (!patientName) patientName = 'Cita sin nombre';
 
             return {
                 title: patientName,
@@ -131,15 +127,15 @@ export default function GlobalCalendarPage() {
     );
   }, [events, searchTerm]);
 
+  // CAMBIO CLAVE: Ya no abre un panel, navega a la página de expediente
   const handleSelectEvent = (event: CalendarEvent) => {
-    setSelectedEvent(event);
+    router.push(`/dashboard/admin/appointments/${event.resource.id}`);
   };
 
   const handleSelectSlot = useCallback((slotInfo: { start: Date; end: Date; action: 'select' | 'click' | 'doubleClick' }) => {
     if (slotInfo.action === 'click' || slotInfo.action === 'select') {
         const formattedDate = format(slotInfo.start, 'yyyy-MM-dd');
         router.push(`/dashboard/admin/appointments/day/${formattedDate}`);
-        return;
     }
   }, [router]);
 
@@ -194,7 +190,6 @@ export default function GlobalCalendarPage() {
           date={date}
         />
       </div>
-      {selectedEvent && <AppointmentDetailPanel event={selectedEvent} onClose={() => setSelectedEvent(null)} />}
     </div>
   );
 }

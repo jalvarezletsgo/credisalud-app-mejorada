@@ -26,7 +26,6 @@ const capitalizeWords = (str: string | undefined): string => {
   return str.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
 };
 
-
 // Lógica de actualización de estado de cita y Credi-Pulso
 const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: 'confirmada' | 'cancelada' | 'completada' | 'paid_at_clinic', toast: (options: any) => void) => {
   if (!appointment.patientId) {
@@ -54,7 +53,6 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
       const currentPulse = (profileData.crediPulse || 0) as number;
       const referrerId = profileData.referrerId; 
 
-      // Mapeo de estados de UI a estados de DB
       const newDbStatus = status === 'paid_at_clinic' ? 'confirmada' : status;
       transaction.update(appointmentRef, { status: newDbStatus });
 
@@ -73,8 +71,7 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
             });
         }
       } else if ((status === 'completada' || status === 'paid_at_clinic') && currentStatus !== 'completada') {
-        // Unificamos el aumento de puntos para pago y completada
-        const pointsToAdd = status === 'paid_at_clinic' ? 15 : 30; // +15 por pagar, +30 por asistir
+        const pointsToAdd = status === 'paid_at_clinic' ? 15 : 30;
         const newPulse = currentPulse + pointsToAdd;
         transaction.update(profileRef, { crediPulse: newPulse });
          toast({
@@ -105,36 +102,18 @@ const handleUpdateStatus = async (appointment: AppointmentWithPatient, status: '
   }
 };
 
+// La función para crear propuesta ahora recibe el router
 const handleCreateProposal = async (appointment: AppointmentWithPatient, toast: (options: any) => void, router: any) => {
     if (!appointment.id) {
          toast({ variant: 'destructive', title: "Error", description: "Esta cita no tiene un ID válido para crear una propuesta." });
          return;
     }
-    try {
-        const proposalData: { [key: string]: any } = {
-            appointmentId: appointment.id,
-            patientUid: appointment.patientUid,
-            doctorName: appointment.doctorName,
-            status: 'draft',
-            createdAt: Timestamp.now(),
-        };
-
-        if (appointment.patientName) proposalData.patientName = appointment.patientName;
-        if (appointment.specialty) proposalData.specialty = appointment.specialty;
-        
-        const newProposalRef = await addDoc(collection(db, "proposals"), proposalData);
-
-        toast({ title: "Propuesta creada", description: "Redirigiendo a la página de edición..." });
-        router.push(`/dashboard/admin/proposals/${newProposalRef.id}`);
-    } catch (error) {
-        console.error("Error al crear la propuesta:", error);
-        toast({ variant: 'destructive', title: "Error", description: "No se pudo crear la propuesta." });
-    }
-  };
-
+    // Navegar directamente a la página de creación/edición, pasando el ID de la cita
+    router.push(`/dashboard/admin/proposals/${appointment.id}`);
+};
 
 // Convertir 'columns' en una función que recibe props.
-export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: AppointmentWithPatient) => void }): ColumnDef<AppointmentWithPatient>[] => {
+export const getColumns = (): ColumnDef<AppointmentWithPatient>[] => {
   const { toast } = useToast();
   const router = useRouter();
 
@@ -202,33 +181,23 @@ export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: App
       cell: ({ row }) => {
         const status = row.getValue('status') as string;
         
-        const statusTranslations: { [key: string]: string } = {
-          programada: 'Programada',
-          confirmada: 'Confirmada',
-          cancelada: 'Cancelada',
-          completada: 'Completada',
-          clinic_payment_pending: 'Pend. Pago Clínica',
+        const statusConfig: { [key: string]: { text: string; classes: string; icon: React.FC<{className: string}> } } = {
+          programada: { text: 'Programada', classes: 'bg-blue-100 text-blue-800', icon: CalendarClock },
+          confirmada: { text: 'Confirmada', classes: 'bg-green-100 text-green-800', icon: CheckCircle },
+          pre_completada: { text: 'Pre-Completada', classes: 'bg-yellow-100 text-yellow-800', icon: Eye }, // NUEVO ESTADO
+          completada: { text: 'Completada', classes: 'bg-purple-100 text-purple-800', icon: CheckSquare },
+          cancelada: { text: 'Cancelada', classes: 'bg-red-100 text-red-800', icon: XCircle },
+          inasistencia_confirmada: { text: 'Inasistencia', classes: 'bg-red-200 text-red-900', icon: XCircle }, // NUEVO ESTADO
+          clinic_payment_pending: { text: 'Pend. Pago', classes: 'bg-orange-100 text-orange-800', icon: DollarSign },
         };
-        const translatedStatus = statusTranslations[status] || status;
-
-        const statusClasses = cn('font-medium rounded-full px-2 py-1 text-xs inline-flex items-center gap-1', {
-          'bg-blue-100 text-blue-800': status === 'programada',
-          'bg-green-100 text-green-800': status === 'confirmada',
-          'bg-red-100 text-red-800': status === 'cancelada',
-          'bg-purple-100 text-purple-800': status === 'completada',
-          'bg-yellow-100 text-yellow-800': status === 'clinic_payment_pending',
-        });
         
-        let Icon = CalendarClock;
-        if (status === 'confirmada') Icon = CheckCircle;
-        if (status === 'cancelada') Icon = XCircle;
-        if (status === 'completada') Icon = CheckSquare;
-        if (status === 'clinic_payment_pending') Icon = DollarSign;
+        const config = statusConfig[status] || { text: status, classes: 'bg-gray-100 text-gray-800', icon: CalendarClock };
+        const { text, classes, icon: Icon } = config;
 
         return (
-          <span className={statusClasses}>
+          <span className={cn('font-medium rounded-full px-2 py-1 text-xs inline-flex items-center gap-1', classes)}>
             <Icon className="h-3 w-3" />
-            {translatedStatus}
+            {text}
           </span>
         )
       },
@@ -248,13 +217,13 @@ export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: App
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Acciones</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => onViewDetails(appointment)}>
+              <DropdownMenuItem onClick={() => router.push(`/dashboard/admin/appointments/${appointment.id}`)}>
                 <Eye className="mr-2 h-4 w-4" />
-                Ver Detalles
+                Ver Expediente
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleCreateProposal(appointment, toast, router)}>
                 <FileText className="mr-2 h-4 w-4" />
-                Crear Presupuesto
+                Crear/Ver Presupuesto
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -274,7 +243,7 @@ export const getColumns = ({ onViewDetails }: { onViewDetails: (appointment: App
               <DropdownMenuItem
                 onClick={() => handleUpdateStatus(appointment, 'cancelada', toast)}
                 className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                disabled={['cancelada', 'completada'].includes(appointment.status)}
+                disabled={['cancelada', 'completada', 'inasistencia_confirmada'].includes(appointment.status)}
               >
                 <XCircle className="mr-2 h-4 w-4" />
                 Cancelar Cita

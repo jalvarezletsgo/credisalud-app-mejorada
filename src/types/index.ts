@@ -9,13 +9,15 @@ export type DayOfWeek = 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'frida
 export type AppointmentStatus =
   | 'programada'
   | 'confirmada'
-  | 'cancelada'
+  | 'pre_completada' // <-- NUEVO ESTADO "CHISMOSO"
   | 'completada'
+  | 'cancelada'
+  | 'inasistencia_confirmada' // <-- NUEVO ESTADO
   | 'clinic_payment_pending'
   | 'paid'
   | 'pending_refund'
   | 'refunded'
-  | 'pending_payment_confirmation'; // Estado para cuando se sube un comprobante
+  | 'pending_payment_confirmation';
 
 /**
  * Representa la estructura de un documento en la colección 'appointments' de Firestore.
@@ -28,7 +30,7 @@ export interface Appointment {
   createdAt: Timestamp;
   doctorName: string;
   doctorId?: string;
-  clinicAddress?: string; // Dirección del consultorio al momento de la cita
+  clinicAddress?: string;
   patientEmail: string;
   patientLastName?: string;
   patientName: string;
@@ -37,9 +39,9 @@ export interface Appointment {
   paymentConfirmationNumber?: string;
   selectedCity: string;
   specialty: string;
-  specialtySlug?: string; // AÑADIDO: Para consistencia en las búsquedas
+  specialtySlug?: string;
   status: AppointmentStatus | string;
-  googleEventId?: string; // ID del evento de Google Calendar
+  googleEventId?: string;
   
   // Campos de pago
   paymentMethod?: string;
@@ -52,7 +54,10 @@ export interface Appointment {
   feedbackRating?: number | null;
   feedbackComment?: string | null;
 
-  // Campos que pueden no estar en todos los documentos
+  // NUEVOS CAMPOS DE TRAZABILIDAD
+  finalizedBy?: 'doctor' | 'credisalud' | 'system';
+  finalizedAt?: Timestamp;
+
   paymentImageUrl?: string;
 }
 
@@ -65,7 +70,7 @@ export interface DoctorInfo {
   medicalLicense: string;
   consultationPrice: number;
   clinicAddress: string;
-  city: string; // LA CIUDAD AHORA VIVE EXCLUSIVAMENTE AQUÍ.
+  city: string;
   isActive: boolean;
   consultationDays: readonly DayOfWeek[];
   consultationStartHour: number;
@@ -92,7 +97,7 @@ export interface VitalExpressInfo {
  * Representa la estructura de un documento en la colección 'profiles' de Firestore.
  */
 export interface UserProfile {
-  id: string; // ID del documento (es el mismo que el uid de Auth)
+  id: string;
   uid: string;
   email: string;
   nombre?: string;
@@ -101,28 +106,23 @@ export interface UserProfile {
   role: 'superadmin' | 'admin' | 'patient' | 'vendor' | 'doctor' | 'assistant' | 'guest' | 'corporate';
   crediPulse: number;
   createdAt: Timestamp;
-  referrerId?: string; // ID de quien reifirió a este usuario
+  referrerId?: string;
   progressStep?: number;
   referralCode?: string;
   imageUrl?: string | null;
   
-  // --- Campos Adicionales para Persona Natural ---
   address?: string;
-  // ELIMINADO: 'city' ya no existe en el nivel raíz para doctores, se gestiona en 'doctorInfo'
   country?: string;
   maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
   numberOfChildren?: number;
   
-  // --- Campos Específicos de Paciente ---
   edad?: string;
   estatura?: string;
   peso?: string;
   allergies?: string;
   
-  // --- Información específica del doctor ---
   doctorInfo?: Partial<DoctorInfo>;
 
-  // --- NUEVO: Información de Vital-Express ---
   vitalExpress?: VitalExpressInfo;
 }
 
@@ -147,7 +147,7 @@ export interface Proposal {
   patientMonthlyOffer?: number;
   patientDecisionDate?: Timestamp;
   contractAcceptedDate?: Timestamp;
-  planActivationDate?: Timestamp; // CORREGIDO: Debería ser planActivationDate
+  planActivationDate?: Timestamp;
   adminFeePercent?: number;
 }
 
