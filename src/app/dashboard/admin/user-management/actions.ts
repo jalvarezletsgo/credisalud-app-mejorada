@@ -148,6 +148,7 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
     const tokenRate1 = jwt.sign({ appointmentId, patientId, action: 'rate', value: 1 }, JWT_SECRET, { expiresIn: '7d' });
     const tokenComment = jwt.sign({ appointmentId, patientId, action: 'comment' }, JWT_SECRET, { expiresIn: '7d' });
 
+    // CORRECCIÓN CLAVE: La ruta API correcta es /api/feedback, no /api/feedback/confirm
     const urlYes = `${BASE_URL}/api/feedback?token=${tokenYes}`;
     const urlNo = `${BASE_URL}/api/feedback?token=${tokenNo}`;
     const urlRate5 = `${BASE_URL}/api/feedback?token=${tokenRate5}`;
@@ -173,11 +174,11 @@ export async function sendFeedbackRequestEmail(data: FeedbackRequestEmailData) {
 
                 <h3 style="margin-top: 30px;">2. ¿Cómo calificarías tu experiencia?</h3>
                 <div style="font-size: 32px; letter-spacing: 15px;">
-                    <a href="${urlRate5}">⭐</a>
-                    <a href="${urlRate4}">⭐</a>
-                    <a href="${urlRate3}">⭐</a>
-                    <a href="${urlRate2}">⭐</a>
-                    <a href="${urlRate1}">⭐</a>
+                    <a href="${urlRate5}" style="text-decoration: none;">⭐</a>
+                    <a href="${urlRate4}" style="text-decoration: none;">⭐</a>
+                    <a href="${urlRate3}" style="text-decoration: none;">⭐</a>
+                    <a href="${urlRate2}" style="text-decoration: none;">⭐</a>
+                    <a href="${urlRate1}" style="text-decoration: none;">⭐</a>
                 </div>
 
                 <p style="margin-top: 30px;"><a href="${urlComment}">¿Quieres añadir un comentario? Haz clic aquí.</a></p>

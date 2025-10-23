@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const token = searchParams.get('token');
 
   if (!token) {
-    return new Response('Token no proporcionado.', { status: 400 });
+    return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=invalid_token');
   }
 
   try {
@@ -28,18 +28,15 @@ export async function GET(request: Request) {
     const appointmentRef = doc(db, 'appointments', appointmentId);
     const profileRef = doc(db, 'profiles', patientId);
 
-    // Verificar que la cita y el perfil existen antes de hacer cambios
     const appointmentSnap = await getDoc(appointmentRef);
     const profileSnap = await getDoc(profileRef);
 
     if (!appointmentSnap.exists() || !profileSnap.exists()) {
-      // Redirigir a una página de error o a la de gracias con un mensaje de advertencia
       return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=not_found');
     }
 
     const currentStatus = appointmentSnap.data().status;
 
-    // Solo actuar si la cita está en un estado válido para recibir feedback
     if (currentStatus !== 'programada' && currentStatus !== 'confirmada') {
         console.log(`Feedback ignorado para cita ${appointmentId} con estado ${currentStatus}`);
         return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=already_processed');
@@ -58,26 +55,27 @@ export async function GET(request: Request) {
 
       case 'rate':
         if (typeof value === 'number' && value >= 1 && value <= 5) {
+          // Si el paciente valora, asumimos que asistió
+          const currentFeedback = appointmentSnap.data().feedbackAttended;
+          const pointsToAdd = currentFeedback === 'yes' ? 10 : 40; // Si ya dijo que sí, solo +10, si no, +30 por asistir y +10 por valorar
+
           await updateDoc(appointmentRef, { 
-            status: 'pre_completada', // Asumimos que si valora, es porque asistió
+            status: 'pre_completada',
             feedbackRating: value,
             feedbackAttended: 'yes'
           });
-          await updateDoc(profileRef, { crediPulse: increment(40) }); // +30 por asistir, +10 por valorar
+          await updateDoc(profileRef, { crediPulse: increment(pointsToAdd) });
         }
         break;
 
       default:
-        // Acción no reconocida, no hacemos nada pero igual redirigimos
         break;
     }
 
-    // Si todo va bien, redirigir a la página de agradecimiento
     return NextResponse.redirect(FEEDBACK_THANK_YOU_URL);
 
   } catch (error) {
     console.error("Error al procesar el token de feedback:", error);
-    // Si el token es inválido o expiró, igual redirigimos para no mostrar una página rota.
     return NextResponse.redirect(FEEDBACK_THANK_YOU_URL + '?error=invalid_token');
   }
 }
