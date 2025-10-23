@@ -79,12 +79,6 @@ export default function PatientPanelPage() {
             description: "Obtén recompensas.",
             icon: <Gift className="h-5 w-5" />,
             href: "/dashboard/refer"
-        },
-        {
-            title: "Vital-Express",
-            description: "Crédito para emergencias.",
-            icon: <Zap className="h-5 w-5" />,
-            href: "/dashboard/vital-express"
         }
     ];
 
