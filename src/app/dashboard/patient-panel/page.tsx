@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { SpecialtyList } from '@/features/specialties/components/specialty-list';
 import { getVitalExpressCreditLine } from '@/features/finance/services/financialService';
 import Image from 'next/image';
+import { FaWhatsapp } from 'react-icons/fa6';
 
 // --- Tarjeta de Estadística Reutilizable (para la parte superior) ---
 const StatCard = ({ title, value, icon, action }: { title: string, value: string, icon: React.ReactNode, action?: React.ReactNode }) => (
@@ -87,9 +88,9 @@ export default function PatientPanelPage() {
                 <StatCard 
                     title="Asistencia 24/7"
                     value=""
-                    icon={<MessageSquare className="h-4 w-4 text-muted-foreground" />}
+                    icon={<FaWhatsapp className="h-4 w-4 text-muted-foreground" />}
                     action={
-                         <Button asChild className="w-full" variant="outline">
+                         <Button asChild className="w-full bg-green-500 hover:bg-green-600 text-white">
                              <a href="https://wa.me/584125345610" target="_blank" rel="noopener noreferrer">
                                 Contactar ahora
                             </a>
