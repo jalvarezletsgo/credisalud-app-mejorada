@@ -15,7 +15,7 @@ import { db } from '@/lib/firebase/config';
 
 import { getScheduleForDoctor, type DailySchedule, type TimeSlot } from '@/features/schedules/services/scheduleService';
 import type { SpecialtySlug } from '@/features/specialties/services/specialtyService';
-import type { UserProfile } from '@/types';
+import type { UserProfile, DayOfWeek } from '@/types';
 
 
 // La información del doctor que se expone al cliente es un subconjunto seguro.
@@ -29,6 +29,7 @@ export interface DoctorProfileForClient {
       specialty: string;
       consultationPrice: number;
       clinicAddress?: string;
+      consultationDays?: readonly DayOfWeek[];
   };
 }
 
@@ -82,6 +83,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
                     specialty: data.doctorInfo?.specialty || 'N/A',
                     consultationPrice: Number(data.doctorInfo?.consultationPrice) || 0,
                     clinicAddress: data.doctorInfo?.clinicAddress || 'N/A',
+                    consultationDays: data.doctorInfo?.consultationDays || [],
                 },
             };
         });
@@ -112,8 +114,7 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
     onScheduleSelect(null);
     try {
       setIsLoadingSchedule(true);
-      // **CORRECCIÓN CLAVE**: Pasamos el objeto completo del doctor
-      const scheduleData = await getScheduleForDoctor(doctor);
+      const scheduleData = await getScheduleForDoctor(doctor as any);
       setDoctorSchedule(scheduleData?.schedule || []);
     } catch (error) {
       console.error("Failed to fetch schedule:", error);
@@ -147,13 +148,16 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
 
   // --- RENDER LOGIC ---
 
-  const availableDays = doctorSchedule ? doctorSchedule.filter(d => d.slots.some(s => s.isAvailable)).map(d => d.date) : [];
-  
-  const modifiers = {
-    available: availableDays
+  const dayNameToIndex: Record<DayOfWeek, number> = {
+    sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
   };
+  
+  const workingDaysIndexes = selectedDoctor?.doctorInfo.consultationDays?.map(day => dayNameToIndex[day]) || [];
 
-  const disabledDays: Matcher = { before: new Date() };
+  const disabledDays: Matcher[] = [
+    { before: new Date() }, // Días pasados
+    { dayOfWeek: [0, 1, 2, 3, 4, 5, 6].filter(dayIndex => !workingDaysIndexes.includes(dayIndex)) } // Días no laborables
+  ];
 
 
   return (
@@ -179,7 +183,6 @@ export const DoctorAndScheduleSelector = ({ specialtyId, cityId, onScheduleSelec
                                 doctor={selectedDoctor}
                                 selectedDay={selectedDay}
                                 onDaySelect={setSelectedDay}
-                                modifiers={modifiers}
                                 disabledDays={disabledDays}
                                 slots={currentDaySlots}
                                 selectedSlot={selectedSlot}
@@ -246,7 +249,7 @@ const DoctorCardList = ({ doctors, onSelect }: { doctors: DoctorProfileForClient
     </div>
 );
 
-const ScheduleView = ({ doctor, selectedDay, onDaySelect, modifiers, disabledDays, slots, selectedSlot, onSlotSelect }: any) => (
+const ScheduleView = ({ doctor, selectedDay, onDaySelect, disabledDays, slots, selectedSlot, onSlotSelect }: any) => (
     <div className="flex flex-col md:flex-row gap-8 animate-fade-in">
         <div className="flex-shrink-0 flex flex-col items-center">
             <p className='text-center font-semibold mb-2'>{`Dr. ${doctor.nombre} ${doctor.apellido}`}</p>
@@ -256,11 +259,7 @@ const ScheduleView = ({ doctor, selectedDay, onDaySelect, modifiers, disabledDay
                 onSelect={onDaySelect}
                 locale={es}
                 className="rounded-md border"
-                modifiers={modifiers}
                 disabled={disabledDays}
-                modifiersClassNames={{
-                  available: 'font-bold text-primary'
-                }}
                 fromMonth={new Date()}
                 toMonth={new Date(new Date().setMonth(new Date().getMonth() + 2))}
             />
