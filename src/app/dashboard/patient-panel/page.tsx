@@ -103,29 +103,6 @@ export default function PatientPanelPage() {
                 {/* Columna Central - Especialidades */}
                 <div className="lg:col-span-2 space-y-8">
                      <div>
-                        <h2 className="text-2xl font-bold text-center mb-2">Asistente Médico Virtual</h2>
-                        <p className="text-muted-foreground text-center mb-6">Obtén un pre-diagnóstico y orientación sobre la especialidad que necesitas.</p>
-                         <Link href="/dashboard/medico-ia" className="block">
-                            <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
-                              <div className="relative h-40 w-full">
-                                <Image
-                                  src="/img/medico-virtual.jpg"
-                                  alt="Médico Virtual IA"
-                                  fill
-                                  sizes="(max-width: 768px) 100vw, 66vw"
-                                  style={{ objectFit: 'cover' }}
-                                  className="transition-transform duration-300 group-hover:scale-110"
-                                />
-                                <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-10 transition-all duration-300"></div>
-                              </div>
-                              <CardHeader className="p-4 bg-background">
-                                <CardTitle className="text-center text-base font-semibold">Consultar con IA</CardTitle>
-                              </CardHeader>
-                            </Card>
-                        </Link>
-                    </div>
-
-                     <div>
                         <h2 className="text-2xl font-bold text-center mb-2">Explora Nuestros Servicios</h2>
                         <p className="text-muted-foreground text-center mb-8">Elige una especialidad para comenzar a agendar tu cita.</p>
                         <SpecialtyList />
@@ -133,7 +110,26 @@ export default function PatientPanelPage() {
                 </div>
                 
                 {/* Columna Derecha - Botones de Acción */}
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1 space-y-6">
+                    <Link href="/dashboard/medico-ia" className="block">
+                        <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
+                            <div className="relative h-40 w-full">
+                            <Image
+                                src="/img/medico-virtual.jpg"
+                                alt="Médico Virtual IA"
+                                fill
+                                sizes="(max-width: 1024px) 100vw, 33vw"
+                                style={{ objectFit: 'cover' }}
+                                className="transition-transform duration-300 group-hover:scale-110"
+                            />
+                            <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-10 transition-all duration-300"></div>
+                            </div>
+                            <CardHeader className="p-4 bg-background">
+                            <CardTitle className="text-center text-base font-semibold">Asistente Médico Virtual</CardTitle>
+                            </CardHeader>
+                        </Card>
+                    </Link>
+
                     <Card>
                         <CardHeader>
                             <CardTitle>Acceso Rápido</CardTitle>
