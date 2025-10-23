@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -115,7 +116,7 @@ export default function PatientPanelPage() {
                         <Card className="hover:shadow-lg transition-shadow duration-300 cursor-pointer overflow-hidden group">
                             <div className="relative h-40 w-full">
                             <Image
-                                src="/img/medico-virtual.jpg"
+                                src="https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/IMG-20251023-WA0085.jpg?alt=media&token=1a0a65cd-39ce-4c1d-aef3-9e881f5969d2"
                                 alt="Médico Virtual IA"
                                 fill
                                 sizes="(max-width: 1024px) 100vw, 33vw"
