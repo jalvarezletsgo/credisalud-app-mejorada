@@ -36,7 +36,10 @@ const masterSpecialtiesList: Omit<Specialty, 'slug'>[] = [
     name: 'Medicina General', 
     imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGmg.PNG?alt=media&token=4102b292-0374-4f4f-b16f-1594d99db225' 
   },
-  { name: 'Neurología' },
+  { 
+    name: 'Neurología',
+    imageUrl: 'https://firebasestorage.googleapis.com/v0/b/credisalud-agenda.firebasestorage.app/o/Captura.PNGNEURO.PNG?alt=media&token=c1c2338f-aa7a-4d2b-a7d3-bfbf1a1a612a'
+  },
 ];
 
 const generateSlug = (name: string): string => {
